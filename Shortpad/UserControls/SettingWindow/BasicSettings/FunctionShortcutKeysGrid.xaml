@@ -16,7 +16,7 @@
             <ColumnDefinition Width="953*"/>
         </Grid.ColumnDefinitions>
         <!-- 功能快捷键 -->
-        <RadioButton Content="功能快捷键" IsChecked="True" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
+        <RadioButton Content="功能快捷键" ToolTip="设置用于控制Shortpad功能的快捷键" IsChecked="True" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
         <!-- 主要 -->
         <GroupBox Header="主要" Style="{StaticResource SettingGroupBox}" Margin="15,61,0,0" Grid.ColumnSpan="2">
             <Grid>

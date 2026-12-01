@@ -1,4 +1,5 @@
-﻿using Shortpad.UserControls.SettingWindow.BasicSettings;
+﻿using Shortpad.UserControls.SettingWindow.Auxiliary_Functions;
+using Shortpad.UserControls.SettingWindow.BasicSettings;
 using Shortpad.UserControls.SettingWindow.Tools;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Contracts.Models;
@@ -23,7 +24,7 @@ namespace Shortpad.Windows.MainWindows
     public partial class SettingWindow : Window
     {
         public readonly SettingManager _settingManager = new();
-        private bool _hasAppliedSettings = false; // 标记是否已经应用过设置
+        private bool _hasAppliedSettings = false; // 是否已经应用过设置
 
         public SettingWindow()
         {
@@ -228,6 +229,7 @@ namespace Shortpad.Windows.MainWindows
         private const int CODE_APPEARANCE = 151;
         private const int CODE_ABOUT = 161;
         private const int CODE_ABOUT_PRIVACY = 162;
+        private const int CODE_MCP_SETTINGS = 211;
         private const int CODE_MANAGE_EXTENSIONS = 311;
 
         // 编码 -> 打开页面动作
@@ -248,6 +250,7 @@ namespace Shortpad.Windows.MainWindows
                 { CODE_APPEARANCE, () => Appearance_Click(null, null) },
                 { CODE_ABOUT, () => AboutShortpad_Click(null, null) },
                 { CODE_ABOUT_PRIVACY, () => { AboutShortpad_Click(null, null); if (ResultGrid.Children.OfType<AboutShortpadControl>().FirstOrDefault() is AboutShortpadControl g) g.Privacy_StatementButton_Click(null, null); } },
+                { CODE_MCP_SETTINGS, () => MCPSettings_Click(null, null) },
                 { CODE_MANAGE_EXTENSIONS, () => ManageExtensions_Click(null, null) }
             };
 
@@ -259,6 +262,7 @@ namespace Shortpad.Windows.MainWindows
                 { typeof(BlacklistControl), CODE_BLACKLIST },
                 { typeof(AppearanceControl), CODE_APPEARANCE },
                 { typeof(AboutShortpadControl), CODE_ABOUT },
+                { typeof(McpControl), CODE_MCP_SETTINGS },
                 { typeof(ExtensionManagementControl), CODE_MANAGE_EXTENSIONS }
             };
 
@@ -270,6 +274,7 @@ namespace Shortpad.Windows.MainWindows
                 { "Blacklist", CODE_BLACKLIST },
                 { "Appearance", CODE_APPEARANCE },
                 { "AboutShortpad", CODE_ABOUT },
+                { "MCPSettings", CODE_MCP_SETTINGS },
                 { "ManageExtensions", CODE_MANAGE_EXTENSIONS }
             };
         }
@@ -444,7 +449,7 @@ namespace Shortpad.Windows.MainWindows
         // 基础设置
         private void BasicSettings_Click(object sender, RoutedEventArgs e)
         {
-            _settingManager.ButtonStyle1_Click(BasicSettingsStackPanel, BasicSettings, MenuGrid); // 设置Button类型1样式
+            _settingManager.ButtonStyle1_Click(BasicSettingsStackPanel, BasicSettings, MenuGrid);
         }
 
 
@@ -500,7 +505,13 @@ namespace Shortpad.Windows.MainWindows
         // 辅助功能
         private void Auxiliary_Functions_Click(object sender, RoutedEventArgs e)
         {
-            _settingManager.ButtonStyle1_Click(Auxiliary_FunctionsStackPanel, Auxiliary_Functions, MenuGrid); // 设置Button类型1样式
+            _settingManager.ButtonStyle1_Click(Auxiliary_FunctionsStackPanel, Auxiliary_Functions, MenuGrid);
+        }
+
+        // 辅助功能-设置MCP
+        private void MCPSettings_Click(object sender, RoutedEventArgs e)
+        {
+            OpenCustomGrid(MCPSettings, new McpControl(), ResultGrid, Visibility.Visible);
         }
 
         #endregion
@@ -509,7 +520,7 @@ namespace Shortpad.Windows.MainWindows
         // 工具
         private void Tools_Click(object sender, RoutedEventArgs e)
         {
-            _settingManager.ButtonStyle1_Click(ToolsStackPanel, Tools, MenuGrid); // 设置Button类型1样式
+            _settingManager.ButtonStyle1_Click(ToolsStackPanel, Tools, MenuGrid);
         }
 
         // 工具-管理扩展

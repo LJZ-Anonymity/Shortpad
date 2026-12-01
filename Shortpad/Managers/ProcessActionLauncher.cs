@@ -4,8 +4,8 @@ using Shortpad.Contracts.Launching;
 using File = System.IO.File;
 using System.Diagnostics;
 using IWshRuntimeLibrary;
-using Microsoft.Win32;
 using Shortpad.Helpers;
+using Microsoft.Win32;
 using System.IO;
 
 namespace Shortpad.Managers
@@ -172,7 +172,11 @@ namespace Shortpad.Managers
                 }
             }
 
-            if (File.Exists(commandLine)) { fileName = commandLine; return; }
+            if (File.Exists(commandLine) || Directory.Exists(commandLine))
+            {
+                fileName = commandLine;
+                return;
+            }
 
             int exeIndex = commandLine.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
             if (exeIndex > 0)

@@ -41,7 +41,6 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
         private void AboutShortpadButton_Click(object sender, RoutedEventArgs e)
         {
             settingManager.SetGridVisible(AboutShortpadButtonGrid, MainGrid); // 设置Grid可见性
-            AboutShortpadButton.IsChecked = true; // 设置目标Button为选中状态
         }
 
         // 打开更新历史文件（从资源型JSON反序列化）

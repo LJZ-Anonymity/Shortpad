@@ -92,8 +92,8 @@
             <ColumnDefinition Width="15*"/>
             <ColumnDefinition Width="952*"/>
         </Grid.ColumnDefinitions>
-        <RadioButton x:Name="BlacklistButton" IsChecked="True" Content="黑名单应用" ToolTip="设定需要禁用Shortpad的软件" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
-        <Grid x:Name="BlacklistButtonGrid" Margin="10,43,0,0" Visibility="Visible" Grid.ColumnSpan="2">
+        <RadioButton IsChecked="True" Content="黑名单应用" ToolTip="设定需要禁用Shortpad的软件" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
+        <Grid Margin="10,43,0,0" Visibility="Visible" Grid.ColumnSpan="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="163*"/>
                 <ColumnDefinition Width="79*"/>

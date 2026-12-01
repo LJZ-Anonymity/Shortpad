@@ -121,8 +121,8 @@
             <ColumnDefinition Width="952*"/>
         </Grid.ColumnDefinitions>
         <!-- 基础设置-外观-面板窗口 -->
-        <RadioButton x:Name="AppearanceButton" IsChecked="True" Content="面板窗口" ToolTip="外观设置" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
-        <Grid x:Name="AppearanceButtonGrid" Margin="10,43,0,0" Grid.ColumnSpan="2">
+        <RadioButton IsChecked="True" Content="面板窗口" ToolTip="外观设置" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
+        <Grid Margin="10,43,0,0" Grid.ColumnSpan="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="186*"/>
                 <ColumnDefinition Width="133*"/>
@@ -131,8 +131,8 @@
             <Grid x:Name="SettingGrid" Grid.Column="0" Margin="0,0,0,10">
                 <ScrollViewer x:Name="ScrollViewer" VerticalScrollBarVisibility="Hidden" ScrollChanged="ScrollViewer_ScrollChanged">
                     <Grid>
-                        <RadioButton x:Name="DefaultAppearanceSettingButton" IsChecked="True" Content="默认设置" Style="{StaticResource Button3}" Margin="7,10,0,0" Foreground="#FF0087FC" Click="DefaultAppearanceSettingButton_Click"/>
-                        <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" Style="{StaticResource Button3}" Margin="87,10,0,0" Foreground="#FF0087FC" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
+                        <RadioButton x:Name="DefaultAppearanceSettingButton" Content="默认设置" ToolTip="浅色主题配色" Style="{StaticResource Button3}" Margin="7,10,0,0" Foreground="#FF0087FC" Click="DefaultAppearanceSettingButton_Click" IsChecked="True"/>
+                        <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" ToolTip="深色主题配色" Style="{StaticResource Button3}" Margin="87,10,0,0" Foreground="#FF0087FC" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
                         <Rectangle Fill="{DynamicResource BorderBrush}" VerticalAlignment="Top" Height="1" Margin="7,40,10,0"/>
 
                         <!-- 尺寸 -->

@@ -93,8 +93,8 @@ namespace Shortpad.Managers
 
         // 其他状态
         public static bool EnableMemoryOptimization { get; set; } = false; // 启用内存优化
+        public static bool IsMcpServerRunning { get; set; } = false; // MCP 服务是否运行
         public static string CommonState { get; set; } = "common"; // 普通状态
-
         private static bool _isDarkMode = true; // 是否为深色模式（内部字段）
 
         /// <summary>

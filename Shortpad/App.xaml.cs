@@ -45,6 +45,7 @@ using Shortpad.Managers;
 using Shortpad.Helpers;
 using System.Windows;
 using SharpHook.Data;
+using Shortpad.Mcp;
 using SharpHook;
 using System.IO;
 
@@ -65,6 +66,7 @@ namespace Shortpad
         private DispatcherTimer? _testButtonHoverTimer; // 定时刷新测试按钮的悬停状态
         private volatile bool _isMouseOnTestButton; // 鼠标是否在测试按钮上（UI 线程写，钩子线程读）
         private KeyCode? _lastKeyCode = null; // 上一个按键码
+        private McpServerManager? _mcpServer;
         private string _previewRunningPath; // 预览运行图标路径
         private string _previewPausedPath; // 预览暂停图标路径
         private TaskPoolGlobalHook? hook; // 全局钩子
@@ -87,7 +89,18 @@ namespace Shortpad
             InitializeTaskbar(); // 初始化托盘图标
             InitializeHookAsync(); // 初始化钩子
             InitializeTestButtonHoverTracker(); // 初始化测试按钮悬停状态刷新
+            InitializeMCP(); // 初始化 MCP 服务
             this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
+        }
+
+        public async void InitializeMCP()
+        {
+            if(AppStateManager.IsMcpServerRunning)
+            {
+                var launcher = new ProcessActionLauncher();
+                _mcpServer = new McpServerManager(launcher);
+                await _mcpServer.StartAsync(37125);
+            }
         }
 
         /// <summary>
@@ -1045,6 +1058,10 @@ namespace Shortpad
         // 退出应用释放资源
         protected override void OnExit(ExitEventArgs e)
         {
+            _mcpServer?.DisposeAsync()
+              .AsTask()
+              .GetAwaiter()
+              .GetResult();
             ActionManager.SharedModuleLoader.UnloadAll(); // 统一关闭并清理所有扩展宿主进程
 
             // 先释放关键资源，避免阻塞退出流程

@@ -1,20 +1,5 @@
 ﻿namespace Shortpad.Contracts.Launching
 {
-    public enum LaunchKind
-    {
-        OpenFile,
-        OpenWebsite,
-        OpenUri,
-        OpenUwpApp
-    }
-
-    public enum WindowShowStyle
-    {
-        Normal = 0,
-        Minimized = 1,
-        Maximized = 2
-    }
-
     /// <summary>
     /// 窄契约：只带真正需要的字段，不把整个 ButtonData 塞进来。
     /// </summary>

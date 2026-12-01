@@ -89,8 +89,8 @@
             <RadioButton x:Name="BasicSettings" Style="{StaticResource Button1}" ToolTip="基础设置" Click="BasicSettings_Click">
                 <ui:IconImage Source="/Resources/Images/settings_tab_basic.png" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>
             </RadioButton>
-            <RadioButton Visibility="Collapsed" x:Name="Auxiliary_Functions" Style="{StaticResource Button1}" ToolTip="辅助功能" Click="Auxiliary_Functions_Click">
-                <!--<ui:IconImage Source="/Resources/Images/app_enabled.png" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>-->
+            <RadioButton x:Name="Auxiliary_Functions" Style="{StaticResource Button1}" ToolTip="辅助功能" Click="Auxiliary_Functions_Click">
+                <ui:IconImage Source="/Resources/Images/app_enabled.png" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>
             </RadioButton>
             <RadioButton x:Name="Tools" Style="{StaticResource Button1}" ToolTip="工具" Click="Tools_Click">
                 <ui:IconImage Source="/Resources/Images/app_enabled.png" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>
@@ -139,7 +139,9 @@
                 <RadioButton x:Name="AboutShortpad" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="应用等相关信息" Content="关于Shortpad" ctl:SideBarButton.Icon="/Resources/Images/icon_info.png" Click="AboutShortpad_Click"/>
             </StackPanel>
             <!-- 辅助功能 -->
-            <StackPanel x:Name="Auxiliary_FunctionsStackPanel" Margin="0,60,0,0" Visibility="Hidden"/>
+            <StackPanel x:Name="Auxiliary_FunctionsStackPanel" Width="192" Margin="0,60,0,0" Visibility="Hidden">
+                <RadioButton x:Name="MCPSettings" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="修改MCP设置" Content="设置MCP" ctl:SideBarButton.Icon="/Resources/Images/app_enabled.png" Click="MCPSettings_Click"/>
+            </StackPanel>
             <!-- 工具 -->
             <StackPanel x:Name="ToolsStackPanel" Width="192" Margin="0,60,0,0" Visibility="Hidden">
                 <RadioButton x:Name="ManageExtensions" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="进行扩展管理" Content="管理扩展" ctl:SideBarButton.Icon="/Resources/Images/app_enabled.png" Click="ManageExtensions_Click"/>
