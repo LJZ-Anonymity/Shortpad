@@ -1,11 +1,14 @@
+using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Hosting;
 using Shortpad.Contracts.Models;
+using System.Threading.Tasks;
 using System.Diagnostics;
-using System.Text.Json;
 using Shortpad.Managers;
+using System.Text.Json;
+using System.Threading;
 using System.IO.Pipes;
-using System.Windows;
 using System.Text;
 using System.IO;
 
@@ -23,8 +26,13 @@ namespace Shortpad.Extensions
         private static readonly TimeSpan GateWaitTimeout = TimeSpan.FromSeconds(3);
         private static readonly TimeSpan ShutdownBudget = TimeSpan.FromSeconds(3);
         private const int CommandTimeoutMs = 5000;
+        private const int HandshakeTimeoutMs = 3000;
 
-        private readonly Dictionary<string, ExtensionHostHandle> _hosts = new();
+        /// <summary>
+        /// 键为模块**完整路径**（归一化后，Windows 下 OrdinalIgnoreCase）。
+        /// 不再使用文件名作为键，避免同名 DLL 被互相覆盖。
+        /// </summary>
+        private readonly Dictionary<string, ExtensionHostHandle> _hosts = new(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
         private readonly ToastManager _toast = new();
         private readonly object _hostsLock = new();
@@ -59,11 +67,22 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 卸载单个扩展的宿主进程
+        /// 卸载单个扩展的宿主进程。
+        /// - 应用正在退出：交给 UnloadAll 处理，这里直接返回。
+        /// - 拿不到 _lifecycleGate：说明有其它加载/卸载在进行，toast 提示后返回，
+        ///   不再"绕过锁继续执行"（那样会与 LoadModule 并发修改 _hosts）。
         /// </summary>
         public void UnloadModule(string moduleName)
         {
-            bool gateHeld = _lifecycleGate.Wait(GateWaitTimeout);
+            // 已经在 UnloadAll 里了，避免重复处理
+            if (_isShuttingDown) return;
+
+            if (!_lifecycleGate.Wait(GateWaitTimeout))
+            {
+                _toast.Show("扩展正在加载或卸载，请稍后再试", ToastType.Warning);
+                return;
+            }
+
             try
             {
                 ExtensionHostHandle? handle = RemoveHost(moduleName);
@@ -76,7 +95,7 @@ namespace Shortpad.Extensions
             }
             finally
             {
-                if (gateHeld) _lifecycleGate.Release();
+                _lifecycleGate.Release();
             }
         }
 
@@ -112,16 +131,85 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 调用方需已持有 _lifecycleGate
+        /// 读取指定扩展的缓存元数据。返回 null 表示当前没有活跃宿主，或元数据尚未取到。
+        /// 不发起 IPC，纯内存读取，UI 列表可直接调用。
+        /// </summary>
+        public ModuleMetadata? TryGetCachedMetadata(string modulePath)
+        {
+            if (string.IsNullOrEmpty(modulePath)) return null;
+
+            string key = NormalizeHostKey(modulePath);
+            ExtensionHostHandle? handle = GetHost(key);
+            return handle?.Metadata;
+        }
+
+        /// <summary>
+        /// 枚举所有活跃宿主的缓存元数据，供扩展列表使用。
+        /// 返回快照，调用方可以安全遍历。
+        /// </summary>
+        public IReadOnlyList<(string ModulePath, ModuleMetadata Metadata)> GetAllCachedMetadata()
+        {
+            lock (_hostsLock)
+            {
+                return _hosts.Values
+                    .Where(h => h.Metadata is not null)
+                    .Select(h => (h.ModulePath, h.Metadata!))
+                    .ToList();
+            }
+        }
+
+        /// <summary>
+        /// 返回扩展的数据目录路径（不做删除）。UI 弹"是否保留数据"时用来显示路径。
+        /// 目录可能不存在（扩展从未激活过）。
+        /// </summary>
+        public string GetExtensionDataPath(string extensionId)
+            => HostProtocol.GetExtensionDataDirectory(Shortpad.Helpers.AppPathHelper.ExtensionDataFolder, extensionId);
+
+        /// <summary>
+        /// 卸载后按用户选择删除扩展的数据目录。
+        /// 调用方应在确认"不保留数据"后再调用；本方法吞掉异常（文件占用等），只记日志。
+        /// </summary>
+        public void DeleteExtensionData(string extensionId)
+        {
+            if (!HostProtocol.IsValidExtensionId(extensionId))
+            {
+                Debug.WriteLine($"[ModuleLoader] 拒绝删除非法扩展 Id 的数据目录: '{extensionId}'");
+                return;
+            }
+
+            try
+            {
+                string deletedPath = HostProtocol.DeleteExtensionDataDirectory(
+                    Shortpad.Helpers.AppPathHelper.ExtensionDataFolder, extensionId);
+                Debug.WriteLine($"[ModuleLoader] 已处理数据目录: {deletedPath}");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ModuleLoader] 删除数据目录失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 调用方需已持有 _lifecycleGate。
+        /// 复用校验：进程存活、连接正常、模块文件时间戳一致，三者全满足才复用。
         /// </summary>
         private void LoadModuleCore(string modulePath)
         {
-            string assemblyName = Path.GetFileNameWithoutExtension(modulePath);
+            string moduleKey = NormalizeHostKey(modulePath);
+            string extensionRoot = GetDefaultExtensionRoot();
+            if (!IsPathUnderRoot(moduleKey, extensionRoot))
+            {
+                _toast.Show($"扩展模块不在扩展目录内（{extensionRoot}），已取消加载", ToastType.Warning);
+                return;
+            }
 
-            ExtensionHostHandle? existing = GetHost(assemblyName);
+            ExtensionHostHandle? existing = GetHost(moduleKey);
             if (existing is not null)
             {
-                if (IsHandleAlive(existing))
+                bool alive = IsHandleAlive(existing);
+                bool unchanged = alive && IsModuleUnchanged(existing);
+
+                if (unchanged)
                 {
                     try
                     {
@@ -132,40 +220,39 @@ namespace Shortpad.Extensions
                     {
                         // 连接已不可用：丢弃旧句柄，下面重建
                     }
-                    // TimeoutException（宿主忙）和 InvalidOperationException（扩展自身激活失败）
-                    // 不销毁宿主，交给外层 catch 提示用户
                 }
 
-                DiscardHost(assemblyName, existing);
+                DiscardHost(moduleKey, existing);
             }
 
-            StartNewHost(assemblyName, modulePath);
+            StartNewHost(moduleKey, modulePath);
         }
 
         /// <summary>
-        /// 启动新宿主并完成激活。调用方需已持有 _lifecycleGate
-        /// 任何一步失败都会清理进程和管道，并撤销登记
+        /// 启动新宿主并完成激活。调用方需已持有 _lifecycleGate。
+        /// moduleKey 是登记表键（完整路径），displayName 仅用于日志 / toast。
+        /// 任何一步失败都会清理进程和管道，并撤销登记。
         /// </summary>
-        private void StartNewHost(string assemblyName, string modulePath)
+        private void StartNewHost(string moduleKey, string modulePath)
         {
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
+            string extensionRoot = GetDefaultExtensionRoot();
+            string extensionDataRoot = Path.GetFullPath(Shortpad.Helpers.AppPathHelper.ExtensionDataFolder);
 
-            Process process = StartHostProcess(hostPath, modulePath, pipeName);
+            Process process = StartHostProcess(hostPath, modulePath, pipeName, extensionRoot, extensionDataRoot);
             ExtensionHostHandle? handle = null;
             bool registered = false;
 
             try
             {
-                // 先订阅退出事件，再开启事件通知，避免进程恰好在间隙中退出而漏掉事件
-                process.Exited += (_, _) => OnProcessExited(assemblyName, process);
+                process.Exited += (_, _) => OnProcessExited(moduleKey, process);
                 process.EnableRaisingEvents = true;
 
-                handle = ConnectToHost(pipeName, process);
+                handle = ConnectToHost(pipeName, process, modulePath);
                 RequestMetadata(handle);
 
-                // 先登记再激活：激活期间若应用开始退出，UnloadAll 仍能看到并关闭这个宿主
-                if (!TryRegisterHost(assemblyName, handle))
+                if (!TryRegisterHost(moduleKey, handle))
                 {
                     throw new InvalidOperationException("应用正在退出，已取消加载扩展");
                 }
@@ -178,8 +265,12 @@ namespace Shortpad.Extensions
             {
                 if (handle is not null)
                 {
-                    if (registered) RemoveHostIfCurrent(assemblyName, handle);
-                    handle.Dispose(); // 关闭管道并结束进程
+                    if (registered) RemoveHostIfCurrent(moduleKey, handle);
+
+                    ReleaseHandle(
+                        handle,
+                        graceful: true,
+                        deadline: DateTime.UtcNow + TimeSpan.FromMilliseconds(1500));
                 }
                 else
                 {
@@ -191,283 +282,17 @@ namespace Shortpad.Extensions
             }
         }
 
-        /// <summary>
-        /// 宿主进程退出事件（线程池线程触发）
-        /// 只在仍登记的情况下处理，并且只对已激活成功的宿主提示
-        /// </summary>
-        private void OnProcessExited(string assemblyName, Process process)
-        {
-            int exitCode;
-            try { exitCode = process.ExitCode; }
-            catch { exitCode = -1; }
-
-            ExtensionHostHandle? removed = null;
-            bool shouldWarn = false;
-
-            lock (_hostsLock)
-            {
-                if (_hosts.TryGetValue(assemblyName, out var h) && ReferenceEquals(h.Process, process))
-                {
-                    _hosts.Remove(assemblyName);
-                    removed = h;
-                    shouldWarn = h.Ready && !_isShuttingDown;
-                }
-            }
-
-            if (removed is null) return;
-
-            removed.Dispose();
-
-            if (shouldWarn)
-            {
-                _toast.Show($"警告：扩展 {assemblyName} 意外退出（{DescribeExitCode(exitCode)}）", ToastType.Warning);
-            }
-        }
-
-        private void ActivateHandle(ExtensionHostHandle handle)
-        {
-            var activateResult = SendCommand(handle, new HostCommand("activate"));
-            if (!activateResult.Ok)
-            {
-                throw new InvalidOperationException(Brief(activateResult.Error, "激活失败"));
-            }
-        }
-
-        private ModuleMetadata RequestMetadata(ExtensionHostHandle handle)
-        {
-            var response = SendCommand(handle, new HostCommand("metadata"));
-            if (!response.Ok)
-            {
-                throw new InvalidOperationException($"读取扩展元数据失败：{Brief(response.Error, "未知错误")}");
-            }
-
-            return response.Metadata
-                   ?? throw new InvalidOperationException("无法读取扩展元数据");
-        }
-
-        #region 宿主登记表（_hosts）的访问，所有操作都在 _hostsLock 内完成
-
-        private ExtensionHostHandle? GetHost(string name)
-        {
-            lock (_hostsLock)
-            {
-                return _hosts.TryGetValue(name, out var h) ? h : null;
-            }
-        }
-
-        private ExtensionHostHandle? RemoveHost(string name)
-        {
-            lock (_hostsLock)
-            {
-                if (_hosts.TryGetValue(name, out var h))
-                {
-                    _hosts.Remove(name);
-                    return h;
-                }
-                return null;
-            }
-        }
-
-        private bool TryRegisterHost(string name, ExtensionHostHandle handle)
-        {
-            lock (_hostsLock)
-            {
-                if (_isShuttingDown) return false;
-                _hosts[name] = handle;
-                return true;
-            }
-        }
-
-        private void RemoveHostIfCurrent(string name, ExtensionHostHandle handle)
-        {
-            lock (_hostsLock)
-            {
-                if (_hosts.TryGetValue(name, out var current) && ReferenceEquals(current, handle))
-                {
-                    _hosts.Remove(name);
-                }
-            }
-        }
-
-        private void DiscardHost(string name, ExtensionHostHandle handle)
-        {
-            RemoveHostIfCurrent(name, handle);
-            handle.Dispose();
-        }
-
-        #endregion
-
-        /// <summary>
-        /// 按时间预算关闭一组宿主：先尽量发送 deactivate / shutdown，之后无论成功与否都 Dispose（会结束进程）
-        /// 单个宿主的任何异常都只记录，不影响其它宿主
-        /// </summary>
-        private static void ShutdownHandles(List<(string Name, ExtensionHostHandle Handle)> items, DateTime deadline)
-        {
-            foreach (var (name, handle) in items)
-            {
-                try
-                {
-                    if (IsHandleAlive(handle))
-                    {
-                        TrySendBeforeDeadline(handle, "deactivate", deadline);
-                        TrySendBeforeDeadline(handle, "shutdown", deadline);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[ModuleLoader] 关闭扩展 {name} 时出错: {ex}");
-                }
-                finally
-                {
-                    handle.Dispose();
-                }
-            }
-        }
-
-        private static void TrySendBeforeDeadline(ExtensionHostHandle handle, string action, DateTime deadline)
-        {
-            double remainingMs = (deadline - DateTime.UtcNow).TotalMilliseconds;
-            if (remainingMs <= 0) return;
-
-            int timeoutMs = (int)Math.Min(remainingMs, CommandTimeoutMs);
-            try
-            {
-                SendCommand(handle, new HostCommand(action), timeoutMs);
-            }
-            catch (Exception ex)
-            {
-                // 超时或连接已断开：交由后续 Dispose 强制结束
-                Debug.WriteLine($"[ModuleLoader] 发送 {action} 失败: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// 进程存活、管道连通、读取循环未结束，才认为句柄可复用
-        /// </summary>
-        private static bool IsHandleAlive(ExtensionHostHandle handle)
-        {
-            if (handle.ConnectionLost) return false;
-            if (handle.Process is null || IsProcessExited(handle.Process)) return false;
-
-            try { return handle.Pipe.IsConnected; }
-            catch { return false; }
-        }
-
-        private static bool IsProcessExited(Process process)
-        {
-            try { return process.HasExited; }
-            catch (InvalidOperationException) { return true; } // 进程对象已释放
-        }
-
-        /// <summary>
-        /// 连接到扩展宿主并启动后台监听
-        /// 失败时会释放自己创建的管道
-        /// </summary>
-        private static ExtensionHostHandle ConnectToHost(string pipeName, Process process)
-        {
-            var client = new NamedPipeClientStream(
-                ".", pipeName, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.WriteThrough);
-
-            try
-            {
-                var timeoutMs = (int)TimeSpan.FromSeconds(10).TotalMilliseconds;
-                var sw = Stopwatch.StartNew();
-                while (!client.IsConnected && sw.ElapsedMilliseconds < timeoutMs)
-                {
-                    if (IsProcessExited(process))
-                    {
-                        throw new IOException($"扩展宿主已退出：{DescribeProcessExit(process)}");
-                    }
-                    try { client.Connect(200); } catch (TimeoutException) { }
-                }
-
-                if (!client.IsConnected)
-                {
-                    throw new TimeoutException("连接扩展宿主超时");
-                }
-
-                var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
-                var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-
-                var handle = new ExtensionHostHandle(client, reader, writer) { Process = process };
-
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        while (true)
-                        {
-                            string? line;
-                            try
-                            {
-                                line = await reader.ReadLineAsync();
-                            }
-                            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
-                            {
-                                break; // 管道已断开或已释放，退出循环防止空转吃满 CPU
-                            }
-
-                            if (line == null) break;
-
-                            try
-                            {
-                                using var doc = JsonDocument.Parse(line);
-                                var root = doc.RootElement;
-                                if (root.ValueKind != JsonValueKind.Object) continue;
-
-                                if (root.TryGetProperty("Action", out var action) &&
-                                    action.ValueKind == JsonValueKind.String &&
-                                    action.GetString() == "toast")
-                                {
-                                    var cmd = root.Deserialize<HostCommand>();
-                                    if (cmd != null)
-                                    {
-                                        // ToastManager.Show 内部已切换到 UI 线程，可直接在后台调用
-                                        ToastType type = Enum.TryParse<ToastType>(cmd.ToastType, out var t)
-                                            ? t : ToastType.Common;
-                                        new ToastManager().Show(cmd.Message ?? "", type);
-                                    }
-                                }
-                                else
-                                {
-                                    var response = root.Deserialize<HostResult>();
-                                    if (response != null)
-                                    {
-                                        handle.LastResponse = response;
-                                        handle.ResponseEvent.Set();
-                                    }
-                                }
-                            }
-                            catch (JsonException)
-                            {
-                                // 单行格式错误，忽略
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        // 连接结束：标记失效，并唤醒正在等待响应的 SendCommand，让它立刻得到"连接已断开"
-                        handle.ConnectionLost = true;
-                        try { handle.ResponseEvent.Set(); } catch (ObjectDisposedException) { }
-                    }
-                });
-
-                return handle;
-            }
-            catch
-            {
-                client.Dispose();
-                throw;
-            }
-        }
-
-        private static Process StartHostProcess(string hostPath, string modulePath, string pipeName)
+        private static Process StartHostProcess(
+            string hostPath,
+            string modulePath,
+            string pipeName,
+            string extensionRoot,
+            string extensionDataRoot)
         {
             var psi = new ProcessStartInfo
             {
                 FileName = hostPath,
-                ArgumentList = { modulePath, pipeName },
+                ArgumentList = { modulePath, pipeName, extensionRoot, extensionDataRoot },
                 UseShellExecute = false,
                 CreateNoWindow = false,
                 WorkingDirectory = Path.GetDirectoryName(hostPath) ?? AppContext.BaseDirectory
@@ -484,6 +309,467 @@ namespace Shortpad.Extensions
             }
 
             return process;
+        }
+
+        private static string GetDefaultExtensionRoot()
+            => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Extensions"));
+
+        private static bool IsPathUnderRoot(string fullModulePath, string rootPath)
+        {
+            try
+            {
+                string root = Path.GetFullPath(rootPath)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string mod = Path.GetFullPath(fullModulePath);
+
+                return mod.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 宿主进程退出事件（线程池线程触发）。
+        /// moduleKey 是登记表键；displayName 从 handle.ModulePath 现取。
+        /// </summary>
+        private void OnProcessExited(string moduleKey, Process process)
+        {
+            int exitCode;
+            try { exitCode = process.ExitCode; }
+            catch { exitCode = -1; }
+
+            ExtensionHostHandle? removed = null;
+            bool shouldWarn = false;
+
+            lock (_hostsLock)
+            {
+                if (_hosts.TryGetValue(moduleKey, out var h) && ReferenceEquals(h.Process, process))
+                {
+                    _hosts.Remove(moduleKey);
+                    removed = h;
+                    shouldWarn = h.Ready && !_isShuttingDown;
+                }
+            }
+
+            if (removed is null) return;
+
+            ReleaseHandle(removed, graceful: false, deadline: DateTime.UtcNow);
+
+            if (shouldWarn)
+            {
+                string displayName = Path.GetFileNameWithoutExtension(removed.ModulePath);
+                _toast.Show(
+                    $"警告：扩展 {displayName} 意外退出（{DescribeExitCode(exitCode)}）",
+                    ToastType.Warning);
+            }
+        }
+
+        /// <summary>
+        /// 向宿主发送 activate 并等待响应；失败抛异常，交由调用方决定是否重建。
+        /// </summary>
+        private void ActivateHandle(ExtensionHostHandle handle)
+        {
+            var activateResult = SendCommand(handle, new HostCommand("activate"));
+            if (!activateResult.Ok)
+            {
+                throw new InvalidOperationException(Brief(activateResult.Error, "激活失败"));
+            }
+        }
+
+        /// <summary>
+        /// 读取扩展元数据并写入句柄缓存。
+        /// 只应在 StartNewHost 的初始化流程中调用一次；后续 UI 直接读 handle.Metadata。
+        /// </summary>
+        private ModuleMetadata RequestMetadata(ExtensionHostHandle handle)
+        {
+            var response = SendCommand(handle, new HostCommand("metadata"));
+            if (!response.Ok)
+            {
+                throw new InvalidOperationException(
+                    $"读取扩展元数据失败：{Brief(response.Error, "未知错误")}");
+            }
+
+            var meta = response.Metadata
+                       ?? throw new InvalidOperationException("扩展宿主未返回元数据");
+
+            // 版本号按字符串保存。格式无效时只记录警告，不阻止加载，原样显示即可
+            if (!Version.TryParse(meta.Version, out _))
+            {
+                Debug.WriteLine(
+                    $"[ModuleLoader] 扩展 {meta.Id} 的版本号格式无效: '{meta.Version}'，按原样显示");
+            }
+
+            handle.Metadata = meta;
+            return meta;
+        }
+
+        #region 宿主登记表（_hosts）的访问，所有操作都在 _hostsLock 内完成
+
+        /// <summary>把任意形式的模块输入归一化为 _hosts 使用的完整路径键</summary>
+        private static string NormalizeHostKey(string modulePathOrName)
+        {
+            try { return Path.GetFullPath(modulePathOrName); }
+            catch { return modulePathOrName; }
+        }
+
+        /// <summary>
+        /// 句柄可复用的前提之一：磁盘上的模块文件未被替换。
+        /// 时间戳不同（或文件消失）时，旧进程可能仍在跑旧版本，必须重建。
+        /// </summary>
+        private static bool IsModuleUnchanged(ExtensionHostHandle handle)
+        {
+            try
+            {
+                if (!File.Exists(handle.ModulePath)) return false;
+                return File.GetLastWriteTimeUtc(handle.ModulePath) == handle.FileTimestamp;
+            }
+            catch { return false; }
+        }
+
+        private ExtensionHostHandle? GetHost(string moduleKey)
+        {
+            lock (_hostsLock)
+            {
+                return _hosts.TryGetValue(moduleKey, out var h) ? h : null;
+            }
+        }
+
+        /// <summary>
+        /// 兼容两种输入：
+        /// 1) 完整路径（归一化后直接命中）
+        /// 2) 不带扩展名的模块名（遍历匹配 ModulePath 的文件名）
+        /// 外部调用方 UnloadModule(name) 不需要改签名。
+        /// </summary>
+        private ExtensionHostHandle? RemoveHost(string moduleKeyOrName)
+        {
+            lock (_hostsLock)
+            {
+                string key = NormalizeHostKey(moduleKeyOrName);
+                if (_hosts.TryGetValue(key, out var h))
+                {
+                    _hosts.Remove(key);
+                    return h;
+                }
+
+                // 兼容：调用方传的是模块名
+                foreach (var kv in _hosts)
+                {
+                    string nameOnly = Path.GetFileNameWithoutExtension(kv.Value.ModulePath);
+                    if (string.Equals(nameOnly, moduleKeyOrName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _hosts.Remove(kv.Key);
+                        return kv.Value;
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        private bool TryRegisterHost(string moduleKey, ExtensionHostHandle handle)
+        {
+            lock (_hostsLock)
+            {
+                if (_isShuttingDown) return false;
+                _hosts[moduleKey] = handle;
+                return true;
+            }
+        }
+
+        private void RemoveHostIfCurrent(string moduleKey, ExtensionHostHandle handle)
+        {
+            lock (_hostsLock)
+            {
+                if (_hosts.TryGetValue(moduleKey, out var current) && ReferenceEquals(current, handle))
+                {
+                    _hosts.Remove(moduleKey);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 丢弃已失效的句柄（连接断开 / 模块文件变更 / 握手失败后准备重建）。
+        /// 连接已坏，没有优雅关闭的意义，直接强制释放。
+        /// </summary>
+        private void DiscardHost(string moduleKey, ExtensionHostHandle handle)
+        {
+            RemoveHostIfCurrent(moduleKey, handle);
+            ReleaseHandle(handle, graceful: false, deadline: DateTime.UtcNow);
+        }
+
+        #endregion
+
+        /// <summary>
+        /// 统一释放入口。所有释放路径都经过这里。
+        /// graceful=true：先尝试 deactivate / shutdown，然后在剩余预算内等待进程自行退出；
+        ///                仍未退出时 Dispose（内部 Kill 兜底）。
+        /// graceful=false：直接 Dispose（强制结束）。
+        /// 调用方负责从 _hosts 中移除句柄。
+        /// </summary>
+        private static void ReleaseHandle(ExtensionHostHandle handle, bool graceful, DateTime deadline)
+        {
+            string moduleName = Path.GetFileNameWithoutExtension(handle.ModulePath);
+            bool processExited = IsProcessExited(handle.Process);
+
+            if (graceful && !processExited && IsHandleAlive(handle))
+            {
+                TrySendBeforeDeadline(handle, "deactivate", deadline);
+                TrySendBeforeDeadline(handle, "shutdown", deadline);
+
+                processExited = WaitForProcessExit(handle.Process, deadline);
+                if (!processExited)
+                {
+                    Debug.WriteLine($"[ModuleLoader] 优雅关闭超时，强制释放 {moduleName}");
+                }
+            }
+            else if (!processExited)
+            {
+                Debug.WriteLine($"[ModuleLoader] 强制释放 {moduleName}");
+            }
+
+            handle.Dispose();
+        }
+
+        /// <summary>
+        /// 在预算内等待进程退出；返回 true 表示已退出。
+        /// </summary>
+        private static bool WaitForProcessExit(Process? process, DateTime deadline)
+        {
+            if (process is null) return false;
+            if (IsProcessExited(process)) return true;
+
+            int remainingMs = (int)Math.Max(0, (deadline - DateTime.UtcNow).TotalMilliseconds);
+            if (remainingMs <= 0) return false;
+
+            try { return process.WaitForExit(remainingMs); }
+            catch { return IsProcessExited(process); }
+        }
+
+        /// <summary>
+        /// 按时间预算关闭一组宿主：走优雅路径（deactivate → shutdown → 等待退出 → Dispose 兜底）。
+        /// 单个宿主的异常只记录，不影响其它宿主。
+        /// </summary>
+        private static void ShutdownHandles(List<(string Name, ExtensionHostHandle Handle)> items, DateTime deadline)
+        {
+            if (items.Count == 0) return;
+
+            var sendTasks = items
+                .Where(item => !IsProcessExited(item.Handle.Process) && IsHandleAlive(item.Handle))
+                .Select(item => Task.Run(() =>
+                {
+                    try
+                    {
+                        TrySendBeforeDeadline(item.Handle, "deactivate", deadline);
+                        TrySendBeforeDeadline(item.Handle, "shutdown", deadline);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[ModuleLoader] 发送关闭指令给 {item.Name} 时出错: {ex.Message}");
+                    }
+                }))
+                .ToArray();
+
+            if (sendTasks.Length > 0)
+            {
+                try { Task.WaitAll(sendTasks); }
+                catch { }
+            }
+
+            var waitTasks = items
+                .Select(item => Task.Run(() => WaitForProcessExit(item.Handle.Process, deadline)))
+                .ToArray();
+
+            bool[] exitedResults;
+            try
+            {
+                exitedResults = Task.WhenAll(waitTasks).GetAwaiter().GetResult();
+            }
+            catch
+            {
+                exitedResults = items.Select(item => IsProcessExited(item.Handle.Process)).ToArray();
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                var (name, handle) = items[i];
+                bool exited = i < exitedResults.Length && exitedResults[i];
+                try
+                {
+                    if (!exited && !IsProcessExited(handle.Process))
+                    {
+                        Debug.WriteLine($"[ModuleLoader] 批量关闭超时，强制释放 {name}");
+                    }
+                    handle.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[ModuleLoader] 关闭扩展 {name} 时出错: {ex}");
+                    try { handle.Dispose(); } catch { }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 在预算内发送一次命令。
+        /// 失败原因（超时 / 连接断开 / 进程已退出）只记录，由 ReleaseHandle 的
+        /// WaitForProcessExit + Dispose 处理后续。
+        /// </summary>
+        private static void TrySendBeforeDeadline(ExtensionHostHandle handle, string action, DateTime deadline)
+        {
+            double remainingMs = (deadline - DateTime.UtcNow).TotalMilliseconds;
+            if (remainingMs <= 0) return;
+
+            int timeoutMs = (int)Math.Min(remainingMs, CommandTimeoutMs);
+            try
+            {
+                SendCommand(handle, new HostCommand(action), timeoutMs);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ModuleLoader] 发送 {action} 失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 进程存活、管道连通、读取循环未结束，才认为句柄可复用
+        /// </summary>
+        private static bool IsHandleAlive(ExtensionHostHandle handle)
+        {
+            if (handle.ConnectionLost) return false;
+            if (handle.Process is null || IsProcessExited(handle.Process)) return false;
+
+            try { return handle.Pipe.IsConnected; }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// 进程是否已退出。进程对象为 null，或已释放 / 未关联时，视为已退出。
+        /// </summary>
+        private static bool IsProcessExited(Process? process)
+        {
+            if (process is null) return true;
+
+            try
+            {
+                return process.HasExited;
+            }
+            catch (InvalidOperationException)
+            {
+                // 进程对象已被 Dispose，或未关联任何进程
+                return true;
+            }
+        }
+
+        // P3：GetNamedPipeServerProcessId —— 客户端侧获取管道对端（宿主）PID
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetNamedPipeServerProcessId(
+            Microsoft.Win32.SafeHandles.SafePipeHandle pipe,
+            out uint serverProcessId);
+
+        /// <summary>
+        /// 校验管道对端 PID 是否就是刚启动的宿主进程，防止连接到同名的错误进程。
+        /// - 非 Windows 平台跳过（Named Pipe 在不同平台语义不同，当前只针对 Windows 做校验）
+        /// - 只在 client.Connect 成功后调用，此时 SafePipeHandle 一定有效
+        /// </summary>
+        private static void VerifyServerProcessId(NamedPipeClientStream client, Process expectedProcess)
+        {
+            if (!OperatingSystem.IsWindows()) return;
+
+            if (!GetNamedPipeServerProcessId(client.SafePipeHandle, out uint actualPid))
+            {
+                int err = Marshal.GetLastWin32Error();
+                throw new IOException($"无法获取管道对端 PID（Win32 错误 {err}）");
+            }
+
+            if (actualPid != (uint)expectedProcess.Id)
+            {
+                throw new IOException(
+                    $"管道对端 PID 不匹配：期望 {expectedProcess.Id}，实际 {actualPid}（可能的管道劫持）");
+            }
+        }
+
+        /// <summary>
+        /// 连接到扩展宿主，启动后台读循环，并完成版本握手。
+        /// 失败时释放自己创建的管道。
+        /// 非静态：需要把同一个 ToastManager 实例注入句柄。
+        /// </summary>
+        private ExtensionHostHandle ConnectToHost(string pipeName, Process process, string modulePath)
+        {
+            var client = new NamedPipeClientStream(
+                ".", pipeName, PipeDirection.InOut,
+                PipeOptions.Asynchronous | PipeOptions.WriteThrough);
+
+            ExtensionHostHandle? handle = null;
+
+            try
+            {
+                var timeoutMs = (int)TimeSpan.FromSeconds(10).TotalMilliseconds;
+
+                Task.Run(() =>
+                {
+                    var sw = Stopwatch.StartNew();
+                    while (!client.IsConnected && sw.ElapsedMilliseconds < timeoutMs)
+                    {
+                        if (IsProcessExited(process))
+                            throw new IOException($"扩展宿主已退出：{DescribeProcessExit(process)}");
+                        try { client.Connect(200); } catch (TimeoutException) { }
+                    }
+                }).GetAwaiter().GetResult();
+
+                if (!client.IsConnected)
+                    throw new TimeoutException("连接扩展宿主超时");
+
+                VerifyServerProcessId(client, process);
+
+                var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
+                var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+
+                handle = new ExtensionHostHandle(modulePath, client, reader, writer, _toast)
+                {
+                    Process = process
+                };
+
+                _ = Task.Run(() => ReadLoopAsync(handle));
+
+                PerformHandshake(handle);
+
+                return handle;
+            }
+            catch
+            {
+                if (handle is not null)
+                {
+                    try { handle.Dispose(); } catch { }
+                }
+                else
+                {
+                    try { client.Dispose(); } catch { }
+                }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// 连接建立后立即进行版本握手；不一致时抛出明确错误码。
+        /// 必须在读循环启动之后调用，这样握手响应才能被投递到等待表。
+        /// </summary>
+        private static void PerformHandshake(ExtensionHostHandle handle)
+        {
+            var payload = JsonSerializer.SerializeToElement(new HandshakeRequest(HostProtocol.Version));
+            var result = SendCommand(
+                handle,
+                new HostCommand("handshake", payload),
+                HandshakeTimeoutMs);
+
+            if (!result.Ok)
+            {
+                string code = result.ErrorCode ?? HostProtocol.ErrorHandshakeFailed;
+                throw new InvalidOperationException(
+                    $"[{code}] 版本握手失败：{Brief(result.Error, "未知错误")}");
+            }
         }
 
         /// <summary>
@@ -507,6 +793,152 @@ namespace Shortpad.Extensions
         };
 
         /// <summary>
+        /// 单条读循环：解析信封后按 Kind 分发。
+        /// 对端关闭（ReadLine 返回 null）时明确退出；反序列化失败仅记录并继续。
+        /// </summary>
+        private static async Task ReadLoopAsync(ExtensionHostHandle handle)
+        {
+            CancellationToken token = handle.ReadLoopToken;
+
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    string? line;
+                    try
+                    {
+                        line = await handle.Reader.ReadLineAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+                    {
+                        break;
+                    }
+
+                    if (line == null)
+                    {
+                        Debug.WriteLine("[ModuleLoader] 扩展宿主关闭了管道");
+                        break;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(line))
+                        continue;
+
+                    HostEnvelope? envelope;
+                    try
+                    {
+                        envelope = JsonSerializer.Deserialize<HostEnvelope>(line);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(
+                            $"[ModuleLoader] 反序列化失败: {ex.Message}; raw={Truncate(line, 200)}");
+                        continue;
+                    }
+
+                    if (envelope == null)
+                        continue;
+
+                    try
+                    {
+                        switch (envelope.Kind)
+                        {
+                            case MessageKind.Response:
+                                DispatchResponse(handle, envelope);
+                                break;
+                            case MessageKind.Event:
+                                DispatchEvent(handle, envelope);
+                                break;
+                            default:
+                                Debug.WriteLine($"[ModuleLoader] 未知消息类型: {envelope.Kind}");
+                                break;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(
+                            $"[ModuleLoader] 分发消息异常: Kind={envelope.Kind}, RequestId={envelope.RequestId}, ex={ex}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ModuleLoader] 读循环未预期异常: {ex}");
+            }
+            finally
+            {
+                handle.ConnectionLost = true;
+                handle.FailAllPending(new IOException("扩展宿主连接已断开"));
+                try { handle.CancelReadLoop(); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// 响应投递：解析成功则完成对应等待者；解析失败也立即以错误结束等待者，
+        /// 避免只能等到超时。未知或过期的 RequestId 记日志后丢弃。
+        /// </summary>
+        private static void DispatchResponse(ExtensionHostHandle handle, HostEnvelope envelope)
+        {
+            HostResult? result = null;
+            string? parseError = null;
+
+            try
+            {
+                result = envelope.Payload?.Deserialize<HostResult>();
+                if (result is null)
+                    parseError = "响应 payload 为空";
+            }
+            catch (Exception ex)
+            {
+                parseError = ex.Message;
+            }
+
+            if (result is null)
+            {
+                string detail = $"响应解析失败: {parseError}";
+                Debug.WriteLine(
+                    $"[ModuleLoader] {detail}; requestId={envelope.RequestId}; " +
+                    $"payloadKind={envelope.Payload?.ValueKind}");
+
+                result = new HostResult(false, detail, HostProtocol.ErrorDeserialize);
+            }
+
+            if (!handle.TryCompletePending(envelope.RequestId, result))
+            {
+                Debug.WriteLine(
+                    $"[ModuleLoader] 丢弃过期或未知响应，requestId={envelope.RequestId}");
+            }
+        }
+
+        /// <summary>事件分发：Toast 走枚举 + 同一 ToastManager 实例</summary>
+        private static void DispatchEvent(ExtensionHostHandle handle, HostEnvelope envelope)
+        {
+            switch (envelope.Type)
+            {
+                case "toast":
+                    if (envelope.Payload is { } payload)
+                    {
+                        try
+                        {
+                            var evt = payload.Deserialize<ToastEvent>();
+                            if (evt != null)
+                            {
+                                handle.Toast.Show(evt.Message, evt.Type);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[ModuleLoader] toast 事件解析失败: {ex.Message}");
+                        }
+                    }
+                    break;
+
+                default:
+                    Debug.WriteLine($"[ModuleLoader] 未知事件类型: {envelope.Type}");
+                    break;
+            }
+        }
+
+        /// <summary>
         /// 只取错误信息的第一行并限制长度，避免把整段堆栈塞进提示里。
         /// </summary>
         private static string Brief(string? text, string fallback)
@@ -518,54 +950,63 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 发送命令并等待响应。调用方需保证 handle 未被释放。
-        /// 锁等待和响应等待都受 timeoutMs 限制，避免被卡住的宿主拖死调用方。
+        /// 发送请求并等待响应。
+        /// - 生成唯一 RequestId 并登记到等待表
+        /// - 读循环按 RequestId 投递响应
+        /// - 超时 / 异常时从等待表移除；此后到达的同 ID 响应会被丢弃并记日志
         /// </summary>
-        private static HostResult SendCommand(ExtensionHostHandle handle, HostCommand command, int timeoutMs = CommandTimeoutMs)
+        private static HostResult SendCommand(
+            ExtensionHostHandle handle,
+            HostCommand command,
+            int timeoutMs = CommandTimeoutMs)
         {
-            if (!Monitor.TryEnter(handle.SyncRoot, timeoutMs))
-            {
-                throw new TimeoutException("扩展宿主忙，无法发送命令");
-            }
+            if (handle.ConnectionLost)
+                throw new IOException("扩展宿主连接已断开");
+
+            if (handle.Process is not null && IsProcessExited(handle.Process))
+                throw new IOException($"扩展宿主已退出：{DescribeProcessExit(handle.Process)}");
+
+            string requestId = Guid.NewGuid().ToString("N");
+            var tcs = new TaskCompletionSource<HostResult>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            if (!handle.TryRegisterPending(requestId, tcs))
+                throw new IOException("扩展宿主连接已断开");
 
             try
             {
-                if (handle.Process is not null && IsProcessExited(handle.Process))
+                var envelope = new HostEnvelope(
+                    requestId,
+                    MessageKind.Request,
+                    command.Action,
+                    command.Args);
+
+                string line = JsonSerializer.Serialize(envelope);
+
+                lock (handle.WriteLock)
                 {
-                    throw new IOException($"扩展宿主已退出：{DescribeProcessExit(handle.Process)}");
+                    if (handle.ConnectionLost)
+                        throw new IOException("扩展宿主连接已断开");
+                    handle.Writer.WriteLine(line);
                 }
 
-                if (handle.ConnectionLost)
+                if (!tcs.Task.Wait(timeoutMs))
                 {
-                    throw new IOException("扩展宿主连接已断开");
-                }
-
-                handle.ResponseEvent.Reset();
-                handle.LastResponse = null;
-
-                handle.Writer.WriteLine(JsonSerializer.Serialize(command));
-
-                if (!handle.ResponseEvent.Wait(timeoutMs))
-                {
+                    // 先从等待表移除，避免晚到的响应错误投递
+                    handle.RemovePending(requestId);
                     throw new TimeoutException("扩展宿主响应超时");
                 }
 
-                var response = handle.LastResponse;
-                if (response is null)
-                {
-                    if (handle.ConnectionLost)
-                    {
-                        throw new IOException("扩展宿主连接已断开");
-                    }
-
-                    throw new InvalidOperationException("扩展宿主无响应");
-                }
-
-                return response;
+                // GetAwaiter().GetResult() 会解包异常，保持原始类型
+                return tcs.Task.GetAwaiter().GetResult();
+            }
+            catch (AggregateException ae)
+            {
+                throw ae.InnerException ?? ae;
             }
             finally
             {
-                Monitor.Exit(handle.SyncRoot);
+                handle.RemovePending(requestId);
             }
         }
 
@@ -582,18 +1023,10 @@ namespace Shortpad.Extensions
             }
 
 #if DEBUG
-            string baseDir = AppContext.BaseDirectory;
-            string[] candidates =
+            string? debugPath = FindDebugHostExecutable(exeName);
+            if (debugPath is not null)
             {
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\ExtensionHost\bin\Debug\net8.0-windows10.0.17763.0", exeName)),
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\ExtensionHost\bin\Debug\net8.0-windows10.0.17763.0", exeName)),
-            };
-            foreach (var path in candidates)
-            {
-                if (File.Exists(path))
-                {
-                    return path;
-                }
+                return debugPath;
             }
 #endif
 
@@ -601,42 +1034,170 @@ namespace Shortpad.Extensions
                 $"未找到扩展宿主 {exeName}，请确认它和主程序在同一目录。");
         }
 
+#if DEBUG
+        /// <summary>
+        /// 开发期查找：到 ExtensionHost 项目的 bin\Debug 下，遍历所有子目录（不写死 TFM）。
+        /// 存在多个候选时，取最近生成的那个。
+        /// </summary>
+        private static string? FindDebugHostExecutable(string exeName)
+        {
+            string baseDir = AppContext.BaseDirectory;
+            string[] debugBinRoots =
+            {
+                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\ExtensionHost\bin\Debug")),
+                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\ExtensionHost\bin\Debug")),
+            };
+
+            string? best = null;
+            DateTime bestTime = DateTime.MinValue;
+
+            foreach (string root in debugBinRoots)
+            {
+                if (!Directory.Exists(root)) continue;
+
+                foreach (string tfmDir in Directory.EnumerateDirectories(root))
+                {
+                    string candidate = Path.Combine(tfmDir, exeName);
+                    if (!File.Exists(candidate)) continue;
+
+                    DateTime writeTime = File.GetLastWriteTimeUtc(candidate);
+                    if (writeTime > bestTime)
+                    {
+                        best = candidate;
+                        bestTime = writeTime;
+                    }
+                }
+            }
+
+            return best;
+        }
+#endif
+
+        /// <summary>用于日志的截断，避免把整行原始内容写进日志</summary>
+        private static string Truncate(string text, int maxLength)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            return text.Length <= maxLength ? text : text[..maxLength] + "…";
+        }
+
+        /// <summary>
+        /// 宿主句柄。请求等待表 + 写锁 + 读循环取消令牌。
+        /// </summary>
         private sealed class ExtensionHostHandle : IDisposable
         {
-            public ExtensionHostHandle(NamedPipeClientStream pipe, StreamReader reader, StreamWriter writer)
+            /// <summary>写锁等待上限，超过后放弃获取，避免释放路径被卡死</summary>
+            private static readonly TimeSpan WriteLockWaitTimeout = TimeSpan.FromMilliseconds(1000);
+            private readonly ConcurrentDictionary<string, TaskCompletionSource<HostResult>> _pending = new();
+            private readonly CancellationTokenSource _cts = new();
+            /// <summary>
+            /// 扩展元数据。RequestMetadata 成功后写入一次，之后只读。
+            /// 卸载或重建句柄时随句柄一起丢弃。
+            /// </summary>
+            public ModuleMetadata? Metadata { get; set; }
+            private int _disposed;
+
+            public ExtensionHostHandle(
+                string modulePath,
+                NamedPipeClientStream pipe,
+                StreamReader reader,
+                StreamWriter writer,
+                ToastManager toast)
             {
+                ModulePath = modulePath;
+                FileTimestamp = File.Exists(modulePath)
+                    ? File.GetLastWriteTimeUtc(modulePath)
+                    : DateTime.MinValue;
                 Pipe = pipe;
                 Reader = reader;
                 Writer = writer;
+                Toast = toast;
             }
 
+            public string ModulePath { get; }
+            public DateTime FileTimestamp { get; }
             public Process? Process { get; set; }
             public NamedPipeClientStream Pipe { get; }
             public StreamReader Reader { get; }
             public StreamWriter Writer { get; }
-            public object SyncRoot { get; } = new();
+            public ToastManager Toast { get; }
 
-            public ManualResetEventSlim ResponseEvent { get; } = new(false);
-            public HostResult? LastResponse { get; set; }
+            /// <summary>串行化对同一管道的写入</summary>
+            public object WriteLock { get; } = new();
 
-            /// <summary>
-            /// 读取循环已结束（管道断开或已释放）
-            /// </summary>
+            /// <summary>读循环退出令牌</summary>
+            public CancellationToken ReadLoopToken => _cts.Token;
+
+            /// <summary>读循环已结束 / 管道已断开</summary>
             public volatile bool ConnectionLost;
 
-            /// <summary>
-            /// 已完成首次激活
-            /// 只有 Ready 的宿主意外退出时才提示用户
-            /// </summary>
+            /// <summary>首次激活成功；只有它意外退出才提示用户</summary>
             public volatile bool Ready;
 
+            public bool TryRegisterPending(string requestId, TaskCompletionSource<HostResult> tcs)
+            {
+                if (_cts.IsCancellationRequested) return false;
+                return _pending.TryAdd(requestId, tcs);
+            }
+
+            public bool TryCompletePending(string requestId, HostResult result)
+            {
+                if (_pending.TryRemove(requestId, out var tcs))
+                {
+                    tcs.TrySetResult(result);
+                    return true;
+                }
+                return false;
+            }
+
+            public void RemovePending(string requestId) => _pending.TryRemove(requestId, out _);
+
+            /// <summary>释放所有等待者，让 SendCommand 立刻得到异常而不是干等超时</summary>
+            public void FailAllPending(Exception ex)
+            {
+                foreach (var key in _pending.Keys)
+                {
+                    if (_pending.TryRemove(key, out var tcs))
+                    {
+                        try { tcs.TrySetException(ex); } catch { }
+                    }
+                }
+            }
+
+            public void CancelReadLoop()
+            {
+                try { _cts.Cancel(); } catch { }
+            }
+
+            /// <summary>
+            /// 强制释放：先取消读循环并唤醒等待者，再结束进程 / 断开管道，
+            /// 让可能阻塞在 WriteLine 上的写入立即失败，然后再获取写锁关闭 Writer。
+            /// 幂等：多次调用安全。
+            /// </summary>
             public void Dispose()
             {
-                try { Pipe.Dispose(); } catch { }
-                try { Reader.Dispose(); } catch { }
-                try { Writer.Dispose(); } catch { }
-                try { ResponseEvent.Dispose(); } catch { }
+                if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+
+                ConnectionLost = true;
+                CancelReadLoop();
+                FailAllPending(new ObjectDisposedException(nameof(ExtensionHostHandle)));
+
+                // 先结束进程并断开管道，使正在阻塞的写入尽快失败，从而释放写锁
                 try { Process?.Kill(true); } catch { }
+                try { Pipe.Dispose(); } catch { }
+
+                // 带超时获取写锁，作为兜底，避免极端情况下无限等待
+                bool locked = Monitor.TryEnter(WriteLock, WriteLockWaitTimeout);
+                try
+                {
+                    try { Writer.Dispose(); } catch { }
+                }
+                finally
+                {
+                    if (locked) Monitor.Exit(WriteLock);
+                }
+
+                try { Reader.Dispose(); } catch { }
+                try { _cts.Dispose(); } catch { }
                 try { Process?.Dispose(); } catch { }
             }
         }

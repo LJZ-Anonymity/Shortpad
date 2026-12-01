@@ -1,19 +1,51 @@
-﻿namespace Shortpad.Contracts.Extensions
+﻿using System;
+using System.Threading.Tasks;
+
+namespace Shortpad.Contracts.Extensions
 {
     public interface IExtensionModule
     {
-        // 模块元数据
-        string Name { get; } // 模块名称
-        string Version { get; } // 版本号
-        string Author { get; } // 作者
-        byte[] IconData { get; }  // 扩展图标
-        string Description { get; } // 描述
+        /// <summary>
+        /// 稳定标识（反向域名，如 com.shortpad.ext.hello）。用于数据目录、去重。
+        /// </summary>
+        string Id { get; }
 
-        // 生命周期方法
-        void Activate(); // 激活扩展
-        void Deactivate(); // 停用扩展
+        /// <summary>
+        /// 扩展名称
+        /// </summary>
+        string Name { get; }
 
-        // 右键菜单相关
-        bool HasContextMenu { get; } // 是否具有右键菜单
+        /// <summary>
+        /// 扩展版本
+        /// </summary>
+        Version Version { get; }
+
+        /// <summary>
+        /// 作者
+        /// </summary>
+        string Author { get; }
+
+        /// <summary>
+        /// 扩展描述
+        /// </summary>
+        string Description { get; }
+
+        /// <summary>
+        /// 扩展图标数据
+        /// </summary>
+        byte[] IconData { get; }
+
+        /// <summary>
+        /// 是否有面板菜单
+        /// </summary>
+        bool HasContextMenu { get; }
+
+        /// <summary>
+        /// 最低宿主 API 版本；HostProtocol.Version &lt; 此值时拒绝激活
+        /// </summary>
+        int MinHostApiVersion { get; }
+
+        Task ActivateAsync(IExtensionHostContext context);
+        Task DeactivateAsync();
     }
 }

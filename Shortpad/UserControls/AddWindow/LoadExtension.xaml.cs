@@ -158,10 +158,13 @@ namespace Shortpad.UserControls.AddWindow
         /// </summary>
         private string ShowFileDialog()
         {
+            string extensionsDir = Path.Combine(AppContext.BaseDirectory, "Extensions");
+            Directory.CreateDirectory(extensionsDir);
+
             var dialog = new OpenFileDialog()
             {
                 Filter = "扩展模块 (*.dll)|*.dll",
-                InitialDirectory = AppPathHelper.ExtensionsFolder, // 默认路径
+                InitialDirectory = extensionsDir, // 默认路径（安装目录下的 Extensions）
                 Title = "选择扩展模块DLL文件"
             };
             return dialog.ShowDialog() == true ? dialog.FileName : null; // 如果选择文件，则返回文件路径，否则返回null
@@ -195,14 +198,14 @@ namespace Shortpad.UserControls.AddWindow
 
                 // 用模块属性更新UI
                 NameTextBlock.Text = module.Name;
-                VersionTextBlock.Text = module.Version;
+                VersionTextBlock.Text = module.Version?.ToString() ?? string.Empty;
                 AuthorTextBlock.Text = module.Author;
                 DescriptionTextBlock.Text = module.Description;
                 LocationTextBox.Text = dllPath;
                 _addWindow.TitleTextBox.Text = module.Name;
                 _addWindow.DescriptionTextBox.Text = module.Description;
                 _addWindow.UpdateTooltip();
-                
+
                 // 根据参数决定是否设置扩展模块图标
                 if (setIcon)
                 {

@@ -12,8 +12,8 @@ namespace Shortpad.Windows.ToolWindows
 {
     public partial class ToastWindow : Window
     {
-        private readonly CancellationTokenSource _cancellationTokenSource = new(); // 取消令牌源
         private readonly Dictionary<Border, DispatcherTimer> timerDictionary = new(); // 用于存储计时器
+        private readonly CancellationTokenSource _cancellationTokenSource = new(); // 取消令牌源
         private readonly HashSet<Border> animatingBorders = new(); // 正在动画中的 Border 集合
         private readonly Queue<Message> messageQueue = new(); // 创建消息队列
         private readonly SemaphoreSlim _queueSignal = new(0); // 创建一个信号量，初始计数为0
@@ -61,9 +61,11 @@ namespace Shortpad.Windows.ToolWindows
         }
 
         // 检查并显示消息
-        // 检查并显示消息
         private void CheckAndDisplayToast()
         {
+            if (_cancellationTokenSource.IsCancellationRequested || !IsLoaded)
+                return;
+
             // 如果队列有消息且当前显示数量未达到上限，显示新消息
             if (messageQueue.Count > 0 && ToastStackPanel.Children.Count < 5)
             {
@@ -91,7 +93,7 @@ namespace Shortpad.Windows.ToolWindows
 
             // 初始化关闭按钮，并传入边框对象
             var closeToastButton = InitializeCloseButton(border);
-            closeToastButton.Click += (s, e) => DeleteToast(border); // 关闭按钮点击事件
+            closeToastButton.Click += (s, e) => AnimateToastOut(border); // 关闭按钮点击事件
             grid.Children.Add(closeToastButton); // 将关闭按钮添加到网格中
 
             InitializeAnimation(border); // 初始化动画
@@ -111,8 +113,6 @@ namespace Shortpad.Windows.ToolWindows
         /// <summary>
         /// 右键报错边框复制错误信息
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
         private void Border_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (sender is Border border && 
@@ -219,12 +219,9 @@ namespace Shortpad.Windows.ToolWindows
         }
 
         // 初始化动画
-        private void InitializeAnimation(Border border)
-        {
-            _scaleInStoryboard.Begin(border);
-        }
+        private void InitializeAnimation(Border border) => _scaleInStoryboard.Begin(border);
 
-        // 计时器事件
+        // 计时器
         private void Timer_Tick(object sender, EventArgs e)
         {
             if (sender is not DispatcherTimer timer || timer.Tag is not Border border)
@@ -325,15 +322,6 @@ namespace Shortpad.Windows.ToolWindows
             };
             _scaleOutStoryboard.Completed += completedHandler;
             _scaleOutStoryboard.Begin(border);
-        }
-
-        /// <summary>
-        /// 删除消息（带动画效果）
-        /// </summary>
-        /// <param name="border"> 消息边框 </param>
-        private void DeleteToast(Border border)
-        {
-            AnimateToastOut(border);
         }
 
         // 关闭窗口释放资源

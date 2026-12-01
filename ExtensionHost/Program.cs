@@ -1,6 +1,9 @@
 ﻿using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 using Shortpad.Contracts.Extensions;
+using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Hosting;
+using Shortpad.Contracts.Models;
 using System.Threading.Channels;
 using System.Runtime.Loader;
 using System.Reflection;
@@ -12,25 +15,62 @@ using System.IO;
 
 internal static class Program
 {
+    private static readonly TimeSpan ConnectionWaitTimeout = TimeSpan.FromSeconds(15); // 链接超时时长
+
+    private const string LocalErrorTypeLoad = "ERR_TYPE_LOAD";
+    private const string LocalErrorNoImpl = "ERR_NO_IMPLEMENTATION";
+    private const string LocalErrorInstantiation = "ERR_INSTANTIATION";
+    private const string LocalErrorLoadFailed = "ERR_LOAD_FAILED";
+    private const string LocalErrorModuleNotFound = "ERR_MODULE_NOT_FOUND";
+    private const string LocalErrorPathOutsideRoot = "ERR_PATH_OUTSIDE_ROOT";
+    private const string LocalErrorRootMissing = "ERR_EXTENSION_ROOT_MISSING";
+
     [STAThread]
     public static int Main(string[] args)
     {
-        // 初始化日志
         HostLog.Init();
         HostLog.Write("=== ExtensionHost 启动 ===");
 
-        if (args.Length < 2)
+        if (args.Length < 4)
         {
-            HostLog.Write("参数不足，用法: ExtensionHost <modulePath> <pipeName>");
+            HostLog.Write("参数不足，用法: ExtensionHost <modulePath> <pipeName> <extensionRoot> <extensionDataRoot>");
             return 1;
         }
 
-        try { Thread.CurrentThread.TrySetApartmentState(ApartmentState.STA); } catch { }
-
         string modulePath = args[0];
         string pipeName = args[1];
+        string extensionRootArg = args[2];
+        string extensionDataRootArg = args[3];
+
         HostLog.Write($"目标模块路径: {modulePath}");
         HostLog.Write($"管道名称: {pipeName}");
+        HostLog.Write($"扩展根目录参数: {extensionRootArg}");
+        HostLog.Write($"扩展数据根目录参数: {extensionDataRootArg}");
+
+        if (!TryValidateAbsoluteDirectoryArg(extensionRootArg, "扩展根目录", out string extensionRoot, out string rootErr))
+        {
+            HostLog.Write($"[参数非法] {rootErr}");
+            return 1;
+        }
+
+        if (!TryValidateAbsoluteDirectoryArg(extensionDataRootArg, "扩展数据根目录", out string extensionDataRoot, out string dataRootErr))
+        {
+            HostLog.Write($"[参数非法] {dataRootErr}");
+            return 1;
+        }
+
+#if DEBUG
+        string? overrideRoot = Environment.GetEnvironmentVariable("SHORTPAD_EXTENSION_ROOT");
+        if (!string.IsNullOrWhiteSpace(overrideRoot))
+        {
+            if (!TryValidateAbsoluteDirectoryArg(overrideRoot, "DEBUG 环境变量扩展根目录", out extensionRoot, out string dbgErr))
+            {
+                HostLog.Write($"[DEBUG 环境变量非法] {dbgErr}");
+                return 1;
+            }
+            HostLog.Write($"[DEBUG] 使用环境变量覆盖扩展根目录: {extensionRoot}");
+        }
+#endif
 
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
@@ -38,168 +78,527 @@ internal static class Program
             Environment.Exit(1);
         };
 
-        var app = new Application
-        {
-            ShutdownMode = ShutdownMode.OnExplicitShutdown
-        };
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 
-        var exitCode = 0;
+        // 连接建立前的 toast 缓存；由 ExtensionHostContext 负责路由
+        var pendingToasts = new ConcurrentQueue<ToastEvent>();
+
+        // 加载模块
+        HostLog.Write("正在加载模块...");
+        var loadResult = app.Dispatcher.Invoke(() => LoadModule(modulePath, extensionRoot));
+        if (!loadResult.Ok || loadResult.Module is null)
+        {
+            HostLog.Write($"[加载失败] code={loadResult.ErrorCode}, {loadResult.Error}");
+            return 2;
+        }
+
+        var ext = loadResult.Module;
+        HostLog.Write($"模块加载成功：Id={ext.Id}, Version={ext.Version}");
+
+        // 创建 context（含数据目录）+ 预留 toast 路由
+        IExtensionHostContext context;
         try
         {
-            HostLog.Write("正在加载模块...");
-            var loadResult = app.Dispatcher.Invoke(() => LoadModule(modulePath));
-            if (!loadResult.Ok || loadResult.ModuleInstance is null || loadResult.ModuleType is null)
-            {
-                HostLog.Write($"[加载失败] {loadResult.Error}");
-                exitCode = 2;
-                app.Shutdown(exitCode);
-                return exitCode;
-            }
-            HostLog.Write("模块加载成功，准备启动通信循环。");
-
-            Task.Run(() =>
-            {
-                try
-                {
-                    RunCommandLoop(app, loadResult.ModuleInstance, loadResult.ModuleType, pipeName);
-                }
-                catch (Exception ex) when (ex is IOException or ObjectDisposedException)
-                {
-                    // 主程序主动断开了管道，视为正常退出，不记录异常，也不标记为错误码
-                    HostLog.Write("主程序断开了连接，通信循环结束。");
-                }
-                catch (Exception ex)
-                {
-                    HostLog.Write($"[通信循环异常] {ex}");
-                    exitCode = 3;
-                }
-                finally
-                {
-                    app.Dispatcher.Invoke(() => app.Shutdown(exitCode));
-                }
-            });
-
-            app.Run();
+            context = CreateExtensionContext(ext, extensionDataRoot, pendingToasts);
         }
         catch (Exception ex)
         {
-            HostLog.Write($"[致命错误] Fatal error: {ex}");
-            exitCode = 1;
-            app.Shutdown(exitCode);
+            HostLog.Write($"[创建扩展 context 失败] {ex}");
+            return 2;
         }
 
+        var exitCodeTcs = new TaskCompletionSource<int>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task.Run(async () =>
+        {
+            int code;
+            try
+            {
+                code = await RunCommandLoopAsync(app, ext, context, pipeName, pendingToasts);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                HostLog.Write("主程序断开了连接，通信循环结束。");
+                code = 0;
+            }
+            catch (Exception ex)
+            {
+                HostLog.Write($"[通信循环异常] {ex}");
+                code = 3;
+            }
+
+            exitCodeTcs.TrySetResult(code);
+            try { await app.Dispatcher.InvokeAsync(() => app.Shutdown()); } catch { }
+        });
+
+        app.Run();
+
+        int exitCode = exitCodeTcs.Task.IsCompletedSuccessfully ? exitCodeTcs.Task.Result : 0;
         HostLog.Write($"=== ExtensionHost 退出，ExitCode: {exitCode} ===");
         return exitCode;
     }
 
-    private static void RunCommandLoop(Application app, object moduleInstance, Type moduleType, string pipeName)
+    private static bool TryValidateAbsoluteDirectoryArg(
+    string rawPath,
+    string label,
+    out string fullPath,
+    out string error)
     {
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.WriteThrough | PipeOptions.Asynchronous);
-        server.WaitForConnection();
+        fullPath = string.Empty;
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(rawPath) || !Path.IsPathRooted(rawPath))
+        {
+            error = $"{label}必须是绝对路径: '{rawPath}'";
+            return false;
+        }
+
+        try
+        {
+            fullPath = Path.GetFullPath(rawPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.IsNullOrEmpty(fullPath))
+            {
+                error = $"{label}归一化后为空: '{rawPath}'";
+                return false;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = $"{label}路径解析失败: {ex.Message}";
+            return false;
+        }
+    }
+
+    private static ModuleLoadResult LoadModule(string modulePath, string extensionRoot)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(modulePath) || !Path.IsPathRooted(modulePath))
+            {
+                string detail = $"模块路径必须是绝对路径: '{modulePath}'";
+                HostLog.Write($"[加载失败] {detail}");
+                return new ModuleLoadResult(false, detail, null, LocalErrorPathOutsideRoot);
+            }
+
+            string fullPath = Path.GetFullPath(modulePath);
+            if (!File.Exists(fullPath))
+            {
+                HostLog.Write($"[加载失败] 文件不存在: {fullPath}");
+                return new ModuleLoadResult(false, $"Module file not found: {fullPath}",
+                    null, LocalErrorModuleNotFound);
+            }
+
+            if (!Directory.Exists(extensionRoot))
+            {
+                string detail = $"扩展根目录不存在: {extensionRoot}";
+                HostLog.Write($"[加载失败] {detail}");
+                return new ModuleLoadResult(false, detail, null, LocalErrorRootMissing);
+            }
+
+            if (!IsPathUnderRoot(fullPath, extensionRoot, out string pathError))
+            {
+                HostLog.Write($"[加载失败] {pathError}");
+                return new ModuleLoadResult(false, pathError, null, LocalErrorPathOutsideRoot);
+            }
+
+            var alc = CreateLoadContext(fullPath);
+
+            Assembly asm;
+            try
+            {
+                asm = alc.LoadFromAssemblyPath(fullPath);
+            }
+            catch (ReflectionTypeLoadException rtle)
+            {
+                string details = DescribeLoaderExceptions(rtle);
+                HostLog.Write($"[加载失败] ReflectionTypeLoadException: {details}");
+                return new ModuleLoadResult(false, $"类型加载失败：{details}", null, LocalErrorTypeLoad);
+            }
+
+            HostLog.Write($"成功加载 DLL: {asm.FullName}");
+
+            Type? moduleType;
+            try
+            {
+                moduleType = asm.GetTypes().FirstOrDefault(t =>
+                    t.IsClass && !t.IsAbstract && typeof(IExtensionModule).IsAssignableFrom(t));
+            }
+            catch (ReflectionTypeLoadException rtle)
+            {
+                string details = DescribeLoaderExceptions(rtle);
+                HostLog.Write($"[加载失败] GetTypes 抛出 ReflectionTypeLoadException: {details}");
+                return new ModuleLoadResult(false, $"类型加载失败：{details}", null, LocalErrorTypeLoad);
+            }
+
+            if (moduleType is null)
+                return new ModuleLoadResult(false, "未找到 IExtensionModule 实现。", null, LocalErrorNoImpl);
+
+            IExtensionModule? ext;
+            try
+            {
+                ext = Activator.CreateInstance(moduleType) as IExtensionModule;
+            }
+            catch (Exception ex)
+            {
+                string detail = ex.InnerException?.Message ?? ex.Message;
+                HostLog.Write($"[加载失败] 实例化 {moduleType.FullName} 抛出: {detail}");
+                return new ModuleLoadResult(false, $"无法实例化扩展模块：{detail}",
+                    null, LocalErrorInstantiation);
+            }
+
+            if (ext is null)
+                return new ModuleLoadResult(false, "无法实例化扩展模块（或未实现 IExtensionModule）。",
+                    null, LocalErrorInstantiation);
+
+            // Id 校验（统一使用 HostProtocol.IsValidExtensionId）
+            string? id = ext.Id;
+            if (!HostProtocol.IsValidExtensionId(id))
+            {
+                string detail = $"扩展 Id 非法: '{id}'";
+                HostLog.Write($"[加载失败] {detail}");
+                return new ModuleLoadResult(false, detail, null, HostProtocol.ErrorInvalidExtensionId);
+            }
+
+            // 最低宿主 API 版本校验
+            int minApi;
+            try { minApi = ext.MinHostApiVersion; }
+            catch (Exception ex)
+            {
+                string detail = $"读取 MinHostApiVersion 抛出: {ex.Message}";
+                HostLog.Write($"[加载失败] {detail}");
+                return new ModuleLoadResult(false, detail, null, LocalErrorLoadFailed);
+            }
+
+            if (minApi > HostProtocol.Version)
+            {
+                string detail =
+                    $"扩展要求宿主 API >= {minApi}，当前宿主 API = {HostProtocol.Version}";
+                HostLog.Write($"[加载失败] {detail}");
+                return new ModuleLoadResult(false, detail, null, HostProtocol.ErrorHostApiTooOld);
+            }
+
+            return new ModuleLoadResult(true, null, ext, null);
+        }
+        catch (Exception ex)
+        {
+            HostLog.Write($"[加载失败] 未预期异常: {ex}");
+            return new ModuleLoadResult(false, ex.ToString(), null, LocalErrorLoadFailed);
+        }
+    }
+
+    // ── context 创建 ────────────────────────────────────────────────
+
+    private static ExtensionHostContext CreateExtensionContext(
+        IExtensionModule ext, string extensionDataRoot, ConcurrentQueue<ToastEvent> pendingToasts)
+    {
+        string dataDir = HostProtocol.GetExtensionDataDirectory(extensionDataRoot, ext.Id);
+        Directory.CreateDirectory(dataDir);
+        HostLog.Write($"扩展数据目录: {dataDir}");
+        return new ExtensionHostContext(ext.Id, dataDir, pendingToasts);
+    }
+
+    // ── 通信主循环 ─────────────────────────────────────────────────
+
+    private static async Task<int> RunCommandLoopAsync(
+        Application app,
+        IExtensionModule ext,
+        IExtensionHostContext context,
+        string pipeName,
+        ConcurrentQueue<ToastEvent> pendingToasts)
+    {
+        using var server = CreateNamedPipeServer(pipeName);
+
+        using (var cts = new CancellationTokenSource(ConnectionWaitTimeout))
+        {
+            try
+            {
+                await server.WaitForConnectionAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                HostLog.Write($"等待主程序连接超时（{ConnectionWaitTimeout.TotalSeconds:F0} 秒）");
+                return 3;
+            }
+        }
         HostLog.Write("命名管道已连接。");
 
         using var reader = new StreamReader(server, Encoding.UTF8);
         var writer = new StreamWriter(server, new UTF8Encoding(false)) { AutoFlush = true };
 
-        var outbox = Channel.CreateUnbounded<object>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        var outbox = Channel.CreateUnbounded<HostEnvelope>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
 
         Task writerTask = Task.Run(async () =>
         {
             try
             {
-                await foreach (object payload in outbox.Reader.ReadAllAsync())
+                await foreach (var envelope in outbox.Reader.ReadAllAsync().ConfigureAwait(false))
                 {
-                    try { await writer.WriteLineAsync(JsonSerializer.Serialize(payload)); }
-                    catch { break; } // 写入断开直接退出
+                    try
+                    {
+                        string line = JsonSerializer.Serialize(envelope);
+                        await writer.WriteLineAsync(line).ConfigureAwait(false);
+                    }
+                    catch { break; }
                 }
             }
             catch { }
         });
 
-        ExtensionHostBridge.OnShowToast = (msg, type) =>
+        if (context is ExtensionHostContext ctx)
         {
-            outbox.Writer.TryWrite(new HostCommand("toast", msg, type));
-        };
+            ctx.AttachOutbox(outbox.Writer);
+            while (pendingToasts.TryDequeue(out var cached))
+            {
+                ctx.EnqueueOrSendToast(cached);
+            }
+        }
+        else
+        {
+            while (pendingToasts.TryDequeue(out var cached))
+            {
+                outbox.Writer.TryWrite(MakeEvent("toast", cached));
+            }
+        }
 
-        bool shouldExit = false;
         try
         {
-            while (!shouldExit && server.IsConnected)
+            while (server.IsConnected)
             {
-                string? line = reader.ReadLine();
+                string? line;
+                try
+                {
+                    line = await reader.ReadLineAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+                {
+                    HostLog.Write("读取管道时连接断开。");
+                    break;
+                }
+
+                if (line == null)
+                {
+                    HostLog.Write("主程序关闭了管道，通信循环退出。");
+                    break;
+                }
+
                 if (string.IsNullOrWhiteSpace(line)) continue;
 
-                HostCommand? command;
-                try { command = JsonSerializer.Deserialize<HostCommand>(line); }
-                catch { continue; }
+                HostEnvelope? envelope = null;
+                try
+                {
+                    envelope = JsonSerializer.Deserialize<HostEnvelope>(line);
+                }
+                catch (JsonException ex)
+                {
+                    HostLog.Write($"[反序列化失败] {ex.Message}; raw={Truncate(line, 200)}");
+                }
 
-                if (command is null) continue;
+                if (envelope == null)
+                {
+                    string reqId = TryExtractRequestId(line) ?? string.Empty;
+                    outbox.Writer.TryWrite(MakeResponse(reqId, new HostResult(
+                        false, "invalid envelope", HostProtocol.ErrorInvalidEnvelope)));
+                    continue;
+                }
 
-                HostLog.Write($"收到命令: {command.Action}");
-                HostResult response = app.Dispatcher.Invoke(() => ExecuteCommand(moduleInstance, moduleType, command));
+                if (envelope.Kind != MessageKind.Request)
+                {
+                    HostLog.Write($"[忽略] 非 Request 消息: Kind={envelope.Kind}, Type={envelope.Type}");
+                    continue;
+                }
 
-                if (response.Shutdown) shouldExit = true;
-                outbox.Writer.TryWrite(response);
+                HostLog.Write($"收到命令: Type={envelope.Type}, RequestId={envelope.RequestId}");
+
+                HostResult result;
+                try
+                {
+                    var innerTask = await app.Dispatcher
+                        .InvokeAsync(() => ExecuteCommandAsync(ext, context, envelope))
+                        .Task.ConfigureAwait(false);
+                    result = await innerTask.ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    HostLog.Write($"[派发失败] Type={envelope.Type}: {ex}");
+                    result = new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
+                }
+
+                outbox.Writer.TryWrite(MakeResponse(envelope.RequestId, result));
+
+                if (envelope.Type == "shutdown")
+                {
+                    HostLog.Write("收到 shutdown 命令，通信循环结束。");
+                    break;
+                }
             }
         }
         finally
         {
-            ExtensionHostBridge.OnShowToast = null;
+            if (context is ExtensionHostContext ctx2) ctx2.DetachOutbox();
             outbox.Writer.TryComplete();
-            try { writerTask.Wait(TimeSpan.FromSeconds(2)); } catch { }
+            try { await writerTask.ConfigureAwait(false); } catch { }
             try { writer.Dispose(); } catch { }
-
             HostLog.Write("通信循环结束。");
         }
+
+        return 0;
     }
 
-    /// <summary>
-    /// 执行命令（所有调用都有异常保护）
-    /// </summary>
-    private static HostResult ExecuteCommand(object moduleInstance, Type moduleType, HostCommand command)
+    private static NamedPipeServerStream CreateNamedPipeServer(string pipeName)
     {
-        return command.Action switch
+        const PipeOptions options = PipeOptions.WriteThrough | PipeOptions.Asynchronous;
+
+        if (OperatingSystem.IsWindows())
         {
-            "metadata" => GetMetadata(moduleInstance, moduleType),
-            "activate" => CallMethodSafely(moduleInstance, moduleType, "Activate"),
-            "deactivate" => CallMethodSafely(moduleInstance, moduleType, "Deactivate"),
-            "shutdown" => new HostResult(true, null, null, true),
-            _ => new HostResult(false, $"Unknown action: {command.Action}", null, false)
-        };
+            var currentUser = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            if (currentUser is not null)
+            {
+                var security = new PipeSecurity();
+                security.AddAccessRule(new PipeAccessRule(
+                    currentUser, PipeAccessRights.ReadWrite, System.Security.AccessControl.AccessControlType.Allow));
+                return NamedPipeServerStreamAcl.Create(
+                    pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options, 0, 0, security);
+            }
+        }
+
+        return new NamedPipeServerStream(
+            pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options);
     }
 
-    /// <summary>
-    /// 加载模块
-    /// </summary>
-    private static ModuleLoadResult LoadModule(string modulePath)
+    // ── 命令执行 ──────────────────────────────────────────────────
+
+    private static async Task<HostResult> ExecuteCommandAsync(
+        IExtensionModule ext, IExtensionHostContext context, HostEnvelope envelope)
     {
         try
         {
-            string fullPath = Path.GetFullPath(modulePath);
-            if (!File.Exists(fullPath)) return new ModuleLoadResult(false, $"Module file not found: {fullPath}", null, null);
+            switch (envelope.Type)
+            {
+                case "handshake":
+                    return HandleHandshake(envelope.Payload);
 
-            var alc = CreateLoadContext(fullPath);
-            Assembly asm = alc.LoadFromAssemblyPath(fullPath);
-            HostLog.Write($"成功加载 DLL: {asm.FullName}");
+                case "metadata":
+                    return GetMetadata(ext);
 
-            Type? moduleType = asm.GetTypes().FirstOrDefault(t => t.IsClass && !t.IsAbstract && ImplementsExtensionInterface(t));
+                case "activate":
+                    await ext.ActivateAsync(context).ConfigureAwait(true);
+                    return new HostResult(true);
 
-            if (moduleType is null) return new ModuleLoadResult(false, "未找到 IExtensionModule 实现。", null, null);
+                case "deactivate":
+                    await ext.DeactivateAsync().ConfigureAwait(true);
+                    return new HostResult(true);
 
-            object? instance = Activator.CreateInstance(moduleType);
-            if (instance is null) return new ModuleLoadResult(false, "无法实例化扩展模块。", null, null);
+                case "shutdown":
+                    return new HostResult(true);
 
-            return new ModuleLoadResult(true, null, moduleType, instance);
+                default:
+                    return new HostResult(false,
+                        $"Unknown action: {envelope.Type}",
+                        HostProtocol.ErrorUnknownCommand);
+            }
         }
         catch (Exception ex)
         {
-            return new ModuleLoadResult(false, ex.ToString(), null, null);
+            HostLog.Write($"[命令执行异常] Type={envelope.Type}: {ex}");
+            return new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
         }
     }
 
-    /// <summary>
-    /// 创建加载上下文
-    /// </summary>
+    private static HostResult HandleHandshake(JsonElement? payload)
+    {
+        HandshakeRequest? req;
+        try { req = payload?.Deserialize<HandshakeRequest>(); }
+        catch (JsonException ex)
+        {
+            return new HostResult(false,
+                $"handshake payload 无效: {ex.Message}",
+                HostProtocol.ErrorInvalidEnvelope);
+        }
+
+        if (req is null)
+            return new HostResult(false, "缺少 handshake payload", HostProtocol.ErrorInvalidEnvelope);
+
+        HostLog.Write($"收到握手请求: clientVersion={req.ClientVersion}, hostVersion={HostProtocol.Version}");
+
+        if (req.ClientVersion != HostProtocol.Version)
+        {
+            string detail = $"协议版本不匹配：客户端 {req.ClientVersion}，宿主 {HostProtocol.Version}";
+            HostLog.Write($"[握手失败] {detail}");
+            return new HostResult(false, detail, HostProtocol.ErrorVersionMismatch);
+        }
+
+        return new HostResult(true);
+    }
+
+    private static HostResult GetMetadata(IExtensionModule ext)
+    {
+        try
+        {
+            // 版本在宿主侧转换为字符串后再传输
+            string version = ext.Version?.ToString() ?? "0.0";
+
+            var meta = new ModuleMetadata(
+                Id: ext.Id ?? string.Empty,
+                Name: ext.Name ?? string.Empty,
+                Version: version,
+                Author: ext.Author ?? string.Empty,
+                Description: ext.Description ?? string.Empty,
+                HasContextMenu: ext.HasContextMenu,
+                Icon: ext.IconData,
+                MinHostApiVersion: ext.MinHostApiVersion);
+
+            return new HostResult(true, null, null, meta);
+        }
+        catch (Exception ex)
+        {
+            HostLog.Write($"[元数据读取失败] {ex}");
+            return new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
+        }
+    }
+
+    // ── 模块加载与校验 ─────────────────────────────────────────────
+
+    private static bool IsPathUnderRoot(string fullModulePath, string rootPath, out string error)
+    {
+        error = string.Empty;
+        try
+        {
+            string root = Path.GetFullPath(rootPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string mod = Path.GetFullPath(fullModulePath);
+
+            if (string.Equals(mod, root, StringComparison.OrdinalIgnoreCase)) return true;
+
+            if (mod.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            error = $"模块路径不在扩展根目录内: module={mod}, root={root}";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = $"路径归一化失败: {ex.Message}";
+            return false;
+        }
+    }
+
+    private static string DescribeLoaderExceptions(ReflectionTypeLoadException rtle)
+    {
+        var messages = rtle.LoaderExceptions
+            .Where(e => e is not null)
+            .Select(e => e!.Message)
+            .Distinct()
+            .ToList();
+
+        return messages.Count > 0
+            ? string.Join("; ", messages)
+            : $"types=[{string.Join(", ", rtle.Types?.Where(t => t is not null).Select(t => t!.FullName) ?? Array.Empty<string>())}]";
+    }
+
     private static AssemblyLoadContext CreateLoadContext(string moduleFullPath)
     {
         var resolver = new AssemblyDependencyResolver(moduleFullPath);
@@ -207,11 +606,14 @@ internal static class Program
 
         alc.Resolving += (context, assemblyName) =>
         {
-            // 过滤掉 .resources 避免干扰日志
-            if (assemblyName.Name != null && assemblyName.Name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
+            if (assemblyName.Name is null)
             {
+                HostLog.Write("[依赖解析] assemblyName.Name 为 null，跳过");
                 return null;
             }
+
+            if (assemblyName.Name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
+                return null;
 
             try
             {
@@ -224,7 +626,11 @@ internal static class Program
             if (path is not null) return context.LoadFromAssemblyPath(path);
 
             var fallback = Path.Combine(AppContext.BaseDirectory, assemblyName.Name + ".dll");
-            if (File.Exists(fallback)) return context.LoadFromAssemblyPath(fallback);
+            if (File.Exists(fallback))
+            {
+                HostLog.Write($"[依赖解析] 使用 fallback: {fallback}");
+                return context.LoadFromAssemblyPath(fallback);
+            }
 
             HostLog.Write($"[依赖解析失败] 找不到 {assemblyName.Name}");
             return null;
@@ -235,7 +641,8 @@ internal static class Program
             var path = resolver.ResolveUnmanagedDllToPath(libraryName);
             if (path is not null) return NativeLibrary.Load(path);
 
-            var candidate = libraryName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? libraryName : libraryName + ".dll";
+            var candidate = libraryName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                ? libraryName : libraryName + ".dll";
             var fallback = Path.Combine(AppContext.BaseDirectory, candidate);
             if (File.Exists(fallback)) return NativeLibrary.Load(fallback);
             return IntPtr.Zero;
@@ -244,107 +651,108 @@ internal static class Program
         return alc;
     }
 
-    /// <summary>
-    /// 判断类型是否实现 IExtensionModule 接口
-    /// </summary>
-    private static bool ImplementsExtensionInterface(Type type)
+    // ── 信封辅助 ─────────────────────────────────────────────────
+
+    private static HostEnvelope MakeResponse(string requestId, HostResult result)
+        => new(requestId, MessageKind.Response, "result", JsonSerializer.SerializeToElement(result));
+
+    private static HostEnvelope MakeEvent(string type, object payload)
+        => new(string.Empty, MessageKind.Event, type, JsonSerializer.SerializeToElement(payload));
+
+    private static string Truncate(string? text, int maxLength)
     {
-        return type.GetInterfaces().Any(i => i.FullName == "Shortpad.Contracts.Extensions.IExtensionModule");
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        return text.Length <= maxLength ? text : text[..maxLength] + "…";
     }
 
-    /// <summary>
-    /// 获取模块元数据
-    /// </summary>
-    private static HostResult GetMetadata(object module, Type moduleType)
-    {
-        try
-        {
-            var meta = new ModuleMetadata(
-                Name: GetStringProperty(module, moduleType, "Name"),
-                Version: GetStringProperty(module, moduleType, "Version"),
-                Author: GetStringProperty(module, moduleType, "Author"),
-                Description: GetStringProperty(module, moduleType, "Description"),
-                HasContextMenu: GetBoolProperty(module, moduleType, "HasContextMenu"),
-                IconBase64: GetIconBase64(module, moduleType, "IconData"));
-
-            return new HostResult(true, null, meta, false);
-        }
-        catch (Exception ex) { return new HostResult(false, ex.ToString(), null, false); }
-    }
-
-    /// <summary>
-    /// 安全调用方法（异常保护）
-    /// </summary>
-    private static HostResult CallMethodSafely(object module, Type moduleType, string methodName)
+    private static string? TryExtractRequestId(string rawJson)
     {
         try
         {
-            // 优先从接口取方法，避免被 Window.Activate() 之类的基类同名方法抢先匹配
-            var iface = moduleType.GetInterfaces()
-                .FirstOrDefault(i => i.FullName == "Shortpad.Contracts.Extensions.IExtensionModule");
-            var method = iface?.GetMethod(methodName);
+            using var doc = JsonDocument.Parse(rawJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
 
-            // 兜底：保持原来的查找逻辑
-            method ??= moduleType.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
-            method ??= moduleType.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-                .FirstOrDefault(m => m.Name == methodName || m.Name.EndsWith("." + methodName, StringComparison.Ordinal));
-
-            if (method is null) return new HostResult(false, $"未找到方法 {methodName}", null, false);
-
-            HostLog.Write($"开始执行方法: {methodName}（{method.DeclaringType?.Name}）");
-            method.Invoke(module, null);
-            HostLog.Write($"方法执行完成: {methodName}");
-            return new HostResult(true, null, null, false);
+            if (doc.RootElement.TryGetProperty("RequestId", out var p)
+                && p.ValueKind == JsonValueKind.String) return p.GetString();
+            if (doc.RootElement.TryGetProperty("requestId", out var p2)
+                && p2.ValueKind == JsonValueKind.String) return p2.GetString();
         }
-        catch (Exception ex)
-        {
-            string errorDetail = ex.InnerException?.ToString() ?? ex.ToString();
-            HostLog.Write($"[方法执行异常] {methodName} 抛出异常:\n{errorDetail}");
-            return new HostResult(false, errorDetail, null, false);
-        }
+        catch { }
+        return null;
     }
 
-    /// <summary>
-    /// 获取字符串属性
-    /// </summary>
-    private static string GetStringProperty(object module, Type type, string propertyName)
-    {
-        try { return type.GetProperty(propertyName)?.GetValue(module)?.ToString() ?? string.Empty; }
-        catch { return string.Empty; }
-    }
-
-    private static bool GetBoolProperty(object module, Type type, string propertyName)
-    {
-        try { return type.GetProperty(propertyName)?.GetValue(module) is bool b && b; }
-        catch { return false; }
-    }
-
-    private static string? GetIconBase64(object module, Type type, string propertyName)
-    {
-        try
-        {
-            object? value = type.GetProperty(propertyName)?.GetValue(module);
-            return value is byte[] buffer && buffer.Length > 0 ? Convert.ToBase64String(buffer) : null;
-        }
-        catch { return null; }
-    }
-
-    internal record ModuleLoadResult(bool Ok, string? Error, Type? ModuleType, object? ModuleInstance);
+    internal record ModuleLoadResult(
+        bool Ok, string? Error, IExtensionModule? Module, string? ErrorCode = null);
 }
 
-// 日志静态类
+// ── context 实现（宿主侧内部） ────────────────────────────────────
+
+internal sealed class ExtensionHostContext(
+    string extensionId, string dataDir,
+    ConcurrentQueue<ToastEvent> pending) : IExtensionHostContext
+{
+    private readonly Lock _outboxLock = new();
+    private ChannelWriter<HostEnvelope>? _outboxWriter;
+
+    public string ExtensionId { get; } = extensionId;
+    public string DataDirectory { get; } = dataDir;
+    public int HostApiVersion => HostProtocol.Version;
+
+    public void AttachOutbox(ChannelWriter<HostEnvelope> writer)
+    {
+        lock (_outboxLock)
+        {
+            _outboxWriter = writer;
+        }
+    }
+
+    public void DetachOutbox()
+    {
+        lock (_outboxLock)
+        {
+            _outboxWriter = null;
+        }
+    }
+
+    public void EnqueueOrSendToast(ToastEvent evt)
+    {
+        lock (_outboxLock)
+        {
+            if (_outboxWriter is null)
+            {
+                pending.Enqueue(evt);
+            }
+            else
+            {
+                _outboxWriter.TryWrite(new HostEnvelope(
+                    string.Empty, MessageKind.Event, "toast",
+                    JsonSerializer.SerializeToElement(evt)));
+            }
+        }
+    }
+
+    public void ShowToast(string message, ToastType type)
+        => EnqueueOrSendToast(new ToastEvent(message, type));
+}
+
+// ── 日志 ────────────────────────────────────────────────────────
+
 internal static class HostLog
 {
-    private static readonly object _lock = new();
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024;
+    private const int MaxArchivedFiles = 3;
+
+    private static readonly Lock _lock = new();
     private static string _logFile = "";
+    private static string _logDir = "";
 
     public static void Init()
     {
         try
         {
-            string logDir = Path.Combine(AppContext.BaseDirectory, "logs");
-            if (!Directory.Exists(logDir)) Directory.CreateDirectory(logDir);
-            _logFile = Path.Combine(logDir, "ExtensionHost.log");
+            _logDir = Path.Combine(AppContext.BaseDirectory, "logs");
+            if (!Directory.Exists(_logDir)) Directory.CreateDirectory(_logDir);
+            _logFile = Path.Combine(_logDir, "ExtensionHost.log");
         }
         catch { }
     }
@@ -352,13 +760,52 @@ internal static class HostLog
     public static void Write(string message)
     {
         if (string.IsNullOrEmpty(_logFile)) return;
+
+        string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}\n";
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(line);
+
         try
         {
             lock (_lock)
             {
-                File.AppendAllText(_logFile, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}\n");
+                long currentSize = 0;
+                try { currentSize = new FileInfo(_logFile).Length; } catch { }
+
+                if (currentSize + bytes.Length > MaxFileSizeBytes) RotateLocked();
+
+                using var fs = new FileStream(
+                    _logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                fs.Write(bytes, 0, bytes.Length);
             }
         }
         catch { }
     }
+
+    private static void RotateLocked()
+    {
+        try
+        {
+            string oldest = ArchivePath(MaxArchivedFiles);
+            if (File.Exists(oldest)) File.Delete(oldest);
+
+            for (int i = MaxArchivedFiles - 1; i >= 1; i--)
+            {
+                string from = ArchivePath(i);
+                string to = ArchivePath(i + 1);
+                if (File.Exists(from))
+                {
+                    if (File.Exists(to)) File.Delete(to);
+                    File.Move(from, to);
+                }
+            }
+
+            string first = ArchivePath(1);
+            if (File.Exists(first)) File.Delete(first);
+            if (File.Exists(_logFile)) File.Move(_logFile, first);
+        }
+        catch { }
+    }
+
+    private static string ArchivePath(int index)
+        => Path.Combine(_logDir, $"ExtensionHost.log.{index}");
 }
