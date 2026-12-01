@@ -73,6 +73,11 @@ namespace Shortpad.Helpers
         public static string ExtensionDataFolder => Path.Combine(AppDataRoot, "ExtensionData");
 
         /// <summary>
+        /// 扩展文件夹路径
+        /// </summary>
+        public static string ExtensionFolder => Path.Combine(ProgramRoot, "Extensions");
+
+        /// <summary>
         /// 确保目录存在，如果不存在则创建
         /// </summary>
         /// <param name="path">目录路径</param>
@@ -97,7 +102,9 @@ namespace Shortpad.Helpers
                 LocalIconsFolder,
                 BackgroundImagesFolder,
                 SharedAppearanceFolder,
-                TempDataFolder
+                TempDataFolder,
+                ExtensionDataFolder,
+                ExtensionFolder
             }; // 所有目录
 
             foreach (var directory in directories) // 遍历并确保所有目录存在
