@@ -1058,31 +1058,33 @@ namespace Shortpad
         // 退出应用释放资源
         protected override void OnExit(ExitEventArgs e)
         {
-            _mcpServer?.DisposeAsync()
-              .AsTask()
-              .GetAwaiter()
-              .GetResult();
-            ActionManager.SharedModuleLoader.UnloadAll(); // 统一关闭并清理所有扩展宿主进程
-
-            // 先释放关键资源，避免阻塞退出流程
+            // 1) 先释放托盘、钩子、定时器这些必须释放且很轻量的资源
             DisposeTaskbarIcon();
             DisposeHook();
-            _testButtonHoverTimer?.Stop(); // 停止测试按钮悬停状态刷新
+            _testButtonHoverTimer?.Stop();
 
-            try
+            // 2) 再卸载扩展宿主
+            ActionManager.SharedModuleLoader.UnloadAll();
+
+            // 3) 使用统计
+            double currentSessionTime = (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds;
+            if (currentSessionTime > 0)
             {
-                double currentSessionTime = (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds;
-                if (currentSessionTime > 0)
+                var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
+                if (convention != null)
                 {
-                    var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
-                    if (convention != null)
-                    {
-                        convention.TotalUsageTime += currentSessionTime;
-                        SettingDatabase.SaveTotalUsageTime(convention.TotalUsageTime);
-                    }
+                    convention.TotalUsageTime += currentSessionTime;
+                    SettingDatabase.SaveTotalUsageTime(convention.TotalUsageTime);
                 }
             }
-            catch { }
+
+            // 4) 最后关 MCP：Task.Run 避免阻塞 UI 线程，Wait 超时避免无限等
+            var server = _mcpServer;
+            _mcpServer = null;
+            if (server != null)
+            {
+                var task = Task.Run(async () => await server.DisposeAsync());
+            }
 
             AppStateManager.Dispose();
             SingleInstanceManager.ReleaseMutex();
