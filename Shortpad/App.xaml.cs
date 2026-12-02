@@ -97,8 +97,8 @@ namespace Shortpad
         {
             if(AppStateManager.IsMcpServerRunning)
             {
-                var launcher = new ProcessActionLauncher();
-                _mcpServer = new McpServerManager(launcher);
+                var service = new McpActionService();
+                _mcpServer = new McpServerManager(service);
                 await _mcpServer.StartAsync(37125);
             }
         }

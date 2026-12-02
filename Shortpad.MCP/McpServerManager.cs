@@ -2,7 +2,7 @@
 using ModelContextProtocol.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Shortpad.Contracts.Launching;
+using Shortpad.Contracts.Mcp;
 using Shortpad.Mcp.Tools;
 
 namespace Shortpad.Mcp
@@ -15,11 +15,11 @@ namespace Shortpad.Mcp
         Error
     }
 
-    public sealed class McpServerManager(IActionLauncher launcher) : IAsyncDisposable
+    public sealed class McpServerManager(IMcpActionService actionService) : IAsyncDisposable
     {
         private readonly SemaphoreSlim _lock = new(1, 1);
-        private readonly IActionLauncher _launcher = launcher
-                ?? throw new ArgumentNullException(nameof(launcher));
+        private readonly IMcpActionService _actionService = actionService
+                ?? throw new ArgumentNullException(nameof(actionService));
         private WebApplication? _app;
 
         public McpServerStatus Status { get; private set; }
@@ -50,18 +50,22 @@ namespace Shortpad.Mcp
 
                     builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
 
-                    // 注入 Shortpad 原有的启动器
-                    builder.Services.AddSingleton<IActionLauncher>(_launcher);
+                    builder.Services.AddSingleton<IMcpActionService>(_actionService);
 
                     builder.Services
-                        .AddMcpServer()
-                        .WithHttpTransport(options =>
-                        {
-                            options.SessionMode =
-                                HttpServerSessionMode.Stateless;
-                        })
-                        .WithToolsFromAssembly(
-                            typeof(ShortpadTools).Assembly);
+                         .AddMcpServer(options =>
+                         {
+                             options.ServerInstructions =
+                                 "这是 Shortpad 的动作控制服务。用户想打开某个文件、网站或应用时：" +
+                                 "1) 用 shortpad_search_action 按名称搜索；" +
+                                 "2) 用搜索结果中的 buttonId 和 tableName 调用 shortpad_run_action。" +
+                                 "搜索不需要询问用户，搜不到时先换关键词重试。";
+                         })
+                         .WithHttpTransport(options =>
+                         {
+                             options.SessionMode = HttpServerSessionMode.Stateless;
+                         })
+                         .WithToolsFromAssembly(typeof(ShortpadActionTools).Assembly);
 
                     app = builder.Build();
 
@@ -99,8 +103,7 @@ namespace Shortpad.Mcp
             }
         }
 
-        public async Task StopAsync(
-            CancellationToken cancellationToken = default)
+        public async Task StopAsync(CancellationToken cancellationToken = default)
         {
             await _lock.WaitAsync(cancellationToken);
 

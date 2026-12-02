@@ -516,32 +516,30 @@ namespace Shortpad.Database.Core
         }
 
         /// <summary>
-        /// 通过动作名称获取动作数据，遍历所有表
+        /// 按标题关键词搜索动作，遍历所有表
         /// </summary>
-        /// <param name="buttonName"> 动作名称 </param>
-        public (List<ButtonData> buttonDataList, List<string> tableNames) GetButtonbyName(string buttonName)
+        public List<(ButtonData Data, string TableName)> GetButtonsByTitle(string keyword)
         {
-            var buttonDataList = new List<ButtonData>();
-            var tableNames = new List<string>();
-            var allTableNames = GetAllTableNames();
-            foreach (var tableName in allTableNames)
+            var results = new List<(ButtonData Data, string TableName)>();
+            if (string.IsNullOrWhiteSpace(keyword))
+                return results;
+
+            foreach (var tableName in GetAllTableNames())
             {
                 using var connection = OpenConnection();
                 string quotedTable = QuoteIdentifier(tableName);
-                using var command = new SQLiteCommand($"SELECT * FROM {quotedTable} WHERE Title LIKE @Title", connection);
-                command.Parameters.AddWithValue("@Title", $"%{buttonName}%");
+                using var command = new SQLiteCommand(
+                    $"SELECT * FROM {quotedTable} WHERE Title LIKE @Title", connection);
+                command.Parameters.AddWithValue("@Title", $"%{keyword}%");
+
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
                 {
-                    var title = reader["Title"].ToString();
-                    if (title.Contains(buttonName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        buttonDataList.Add(ButtonDataHelper.FromReader(reader));
-                        tableNames.Add(tableName);
-                    }
+                    results.Add((ButtonDataHelper.FromReader(reader), tableName));
                 }
             }
-            return (buttonDataList, tableNames);
+
+            return results;
         }
 
         /// <summary>
@@ -629,6 +627,29 @@ namespace Shortpad.Database.Core
                 cmd.ExecuteNonQuery();
             }
             transaction.Commit();
+        }
+
+        /// <summary>
+        /// 取出所有表中的全部动作，供上层做匹配
+        /// </summary>
+        public List<(ButtonData Data, string TableName)> GetAllButtons()
+        {
+            var results = new List<(ButtonData Data, string TableName)>();
+
+            foreach (var tableName in GetAllTableNames())
+            {
+                using var connection = OpenConnection();
+                string quotedTable = QuoteIdentifier(tableName);
+                using var command = new SQLiteCommand($"SELECT * FROM {quotedTable}", connection);
+                using var reader = command.ExecuteReader();
+
+                while (reader.Read())
+                {
+                    results.Add((ButtonDataHelper.FromReader(reader), tableName));
+                }
+            }
+
+            return results;
         }
 
         public void Dispose()

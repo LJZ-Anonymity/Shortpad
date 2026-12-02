@@ -275,16 +275,17 @@ namespace Shortpad.Windows.MainWindows
         private void AddResultButton()
         {
             ClearSearchResultButtons(); // 清除旧按钮
-            if (!string.IsNullOrWhiteSpace(SearchBox.Text)) // 空搜索不添加按钮
+
+            if (string.IsNullOrWhiteSpace(SearchBox.Text)) // 空搜索不添加按钮
+                return;
+
+            var results = db2.GetButtonsByTitle(SearchBox.Text); // 获取动作数据和表名
+            foreach (var (data, tableName) in results)
             {
-                var dataList = db2.GetButtonbyName(SearchBox.Text); // 获取按钮数据列表
-                for (int i = 0; i < dataList.buttonDataList.Count; i++)
-                {
-                    var btn = CreateSearchResultButton(dataList.buttonDataList[i]); // 创建搜索结果按钮
-                    btn.Name = $"{dataList.tableNames[i]}{dataList.buttonDataList[i].ButtonID}"; // 使用对应的表名和按钮ID作为按钮的名称
-                    btn.Tag = new Tuple<string, ButtonData>(dataList.tableNames[i], dataList.buttonDataList[i]); // 存储表名和按钮数据
-                    stackPanel.Children.Insert(0, btn); // 从头开始添加按钮到面板
-                }
+                var btn = CreateSearchResultButton(data); // 创建搜索结果按钮
+                btn.Name = $"{tableName}{data.ButtonID}"; // 使用表名和按钮ID作为按钮名称
+                btn.Tag = new Tuple<string, ButtonData>(tableName, data); // 存储表名和按钮数据
+                stackPanel.Children.Insert(0, btn); // 从头开始添加按钮到面板
             }
         }
 
