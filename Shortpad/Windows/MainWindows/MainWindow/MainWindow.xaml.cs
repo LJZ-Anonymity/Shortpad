@@ -848,6 +848,7 @@ namespace Shortpad.Windows.MainWindows.MainWindow
             _isSilentlyHidden = true;
             Opacity = 0;
             IsHitTestVisible = false;
+            HandleAutoReturn(); // 处理自动返回
 
             try
             {
@@ -916,7 +917,6 @@ namespace Shortpad.Windows.MainWindows.MainWindow
                 {
                     await actionManager.DoActionAsync(data, buttonType);
                 }
-                HandleAutoReturn(buttonType); // 处理自动返回
             }
             else
             {
@@ -945,13 +945,14 @@ namespace Shortpad.Windows.MainWindows.MainWindow
         /// <summary>
         /// 处理自动返回第一页
         /// </summary>
-        /// <param name="buttonType">按钮类型</param>
-        private void HandleAutoReturn(string buttonType)
+        private void HandleAutoReturn()
         {
-            bool autoReturn = db3.GetAutoReturnToFirstPage(buttonType);
-            if (autoReturn)
+            foreach (var style in new[] { CommonStyle, GLOBAL_STYLE })
             {
-                ResetToFirstPage(buttonType); // 重置到第一页
+                if (db3.GetAutoReturnToFirstPage(style))
+                {
+                    ResetToFirstPage(style); // 重置到第一页
+                }
             }
         }
 
