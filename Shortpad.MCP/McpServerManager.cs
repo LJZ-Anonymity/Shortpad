@@ -7,14 +7,6 @@ using Shortpad.Mcp.Tools;
 
 namespace Shortpad.Mcp
 {
-    public enum McpServerStatus
-    {
-        Stopped,
-        Starting,
-        Running,
-        Error
-    }
-
     public sealed class McpServerManager(IMcpActionService actionService) : IAsyncDisposable
     {
         private readonly SemaphoreSlim _lock = new(1, 1);
@@ -47,11 +39,8 @@ namespace Shortpad.Mcp
                 try
                 {
                     var builder = WebApplication.CreateBuilder();
-
                     builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
-
                     builder.Services.AddSingleton<IMcpActionService>(_actionService);
-
                     builder.Services
                          .AddMcpServer(options =>
                          {
@@ -68,16 +57,11 @@ namespace Shortpad.Mcp
                          .WithToolsFromAssembly(typeof(ShortpadActionTools).Assembly);
 
                     app = builder.Build();
-
                     app.MapMcp("/mcp");
-
                     await app.StartAsync(cancellationToken);
 
                     _app = app;
                     Status = McpServerStatus.Running;
-
-                    Console.WriteLine(
-                        $"Shortpad MCP started: http://127.0.0.1:{port}/mcp");
                 }
                 catch
                 {
@@ -91,10 +75,6 @@ namespace Shortpad.Mcp
             {
                 Status = McpServerStatus.Error;
                 LastError = ex.ToString();
-
-                Console.WriteLine(
-                    $"Shortpad MCP start failed: {LastError}");
-
                 throw;
             }
             finally

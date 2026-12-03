@@ -37,13 +37,7 @@ namespace Shortpad.Mcp.Tools
                     });
                 }
 
-                // 如果项目里有 McpLogger.Info，可替换成 McpLogger.Info(...)
-                Console.WriteLine($"[shortpad_search_action] keyword=\"{keyword}\"");
-
                 var items = service.SearchByName(keyword);
-
-                Console.WriteLine($"[shortpad_search_action] keyword=\"{keyword}\" count={items.Count}");
-
                 return ToJson(new
                 {
                     success = true,
@@ -56,7 +50,6 @@ namespace Shortpad.Mcp.Tools
             }
             catch (Exception ex)
             {
-                McpLogger.Error("SearchAction 发生异常", ex);
                 return ToJson(new
                 {
                     success = false,
@@ -76,13 +69,11 @@ namespace Shortpad.Mcp.Tools
         {
             if (buttonId <= 0)
             {
-                McpLogger.Error("RunAction: 无效的动作 ID，必须为大于 0 的整数。");
                 return FormatRunResult(false, null, tableName, "无效的动作 ID，必须为大于 0 的整数。");
             }
 
             if (string.IsNullOrWhiteSpace(tableName))
             {
-                McpLogger.Error("RunAction: 表名不能为空，请先通过 shortpad_search_action 获取 tableName。");
                 return FormatRunResult(false, null, tableName, "表名不能为空，请先通过 shortpad_search_action 获取 tableName。");
             }
 
@@ -92,13 +83,11 @@ namespace Shortpad.Mcp.Tools
                 action = service.GetById(buttonId, tableName);
                 if (action is null)
                 {
-                    McpLogger.Error($"RunAction: 未找到表 '{tableName}' 中 ID 为 {buttonId} 的动作。");
                     return FormatRunResult(false, null, tableName, $"未找到表 '{tableName}' 中 ID 为 {buttonId} 的动作。");
                 }
 
                 if (IsBlockedActionType(action.ActionType))
                 {
-                    McpLogger.Error($"RunAction: 动作类型 '{action.ActionType}' 不允许通过 MCP 执行。");
                     return FormatRunResult(
                         false,
                         action.Name,
@@ -111,12 +100,10 @@ namespace Shortpad.Mcp.Tools
             }
             catch (OperationCanceledException)
             {
-                McpLogger.Error($"RunAction: 请求在等待期间已取消。");
                 return FormatRunResult(false, action?.Name, tableName, "请求在等待期间已取消。");
             }
             catch (Exception ex)
             {
-                McpLogger.Error($"RunAction: 执行动作时发生错误：{ex.Message}", ex);
                 return FormatRunResult(false, action?.Name, tableName, $"执行动作时发生错误：{ex.Message}");
             }
         }
@@ -124,8 +111,6 @@ namespace Shortpad.Mcp.Tools
         /// <summary>
         /// 被禁止的动作类型
         /// </summary>
-        /// <param name="actionType"></param>
-        /// <returns></returns>
         private static bool IsBlockedActionType(ActionType actionType) => actionType switch
         {
             ActionType.OpenFile or
@@ -151,9 +136,6 @@ namespace Shortpad.Mcp.Tools
             });
         }
 
-        private static string ToJson(object payload)
-        {
-            return JsonSerializer.Serialize(payload, JsonOptions);
-        }
+        private static string ToJson(object payload) => JsonSerializer.Serialize(payload, JsonOptions);
     }
 }
