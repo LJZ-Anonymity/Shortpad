@@ -1,4 +1,4 @@
-﻿namespace Shortpad.Mcp
+﻿namespace Shortpad.Contracts.Mcp
 {
     public enum McpServerStatus
     {

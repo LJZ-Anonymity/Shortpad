@@ -89,17 +89,34 @@ namespace Shortpad
             InitializeTaskbar(); // 初始化托盘图标
             InitializeHookAsync(); // 初始化钩子
             InitializeTestButtonHoverTracker(); // 初始化测试按钮悬停状态刷新
-            InitializeMCP(); // 初始化 MCP 服务
+            _ = InitializeMCPAsync(); // 初始化 MCP 服务
             this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
         }
 
-        public async void InitializeMCP()
+        public async Task InitializeMCPAsync()
         {
-            if(AppStateManager.IsMcpServerRunning)
+            try
             {
-                var service = new McpActionService();
-                _mcpServer = new McpServerManager(service);
-                await _mcpServer.StartAsync(37125);
+                var settings = McpSettingsRepository.GetSettings();
+                AppStateManager.IsMcpServerRunning = settings.IsEnabled;
+                var service = new McpActionService(
+                    isActionAllowed: actionType => settings.AllowedActionTypes.Contains(actionType));
+
+                McpServerManager.Instance.ConfigureActionService(service);
+
+                if (!settings.IsEnabled)
+                    return;
+
+                await McpServerManager.Instance.StartAsync(new McpServerOptions(
+                    Port: settings.Port,
+                    AllowLanAccess: settings.AllowLanAccess,
+                    AccessToken: settings.AccessToken,
+                    RateLimitPerMinute: settings.RateLimitPerMinute));
+            }
+            catch (Exception ex)
+            {
+                AppStateManager.IsMcpServerRunning = false;
+                System.Diagnostics.Debug.WriteLine($"MCP 启动失败: {ex}");
             }
         }
 
@@ -1083,7 +1100,15 @@ namespace Shortpad
             _mcpServer = null;
             if (server != null)
             {
-                var task = Task.Run(async () => await server.DisposeAsync());
+                try
+                {
+                    var stopTask = Task.Run(async () => await McpServerManager.Instance.StopAsync());
+                    stopTask.Wait(TimeSpan.FromSeconds(3));
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"关闭 MCP 服务异常: {ex}");
+                }
             }
 
             AppStateManager.Dispose();

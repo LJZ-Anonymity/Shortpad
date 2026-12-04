@@ -7,8 +7,18 @@ namespace Shortpad.Managers
     internal sealed class McpActionService : IMcpActionService
     {
         private readonly ButtonDatabase _db = new();
+        private readonly Func<ActionType, bool>? _isActionAllowed;
+        private readonly Action<string, string, string>? _onCallLogged;
 
         private static readonly char[] WordSeparators = { ' ', '\t', '-', '_', '.', '(', ')', '[', ']', '+', '/', '\\' };
+
+        public McpActionService(
+            Func<ActionType, bool>? isActionAllowed = null,
+            Action<string, string, string>? onCallLogged = null)
+        {
+            _isActionAllowed = isActionAllowed;
+            _onCallLogged = onCallLogged;
+        }
 
         public IReadOnlyList<ActionInfo> SearchByName(string keyword)
         {
@@ -34,12 +44,6 @@ namespace Shortpad.Managers
             return results;
         }
 
-        /// <summary>
-        /// 三种匹配规则任一满足即可：
-        /// 1. 标题包含关键词（原有行为）
-        /// 2. 关键词等于标题的首字母缩写，如 CE 匹配 Cheat Engine
-        /// 3. 关键词拆分后的每个词都出现在标题中，如 cheat engine 匹配 Cheat Engine
-        /// </summary>
         private static bool IsMatch(string title, string keyword, string[] tokens)
         {
             if (title.Contains(keyword, StringComparison.OrdinalIgnoreCase))
@@ -54,9 +58,6 @@ namespace Shortpad.Managers
                    tokens.All(t => title.Contains(t, StringComparison.OrdinalIgnoreCase));
         }
 
-        /// <summary>
-        /// 取各单词首字母，只取以英文字母开头的单词，避免中文字符被当作缩写的一部分
-        /// </summary>
         private static string GetInitials(string title)
         {
             var words = title.Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries);
@@ -86,25 +87,51 @@ namespace Shortpad.Managers
                 actionType);
         }
 
-        public async Task<ActionRunResult> RunAsync( int buttonId, string tableName)
+        public async Task<ActionRunResult> RunAsync(int buttonId, string tableName)
         {
             if (buttonId <= 0 || string.IsNullOrWhiteSpace(tableName))
+            {
+                _onCallLogged?.Invoke($"#{buttonId}@{tableName}", "拦截", "参数无效");
                 return new ActionRunResult(false, "参数无效：buttonId 必须大于 0 且 tableName 不能为空。");
+            }
 
             if (!_db.TableExists(tableName))
+            {
+                _onCallLogged?.Invoke($"#{buttonId}@{tableName}", "失败", $"未找到数据表 '{tableName}'");
                 return new ActionRunResult(false, $"未找到数据表 '{tableName}'。");
+            }
 
             var data = _db.GetButtonDataByID(buttonId, tableName);
             if (data is null || data.ActionType is not ActionType actionType)
+            {
+                _onCallLogged?.Invoke($"#{buttonId}@{tableName}", "失败", "未找到有效动作");
                 return new ActionRunResult(false, $"未找到表 '{tableName}' 中 ID 为 {buttonId} 的有效动作。");
+            }
 
-            // 拦截不允许通过 MCP 触发的动作类型
             if (IsBlockedActionType(actionType))
+            {
+                _onCallLogged?.Invoke(data.Title, "拦截", $"动作类型 '{actionType}' 被系统禁止");
                 return new ActionRunResult(false, $"动作类型 '{actionType}' 不允许通过 MCP 执行。");
+            }
 
-            ActionManager actionManager = new();
-            await actionManager.DoActionAsync(data, tableName);
-            return new ActionRunResult(true, $"已触发动作 '{data.Title}'。");
+            if (_isActionAllowed is not null && !_isActionAllowed(actionType))
+            {
+                _onCallLogged?.Invoke(data.Title, "拦截", $"动作类型 '{actionType}' 未在设置中启用");
+                return new ActionRunResult(false, $"动作类型 '{actionType}' 当前未在 MCP 设置中启用。");
+            }
+
+            try
+            {
+                ActionManager actionManager = new();
+                await actionManager.DoActionAsync(data, tableName);
+                _onCallLogged?.Invoke(data.Title, "成功", $"表 '{tableName}' (ID: {buttonId})");
+                return new ActionRunResult(true, $"已触发动作 '{data.Title}'。");
+            }
+            catch (Exception ex)
+            {
+                _onCallLogged?.Invoke(data.Title, "异常", ex.Message);
+                return new ActionRunResult(false, $"执行动作时发生错误：{ex.Message}");
+            }
         }
 
         private static bool IsBlockedActionType(ActionType actionType) => actionType switch

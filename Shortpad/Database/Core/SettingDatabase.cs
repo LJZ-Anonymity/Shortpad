@@ -24,6 +24,7 @@ namespace Shortpad.Database.Core
                 OpenMainWindowRepository.EnsureInitialized(); // 初始化 OpenMainWindow 表
                 BlacklistRepository.EnsureBlacklistInitialized(); // 初始化 Blacklist 表
                 AppearanceRepository.EnsureInitialized(); // 初始化 Appearance 表
+                McpSettingsRepository.EnsureInitialized(); // 初始化 MCP 表
             }
             // 未来加版本迁移：读取 PRAGMA user_version，按版本号依次执行各 Repository 的迁移方法
         }

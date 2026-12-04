@@ -2,6 +2,7 @@
 using DragEventArgs = System.Windows.DragEventArgs;
 using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
+using Binding = System.Windows.Data.Binding;
 using Panel = System.Windows.Controls.Panel;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Animation;
@@ -10,13 +11,13 @@ using Shortpad.Windows.ToolWindows;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
+using Shortpad.UI.Converters;
 using System.Threading.Tasks;
 using Shortpad.Windows.Menus;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Forms;
-using Shortpad.Converters;
 using Shortpad.Managers;
 using Shortpad.Helpers;
 using System.Windows;
@@ -714,13 +715,12 @@ namespace Shortpad.Windows.MainWindows.MainWindow
         private void AddGridRows(Grid grid, int rows)
         {
             var converter = new DoubleToGridLengthConverter();
-
             for (int i = 0; i < rows * 2 - 1; i++)
             {
                 var rowDef = new RowDefinition();
                 if (i % 2 != 0)
                 {
-                    var binding = new System.Windows.Data.Binding("ButtonGap")
+                    var binding = new Binding("ButtonGap")
                     {
                         Source = this.DataContext,
                         Converter = converter
@@ -743,13 +743,12 @@ namespace Shortpad.Windows.MainWindows.MainWindow
         private void AddGridColumns(Grid grid, int cols)
         {
             var converter = new DoubleToGridLengthConverter();
-
             for (int j = 0; j < cols * 2 - 1; j++)
             {
                 var colDef = new ColumnDefinition();
                 if (j % 2 != 0)
                 {
-                    var binding = new System.Windows.Data.Binding("ButtonGap")
+                    var binding = new Binding("ButtonGap")
                     {
                         Source = this.DataContext,
                         Converter = converter
@@ -807,8 +806,8 @@ namespace Shortpad.Windows.MainWindows.MainWindow
             var btn = new Button { Name = name, Style = style };
 
             // 使用完整的命名空间
-            var widthBinding = new System.Windows.Data.Binding("ButtonSize") { Source = this.DataContext };
-            var heightBinding = new System.Windows.Data.Binding("ButtonSize") { Source = this.DataContext };
+            var widthBinding = new Binding("ButtonSize") { Source = this.DataContext };
+            var heightBinding = new Binding("ButtonSize") { Source = this.DataContext };
 
             btn.SetBinding(FrameworkElement.WidthProperty, widthBinding);
             btn.SetBinding(FrameworkElement.HeightProperty, heightBinding);

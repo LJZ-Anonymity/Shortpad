@@ -1,30 +1,64 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.AspNetCore;
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Shortpad.Contracts.Mcp;
 using Shortpad.Mcp.Tools;
+using System.Text;
 
 namespace Shortpad.Mcp
 {
-    public sealed class McpServerManager(IMcpActionService actionService) : IAsyncDisposable
+    public sealed record McpServerOptions(
+        int Port = 37125,
+        bool AllowLanAccess = false,
+        string AccessToken = "",
+        int RateLimitPerMinute = 60);
+
+    public sealed class McpServerManager : IAsyncDisposable
     {
+        private static readonly Lazy<McpServerManager> _instance =
+            new(() => new McpServerManager(), LazyThreadSafetyMode.ExecutionAndPublication);
+
+        public static McpServerManager Instance => _instance.Value;
+
         private readonly SemaphoreSlim _lock = new(1, 1);
-        private readonly IMcpActionService _actionService = actionService
-                ?? throw new ArgumentNullException(nameof(actionService));
+        private readonly ConcurrentQueue<DateTime> _requestTimestamps = new();
+        private readonly Lock _rateLock = new();
+
+        private IMcpActionService? _actionService;
         private WebApplication? _app;
 
-        public McpServerStatus Status { get; private set; }
-            = McpServerStatus.Stopped;
+        private McpServerManager() { }
+
+        public McpServerStatus Status { get; private set; } = McpServerStatus.Stopped;
 
         public string? LastError { get; private set; }
 
         public bool IsRunning => Status == McpServerStatus.Running;
 
-        public async Task StartAsync(
-            int port = 37125,
-            CancellationToken cancellationToken = default)
+        /// <summary>
+        /// 注入或更新动作服务实现（可在启动前或设置变更时调用）
+        /// </summary>
+        public void ConfigureActionService(IMcpActionService actionService)
         {
+            _actionService = actionService ?? throw new ArgumentNullException(nameof(actionService));
+        }
+
+        public Task StartAsync(int port = 37125, CancellationToken cancellationToken = default)
+            => StartAsync(new McpServerOptions(Port: port), cancellationToken);
+
+        public async Task StartAsync(McpServerOptions options, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            if (options.Port is < 1024 or > 65535)
+                throw new ArgumentOutOfRangeException(nameof(options.Port), "端口号必须在 1024 到 65535 之间。");
+
+            var actionService = _actionService
+                ?? throw new InvalidOperationException("尚未配置 IMcpActionService，请先调用 McpServerManager.Instance.ConfigureActionService(...)。");
+
             await _lock.WaitAsync(cancellationToken);
 
             try
@@ -33,30 +67,80 @@ namespace Shortpad.Mcp
 
                 Status = McpServerStatus.Starting;
                 LastError = null;
+                ClearRateLimitHistory();
 
                 WebApplication? app = null;
 
                 try
                 {
+                    var host = options.AllowLanAccess ? "0.0.0.0" : "127.0.0.1";
                     var builder = WebApplication.CreateBuilder();
-                    builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
-                    builder.Services.AddSingleton<IMcpActionService>(_actionService);
+                    builder.WebHost.UseUrls($"http://{host}:{options.Port}");
+
+                    builder.Services.AddSingleton<IMcpActionService>(actionService);
                     builder.Services
-                         .AddMcpServer(options =>
-                         {
-                             options.ServerInstructions =
-                                 "这是 Shortpad 的动作控制服务。用户想打开某个文件、网站或应用时：" +
-                                 "1) 用 shortpad_search_action 按名称搜索；" +
-                                 "2) 用搜索结果中的 buttonId 和 tableName 调用 shortpad_run_action。" +
-                                 "搜索不需要询问用户，搜不到时先换关键词重试。";
-                         })
-                         .WithHttpTransport(options =>
-                         {
-                             options.SessionMode = HttpServerSessionMode.Stateless;
-                         })
-                         .WithToolsFromAssembly(typeof(ShortpadActionTools).Assembly);
+                        .AddMcpServer(serverOptions =>
+                        {
+                            serverOptions.ServerInstructions =
+                                "这是 Shortpad 的动作控制服务。用户想打开某个文件、网站或应用时：" +
+                                "1) 用 shortpad_search_action 按名称搜索；" +
+                                "2) 用搜索结果中的 buttonId 和 tableName 调用 shortpad_run_action。" +
+                                "搜索不需要询问用户，搜不到时先换关键词重试。";
+                        })
+                        .WithHttpTransport(transportOptions =>
+                        {
+                            transportOptions.SessionMode = HttpServerSessionMode.Stateless;
+                        })
+                        .WithToolsFromAssembly(typeof(ShortpadActionTools).Assembly);
 
                     app = builder.Build();
+
+                    app.Use(async (context, next) =>
+                    {
+                        if (!context.Request.Path.StartsWithSegments("/mcp", StringComparison.OrdinalIgnoreCase))
+                        {
+                            await next();
+                            return;
+                        }
+
+                        if (!IsAuthorized(context.Request, options.AccessToken))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            context.Response.ContentType = "application/json; charset=utf-8";
+                            await context.Response.WriteAsync("""{"error":"Unauthorized","message":"无效或缺失 Bearer 访问令牌。"}""");
+                            return;
+                        }
+
+                        if (!TryAcquireRateLimitSlot(options.RateLimitPerMinute))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                            context.Response.ContentType = "application/json; charset=utf-8";
+                            await context.Response.WriteAsync("""{"error":"Too Many Requests","message":"已达到每分钟最大执行次数限制。"}""");
+                            return;
+                        }
+
+                        try
+                        {
+                            await next();
+                        }
+                        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                        {
+                            // 客户端主动取消或断开连接，属于正常中断，无需作为服务端错误抛出
+                            if (!context.Response.HasStarted)
+                            {
+                                context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+                            }
+                        }
+                        catch (TaskCanceledException)
+                        {
+                            // 服务端停止或下游传输取消
+                            if (!context.Response.HasStarted)
+                            {
+                                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                            }
+                        }
+                    });
+
                     app.MapMcp("/mcp");
                     await app.StartAsync(cancellationToken);
 
@@ -106,13 +190,64 @@ namespace Shortpad.Mcp
                 {
                     await app.DisposeAsync();
                     Status = McpServerStatus.Stopped;
-
-                    Console.WriteLine("Shortpad MCP stopped.");
                 }
             }
             finally
             {
                 _lock.Release();
+            }
+        }
+
+        private static bool IsAuthorized(HttpRequest request, string expectedToken)
+        {
+            if (string.IsNullOrWhiteSpace(expectedToken))
+                return true;
+
+            if (!request.Headers.TryGetValue("Authorization", out var authValues))
+                return false;
+
+            var header = authValues.ToString();
+            const string prefix = "Bearer ";
+            if (!header.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var providedToken = header[prefix.Length..].Trim();
+            if (string.IsNullOrEmpty(providedToken))
+                return false;
+
+            byte[] left = Encoding.UTF8.GetBytes(providedToken);
+            byte[] right = Encoding.UTF8.GetBytes(expectedToken.Trim());
+            return left.Length == right.Length && CryptographicOperations.FixedTimeEquals(left, right);
+        }
+
+        private bool TryAcquireRateLimitSlot(int rateLimitPerMinute)
+        {
+            if (rateLimitPerMinute <= 0)
+                return true;
+
+            lock (_rateLock)
+            {
+                var now = DateTime.UtcNow;
+                var windowStart = now.AddMinutes(-1);
+
+                while (_requestTimestamps.TryPeek(out var oldest) && oldest < windowStart)
+                {
+                    _requestTimestamps.TryDequeue(out _);
+                }
+
+                if (_requestTimestamps.Count >= rateLimitPerMinute)
+                    return false;
+
+                _requestTimestamps.Enqueue(now);
+                return true;
+            }
+        }
+
+        private void ClearRateLimitHistory()
+        {
+            lock (_rateLock)
+            {
+                while (_requestTimestamps.TryDequeue(out _)) { }
             }
         }
 
