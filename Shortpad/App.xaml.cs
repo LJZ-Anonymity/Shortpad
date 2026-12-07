@@ -66,7 +66,6 @@ namespace Shortpad
         private DispatcherTimer? _testButtonHoverTimer; // 定时刷新测试按钮的悬停状态
         private volatile bool _isMouseOnTestButton; // 鼠标是否在测试按钮上（UI 线程写，钩子线程读）
         private KeyCode? _lastKeyCode = null; // 上一个按键码
-        private McpServerManager? _mcpServer;
         private string _previewRunningPath; // 预览运行图标路径
         private string _previewPausedPath; // 预览暂停图标路径
         private TaskPoolGlobalHook? hook; // 全局钩子
@@ -100,9 +99,18 @@ namespace Shortpad
                 var settings = McpSettingsRepository.GetSettings();
                 AppStateManager.IsMcpServerRunning = settings.IsEnabled;
 
-                var service = new McpActionService( isActionAllowed: actionType => settings.AllowedActionTypes.Contains(actionType));
+                // 从数据库读取后，立即初始化运行时权限快照
+                Shortpad.UserControls.SettingWindow.Auxiliary_Functions.McpRuntimeState.SetAllowed(
+                    settings.AllowedActionTypes ?? new HashSet<ActionType>());
+
+                // 权限判断和日志回调全部指向 McpRuntimeState 静态快照
+                var service = new McpActionService(
+                    isActionAllowed: Shortpad.UserControls.SettingWindow.Auxiliary_Functions.McpRuntimeState.IsAllowed,
+                    onCallLogged: Shortpad.UserControls.SettingWindow.Auxiliary_Functions.McpRuntimeState.AddLog);
+
                 McpServerManager.Instance.ConfigureActionService(service);
                 if (!settings.IsEnabled) return;
+
                 await McpServerManager.Instance.StartAsync(new McpServerOptions(
                     Port: settings.Port,
                     AllowLanAccess: settings.AllowLanAccess,
@@ -1092,19 +1100,15 @@ namespace Shortpad
             }
 
             // 最后关 MCP
-            var server = _mcpServer;
-            _mcpServer = null;
-            if (server != null)
+            try
             {
-                try
-                {
-                    var stopTask = Task.Run(async () => await McpServerManager.Instance.StopAsync());
-                    stopTask.Wait(TimeSpan.FromSeconds(3));
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"关闭 MCP 服务异常: {ex}");
-                }
+                // 直接使用 Instance，不再依赖无用的 _mcpServer 变量
+                var stopTask = Task.Run(async () => await McpServerManager.Instance.StopAsync());
+                stopTask.Wait(TimeSpan.FromSeconds(3));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"关闭 MCP 服务异常: {ex}");
             }
 
             AppStateManager.Dispose();

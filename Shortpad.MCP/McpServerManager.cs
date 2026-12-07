@@ -30,7 +30,7 @@ namespace Shortpad.Mcp
 
         private IMcpActionService? _actionService;
         private WebApplication? _app;
-
+        public event EventHandler? StatusChanged;
         private McpServerManager() { }
 
         public McpServerStatus Status { get; private set; } = McpServerStatus.Stopped;
@@ -68,6 +68,8 @@ namespace Shortpad.Mcp
                 Status = McpServerStatus.Starting;
                 LastError = null;
                 ClearRateLimitHistory();
+
+                StatusChanged?.Invoke(this, EventArgs.Empty);
 
                 WebApplication? app = null;
 
@@ -146,6 +148,8 @@ namespace Shortpad.Mcp
 
                     _app = app;
                     Status = McpServerStatus.Running;
+
+                    StatusChanged?.Invoke(this, EventArgs.Empty);
                 }
                 catch
                 {
@@ -159,6 +163,8 @@ namespace Shortpad.Mcp
             {
                 Status = McpServerStatus.Error;
                 LastError = ex.ToString();
+
+                StatusChanged?.Invoke(this, EventArgs.Empty);
                 throw;
             }
             finally
@@ -175,7 +181,11 @@ namespace Shortpad.Mcp
             {
                 if (_app == null)
                 {
-                    Status = McpServerStatus.Stopped;
+                    if (Status != McpServerStatus.Stopped)
+                    {
+                        Status = McpServerStatus.Stopped;
+                        StatusChanged?.Invoke(this, EventArgs.Empty);
+                    }
                     return;
                 }
 
@@ -190,6 +200,7 @@ namespace Shortpad.Mcp
                 {
                     await app.DisposeAsync();
                     Status = McpServerStatus.Stopped;
+                    StatusChanged?.Invoke(this, EventArgs.Empty); // 【新增】
                 }
             }
             finally
