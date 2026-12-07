@@ -85,6 +85,21 @@
     <SolidColorBrush x:Key="TooltipBackground" Color="{StaticResource WhiteColor}"/>
     <SolidColorBrush x:Key="TooltipBorderBrush" Color="#C5CFD8"/>
     <Color x:Key="TooltipShadowColor">LightGray</Color>
+    
+    <!-- ToggleButton -->
+    <SolidColorBrush x:Key="ToggleButtonCheckedBrush" Color="{StaticResource AccentColor}"/>
+
+    <!-- TextBox 专属键 -->
+    <SolidColorBrush x:Key="TextBoxBackgroundBrush" Color="{StaticResource WhiteColor}"/>
+    <SolidColorBrush x:Key="TextBoxBorderBrush" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="TextBoxBorderHoverBrush" Color="{StaticResource ABADB3Color}"/>
+    <SolidColorBrush x:Key="TextBoxBorderFocusBrush" Color="{StaticResource AccentColor}"/>
+    <SolidColorBrush x:Key="TextBoxForegroundBrush" Color="{StaticResource BlackColor}"/>
+    <SolidColorBrush x:Key="TextBoxCaretBrush" Color="{StaticResource BlackColor}"/>
+    <SolidColorBrush x:Key="TextBoxSelectionBrush" Color="#66326CF3"/>
+    <SolidColorBrush x:Key="TextBoxPlaceholderBrush" Color="{StaticResource D3Color}"/>
+    <SolidColorBrush x:Key="TextBoxDisabledForegroundBrush" Color="#FF808080"/>
+    <SolidColorBrush x:Key="TextBoxDisabledBackgroundBrush" Color="{StaticResource F4F4Color}"/>
 
     <SolidColorBrush x:Key="CheckerLightBrush" Color="{StaticResource WhiteColor}"/>
     <SolidColorBrush x:Key="CheckerDarkBrush" Color="#FFCCCCCC"/>

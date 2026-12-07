@@ -140,7 +140,7 @@
             </StackPanel>
             <!-- 辅助功能 -->
             <StackPanel x:Name="Auxiliary_FunctionsStackPanel" Width="192" Margin="0,60,0,0" Visibility="Hidden">
-                <RadioButton x:Name="MCPSettings" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="修改MCP设置" Content="设置MCP" ctl:SideBarButton.Icon="/Resources/Images/app_enabled.png" Click="MCPSettings_Click"/>
+                <RadioButton x:Name="MCPSettings" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="修改MCP设置" Content="MCP" ctl:SideBarButton.Icon="/Resources/Images/app_enabled.png" Click="MCPSettings_Click"/>
             </StackPanel>
             <!-- 工具 -->
             <StackPanel x:Name="ToolsStackPanel" Width="192" Margin="0,60,0,0" Visibility="Hidden">

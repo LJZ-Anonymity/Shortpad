@@ -29,25 +29,6 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
 
         public McpViewModel()
         {
-            ActionOptions = new ObservableCollection<McpActionOption>
-            {
-                new(ActionType.OpenFile, "打开文件/文件夹",
-                    "允许 MCP 触发打开本地文件或文件夹（支持多路径、窗口状态与管理员选项）。",
-                    isDangerous: true, isChecked: true),
-                new(ActionType.OpenWebsite, "打开网页",
-                    "允许 MCP 使用默认或指定浏览器打开网页链接。",
-                    isDangerous: false, isChecked: true),
-                new(ActionType.OpenFiles, "打开多个文件",
-                    "允许 MCP 批量打开多个本地文件。",
-                    isDangerous: true, isChecked: false),
-                new(ActionType.OpenUwpApp, "打开 UWP 应用",
-                    "允许 MCP 启动已安装的 UWP 应用。",
-                    isDangerous: false, isChecked: true),
-                new(ActionType.OpenUri, "执行 URI 协议",
-                    "允许 MCP 调用外部协议命令（如 weixin://、steam:// 等）。",
-                    isDangerous: true, isChecked: false)
-            };
-
             RecentCallLogs = new ObservableCollection<McpCallLogItem>();
 
             var actionService = new McpActionService(
@@ -58,7 +39,6 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
             _serverManager.ConfigureActionService(actionService);
 
             SaveAndApplyCommand = new RelayCommand(async () => await SaveAndApplyAsync(), () => !HasErrors);
-            RestartCommand = new RelayCommand(async () => await RestartServiceAsync(), () => IsEnabled && !HasErrors);
             CopyEndpointCommand = new RelayCommand(() => CopyToClipboard(EndpointUrl));
             TestConnectionCommand = new RelayCommand(async () => await TestConnectionAsync());
             DisableAllActionsCommand = new RelayCommand(DisableAllActions);
@@ -74,11 +54,15 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
             SyncServerState();
         }
 
-        private bool IsActionTypeAllowed(ActionType actionType)
+        private bool IsActionTypeAllowed(ActionType actionType) => actionType switch
         {
-            var option = ActionOptions.FirstOrDefault(o => o.ActionType == actionType);
-            return option?.IsChecked ?? false;
-        }
+            ActionType.OpenFile => OpenFileEnabled,
+            ActionType.OpenWebsite => OpenWebsiteEnabled,
+            ActionType.OpenFiles => OpenFilesEnabled,
+            ActionType.OpenUwpApp => OpenUwpAppEnabled,
+            ActionType.OpenUri => OpenUriEnabled,
+            _ => false
+        };
 
         private void LoadFromDatabase()
         {
@@ -92,10 +76,11 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
                 _rateLimitPerMinute = record.RateLimitPerMinute.ToString();
 
                 var allowedSet = record.AllowedActionTypes ?? new HashSet<ActionType>();
-                foreach (var option in ActionOptions)
-                {
-                    option.IsChecked = allowedSet.Contains(option.ActionType);
-                }
+                OpenFileEnabled = allowedSet.Contains(ActionType.OpenFile);
+                OpenWebsiteEnabled = allowedSet.Contains(ActionType.OpenWebsite);
+                OpenFilesEnabled = allowedSet.Contains(ActionType.OpenFiles);
+                OpenUwpAppEnabled = allowedSet.Contains(ActionType.OpenUwpApp);
+                OpenUriEnabled = allowedSet.Contains(ActionType.OpenUri);
 
                 OnPropertyChanged(nameof(IsEnabled));
                 OnPropertyChanged(nameof(Port));
@@ -113,10 +98,12 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
         {
             int.TryParse(Port, out int portNum);
             int.TryParse(RateLimitPerMinute, out int rateLimit);
-            var allowedActionTypes = ActionOptions
-                .Where(a => a.IsChecked)
-                .Select(a => a.ActionType)
-                .ToHashSet();
+            var allowedActionTypes = new HashSet<ActionType>();
+            if (OpenFileEnabled) allowedActionTypes.Add(ActionType.OpenFile);
+            if (OpenWebsiteEnabled) allowedActionTypes.Add(ActionType.OpenWebsite);
+            if (OpenFilesEnabled) allowedActionTypes.Add(ActionType.OpenFiles);
+            if (OpenUwpAppEnabled) allowedActionTypes.Add(ActionType.OpenUwpApp);
+            if (OpenUriEnabled) allowedActionTypes.Add(ActionType.OpenUri);
 
             return new McpSettingsRecord
             {
@@ -248,7 +235,41 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
 
         #region 动作权限 & 日志
 
-        public ObservableCollection<McpActionOption> ActionOptions { get; }
+        private bool _openFileEnabled = true;
+        public bool OpenFileEnabled
+        {
+            get => _openFileEnabled;
+            set => SetProperty(ref _openFileEnabled, value);
+        }
+
+        private bool _openWebsiteEnabled = true;
+        public bool OpenWebsiteEnabled
+        {
+            get => _openWebsiteEnabled;
+            set => SetProperty(ref _openWebsiteEnabled, value);
+        }
+
+        private bool _openFilesEnabled;
+        public bool OpenFilesEnabled
+        {
+            get => _openFilesEnabled;
+            set => SetProperty(ref _openFilesEnabled, value);
+        }
+
+        private bool _openUwpAppEnabled = true;
+        public bool OpenUwpAppEnabled
+        {
+            get => _openUwpAppEnabled;
+            set => SetProperty(ref _openUwpAppEnabled, value);
+        }
+
+        private bool _openUriEnabled;
+        public bool OpenUriEnabled
+        {
+            get => _openUriEnabled;
+            set => SetProperty(ref _openUriEnabled, value);
+        }
+
         public ObservableCollection<McpCallLogItem> RecentCallLogs { get; }
 
         #endregion
@@ -336,7 +357,6 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
         #region 命令定义
 
         public ICommand SaveAndApplyCommand { get; }
-        public ICommand RestartCommand { get; }
         public ICommand CopyEndpointCommand { get; }
         public ICommand TestConnectionCommand { get; }
         public ICommand DisableAllActionsCommand { get; }
@@ -435,10 +455,11 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
 
         private void DisableAllActions()
         {
-            foreach (var action in ActionOptions)
-            {
-                action.IsChecked = false;
-            }
+            OpenFileEnabled = false;
+            OpenWebsiteEnabled = false;
+            OpenFilesEnabled = false;
+            OpenUwpAppEnabled = false;
+            OpenUriEnabled = false;
         }
 
         private void GenerateRandomToken()
@@ -575,6 +596,7 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
             if (!string.IsNullOrEmpty(text))
             {
                 Clipboard.SetText(text);
+                new ToastManager().Show("已复制到剪贴板", ToastType.Success);
             }
         }
 
@@ -612,39 +634,6 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
         }
 
         #endregion
-    }
-
-    public class McpActionOption : INotifyPropertyChanged
-    {
-        public ActionType ActionType { get; }
-        public string DisplayName { get; }
-        public string Description { get; }
-        public bool IsDangerous { get; }
-
-        private bool _isChecked;
-        public bool IsChecked
-        {
-            get => _isChecked;
-            set
-            {
-                if (_isChecked != value)
-                {
-                    _isChecked = value;
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsChecked)));
-                }
-            }
-        }
-
-        public McpActionOption(ActionType actionType, string displayName, string description, bool isDangerous, bool isChecked)
-        {
-            ActionType = actionType;
-            DisplayName = displayName;
-            Description = description;
-            IsDangerous = isDangerous;
-            _isChecked = isChecked;
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     public class McpCallLogItem

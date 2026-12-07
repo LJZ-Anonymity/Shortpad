@@ -40,18 +40,18 @@ namespace Shortpad.UserControls.SettingWindow.Auxiliary_Functions
 
         private void DangerousActionCheckBox_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is CheckBox { IsChecked: true, DataContext: McpActionOption { IsDangerous: true } option })
-            {
-                var result = MessageBox.Show(
-                    $"“{option.DisplayName}”属于高危动作，开启后可能对本地文件或系统状态造成不可逆影响。\n\n确定要启用吗？",
-                    "高危动作确认",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
+            if (sender is not CheckBox { IsChecked: true } checkBox) return;
+            if (checkBox.Tag is not string displayName || string.IsNullOrWhiteSpace(displayName)) return;
 
-                if (result != MessageBoxResult.Yes)
-                {
-                    option.IsChecked = false;
-                }
+            var result = MessageBox.Show(
+                $"“{displayName}”属于高危动作，开启后可能对本地文件或系统状态造成不可逆影响。\n\n确定要启用吗？",
+                "高危动作确认",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (result != MessageBoxResult.Yes)
+            {
+                checkBox.IsChecked = false;
             }
         }
 

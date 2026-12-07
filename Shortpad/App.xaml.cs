@@ -99,14 +99,10 @@ namespace Shortpad
             {
                 var settings = McpSettingsRepository.GetSettings();
                 AppStateManager.IsMcpServerRunning = settings.IsEnabled;
-                var service = new McpActionService(
-                    isActionAllowed: actionType => settings.AllowedActionTypes.Contains(actionType));
 
+                var service = new McpActionService( isActionAllowed: actionType => settings.AllowedActionTypes.Contains(actionType));
                 McpServerManager.Instance.ConfigureActionService(service);
-
-                if (!settings.IsEnabled)
-                    return;
-
+                if (!settings.IsEnabled) return;
                 await McpServerManager.Instance.StartAsync(new McpServerOptions(
                     Port: settings.Port,
                     AllowLanAccess: settings.AllowLanAccess,
@@ -1075,15 +1071,15 @@ namespace Shortpad
         // 退出应用释放资源
         protected override void OnExit(ExitEventArgs e)
         {
-            // 1) 先释放托盘、钩子、定时器这些必须释放且很轻量的资源
+            // 先释放托盘、钩子、定时器这些必须释放且很轻量的资源
             DisposeTaskbarIcon();
             DisposeHook();
             _testButtonHoverTimer?.Stop();
 
-            // 2) 再卸载扩展宿主
+            // 再卸载扩展宿主
             ActionManager.SharedModuleLoader.UnloadAll();
 
-            // 3) 使用统计
+            // 使用统计
             double currentSessionTime = (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds;
             if (currentSessionTime > 0)
             {
@@ -1095,7 +1091,7 @@ namespace Shortpad
                 }
             }
 
-            // 4) 最后关 MCP：Task.Run 避免阻塞 UI 线程，Wait 超时避免无限等
+            // 最后关 MCP
             var server = _mcpServer;
             _mcpServer = null;
             if (server != null)

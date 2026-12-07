@@ -17,12 +17,15 @@
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Button/ButtonStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Slider/SliderStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/TextBlockStyles.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/ListViewStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/ScrollBarStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/CheckBoxStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/GroupBoxStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/TextBoxStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/CanvasStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/TooltipStyle.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/ToggleButton.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/PasswordBox.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/ImageStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 

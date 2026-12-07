@@ -511,7 +511,7 @@ namespace Shortpad.Windows.MainWindows
         // 辅助功能-设置MCP
         private void MCPSettings_Click(object sender, RoutedEventArgs e)
         {
-            OpenCustomGrid(MCPSettings, new McpControl(), ResultGrid, Visibility.Visible);
+            OpenCustomGrid(MCPSettings, new McpControl(), ResultGrid, Visibility.Collapsed);
         }
 
         #endregion
