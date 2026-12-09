@@ -182,24 +182,41 @@
                     <StackPanel Margin="10">
                         <CheckBox Content="允许局域网访问（0.0.0.0）" Margin="0,4" IsChecked="{Binding AllowLanAccess, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}"/>
                         <TextBlock Text="{Binding LanWarningText}" Foreground="{DynamicResource DeleteIconBrush}" TextWrapping="Wrap" Margin="22,0,0,6" Visibility="{Binding LanWarningVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
-
                         <StackPanel Orientation="Horizontal" Margin="0,6">
                             <TextBlock Text="访问令牌（Bearer）：" VerticalAlignment="Center"/>
-                            <PasswordBox x:Name="TokenPasswordBox" Width="220" Style="{StaticResource RoundedPasswordBox}" PasswordChanged="TokenPasswordBox_PasswordChanged" IsEnabled="{Binding IsNotRunning}" Visibility="{Binding IsTokenMasked, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                            <TextBox Width="220" Text="{Binding AccessToken, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsRunning}" Visibility="{Binding IsTokenPlainText, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <TextBox.Style>
-                                    <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
-                                        <Style.Triggers>
-                                            <Trigger Property="IsReadOnly" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource TextBoxDisabledBackgroundBrush}"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource TextBoxDisabledForegroundBrush}"/>
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBox.Style>
-                            </TextBox>
-                            <CheckBox Content="显示" IsChecked="{Binding IsTokenPlainText}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                            <Button Content="生成令牌" Command="{Binding GenerateTokenCommand}" Style="{StaticResource WhiteButton}" Margin="8,0,0,0" Padding="10,3" Width="65" IsEnabled="{Binding IsNotRunning}"/>
+                            <Grid Width="220" VerticalAlignment="Center">
+                                <!-- 掩码显示 -->
+                                <PasswordBox x:Name="TokenPasswordBox" Style="{StaticResource RoundedPasswordBox}" PasswordChanged="TokenPasswordBox_PasswordChanged" IsEnabled="{Binding IsNotRunning}"  Margin="0,0,30,0" Visibility="{Binding IsTokenMasked, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <!-- 明文显示 -->
+                                <TextBox Text="{Binding AccessToken, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsRunning}" Margin="0,0,30,0" Visibility="{Binding IsTokenPlainText, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsReadOnly" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource TextBoxDisabledBackgroundBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBoxDisabledForegroundBrush}"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <!-- 眼睛图标按钮 -->
+                                <ToggleButton IsChecked="{Binding IsTokenPlainText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Width="20" Height="20" Cursor="Hand" ToolTip="显示/隐藏访问令牌">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="Transparent" Padding="2">
+                                                <Grid>
+                                                    <!-- 显示状态（明文）：睁眼图标 -->
+                                                    <Path Data="M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5M12,17C9.24,17 7,14.76 7,12C7,9.24 9.24,7 12,7C14.76,7 17,9.24 17,12C17,14.76 14.76,17 12,17M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9Z" Fill="{DynamicResource TextBrush}" Stretch="Uniform" Visibility="{Binding IsTokenPlainText, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    <!-- 隐藏状态（掩码）：闭眼图标 -->
+                                                    <Path Data="M2,5.27L3.28,4L20,20.72L18.73,22L15.65,18.92C14.5,19.3 13.28,19.5 12,19.5C7,19.5 2.73,16.39 1,12C1.69,10.24 2.83,8.74 4.27,7.64L2,5.27M12,9A3,3 0 0,1 15,12C15,12.3 14.96,12.58 14.87,12.84L12,9M12,4.5C17,4.5 21.27,7.61 23,12C22.49,13.3 21.75,14.47 20.82,15.43L18.45,13.06C18.8,12.76 19.08,12.4 19.28,12C18.47,10.27 16.9,8.86 15,8.21L12,5.21V4.5Z" Fill="{DynamicResource TextBrush}" Stretch="Uniform" Visibility="{Binding IsTokenMasked, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                </Grid>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                            </Grid>
+                            <Button Content="生成令牌" Command="{Binding GenerateTokenCommand}" Style="{StaticResource WhiteButton}" Width="65" IsEnabled="{Binding IsNotRunning}"/>
                             <TextBlock Text="留空则不校验" Foreground="Gray" VerticalAlignment="Center" Margin="8,0,0,0"/>
                         </StackPanel>
 
