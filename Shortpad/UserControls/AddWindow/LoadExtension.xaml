@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -29,13 +29,13 @@
                     <StackPanel>
                         <Button Name="SelectExtensionButton" Style="{StaticResource MenuButton}" Click="SelectExtensionButton_Click" Margin="0,3,0,0">
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Text="选择扩展" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                             </Grid>
                         </Button>
                         <Button Style="{StaticResource MenuButton}" Click="CopyLocation" Margin="0,0,0,3">
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/paste_text.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <ui:IconImage Source="/Resources/Images/Actions/paste_text.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Text="插入剪切贴板文本" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                             </Grid>
                         </Button>

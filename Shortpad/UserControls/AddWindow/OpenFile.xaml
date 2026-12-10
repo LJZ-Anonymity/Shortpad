@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
     xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
@@ -37,31 +37,31 @@
                             <StackPanel Background="{x:Null}" Margin="0,3">
                                 <Button Style="{StaticResource MenuButton}" ToolTip="选择开始菜单中可以找到的程序" Click="ChooseApplications">
                                     <Grid>
-                                        <ui:IconImage Source="/Resources/Images/action_start_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                        <ui:IconImage Source="/Resources/Images/Actions/action_start_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                         <TextBlock Text="已安装的软件..." TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource MenuButton}" ToolTip="打开文件或运行程序" Click="ChooseProcess">
                                     <Grid>
-                                        <ui:IconImage Source="/Resources/Images/action_open_file.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                        <ui:IconImage Source="/Resources/Images/Actions/action_open_file.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                         <TextBlock Text="文件..." TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource MenuButton}" ToolTip="在资源管理器中打开Windows目录" Click="ChooseFolder">
                                     <Grid>
-                                        <ui:IconImage Source="/Resources/Images/action_open_folder.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                        <ui:IconImage Source="/Resources/Images/Actions/action_open_folder.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                         <TextBlock Text="文件夹..." TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource MenuButton}" ToolTip="将剪切板中的文本作为文件打开或作为命令执行" Click="CopyLocation">
                                     <Grid>
-                                        <ui:IconImage Source="/Resources/Images/paste_text.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                        <ui:IconImage Source="/Resources/Images/Actions/paste_text.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                         <TextBlock Text="变量:剪贴板文本" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource MenuButton}" ToolTip="重新提取文件图标" Click="ReGetFileIcon">
                                     <Grid>
-                                        <ui:IconImage Source="/Resources/Images/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                        <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                         <TextBlock Text="重新提取图标" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                     </Grid>
                                 </Button>

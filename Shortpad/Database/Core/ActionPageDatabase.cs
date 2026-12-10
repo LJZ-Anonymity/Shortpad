@@ -77,10 +77,10 @@ namespace Shortpad.Database.Core
         {
             public static readonly Dictionary<string, (string Process, string ActionPageName, string IconPath, string Tag)> Configs = new()
             {
-                ["_global"] = ("Default", "默认全局动作页", "/Resources/Images/scene_global.png", "_global"),
-                ["common"] = ("Default", "默认", "/Resources/Images/scene_common.png", "common"),
-                ["desktop"] = ("Windows桌面", "桌面", "/Resources/Images/scene_desktop.png", "desktop"),
-                ["taskbar"] = ("Windows任务栏", "任务栏", "/Resources/Images/scene_taskbar.png", "taskbar")
+                ["_global"] = ("Default", "默认全局动作页", "/Resources/Images/Scenes/scene_global.png", "_global"),
+                ["common"] = ("Default", "默认", "/Resources/Images/Scenes/scene_common.png", "common"),
+                ["desktop"] = ("Windows桌面", "桌面", "/Resources/Images/Scenes/scene_desktop.png", "desktop"),
+                ["taskbar"] = ("Windows任务栏", "任务栏", "/Resources/Images/Scenes/scene_taskbar.png", "taskbar")
             };
         }
 

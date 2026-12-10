@@ -1,4 +1,4 @@
-﻿using Shortpad.Database.Core;
+using Shortpad.Database.Core;
 using Shortpad.Models.Settings;
 using System.Data.SQLite;
 
@@ -29,7 +29,7 @@ namespace Shortpad.Database.SettingRepositories
         private static void InsertDefaultConventionData()
         {
             using var connection = OpenConnection(); // 打开数据库连接
-            var defaults = (false, true, true, 0.0, false, 300, 50, true, false, 111, true, "pack://application:,,,/Resources/Images/app_enabled.png", "pack://application:,,,/Resources/Images/app_disabled.png", true, false); // 使用参数元组封装默认值
+            var defaults = (false, true, true, 0.0, false, 300, 50, true, false, 111, true, "pack://application:,,,/Resources/Images/States/app_enabled.png", "pack://application:,,,/Resources/Images/States/app_disabled.png", true, false); // 使用参数元组封装默认值
             var parameters = new Dictionary<string, object>
             {
                 ["@AutoStart"] = defaults.Item1,

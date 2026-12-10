@@ -32,8 +32,8 @@ namespace Shortpad.Windows.Menus
             PauseShortpadTextBlock.Text = AppStateManager.Pause ? "恢复" : "暂停";
             pauseShortpad.Source = new BitmapImage(new Uri(
                 AppStateManager.Pause
-                    ? "pack://application:,,,/Resources/Images/state_play.png"
-                    : "pack://application:,,,/Resources/Images/state_pause.png",
+                    ? "pack://application:,,,/Resources/Images/States/state_play.png"
+                    : "pack://application:,,,/Resources/Images/States/state_pause.png",
                 UriKind.Absolute));
         }
 

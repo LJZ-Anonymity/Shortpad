@@ -29,10 +29,10 @@
         <!-- 动态页面切换按钮颜色 -->
         <SolidColorBrush x:Key="UnSelectedBrush" Color="{Binding ToolbarColor, Converter={StaticResource SmartHoverColorConverter}, Mode=OneWay}"/>
         <!-- 图片资源 -->
-        <BitmapImage x:Key="button_unpin_from_desktop.pngSource" UriSource="pack://application:,,,/Resources/Images/button_unpin_from_desktop.png"/>
-        <BitmapImage x:Key="PinToDesktopSource" UriSource="pack://application:,,,/Resources/Images/button_pin_to_desktop.png"/>
-        <BitmapImage x:Key="UnLockIconSource" UriSource="pack://application:,,,/Resources/Images/scene_unlocked.png"/>
-        <BitmapImage x:Key="LockIconSource" UriSource="pack://application:,,,/Resources/Images/scene_locked.png"/>
+        <BitmapImage x:Key="button_unpin_from_desktop.pngSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_unpin_from_desktop.png"/>
+        <BitmapImage x:Key="PinToDesktopSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_pin_to_desktop.png"/>
+        <BitmapImage x:Key="UnLockIconSource" UriSource="pack://application:,,,/Resources/Images/Scenes/scene_unlocked.png"/>
+        <BitmapImage x:Key="LockIconSource" UriSource="pack://application:,,,/Resources/Images/Scenes/scene_locked.png"/>
         <!-- 转换器 -->
         <conv:SmartHoverColorConverter x:Key="SmartHoverColorConverter" DarkerFactor="0.8" LighterFactor="1.2"/>
         <conv:PathToImageSourceConverter x:Key="PathToImageSourceConverter"/>
@@ -203,14 +203,14 @@
                     <Button Style="{StaticResource Task}" Click="OpenSettingWindow" ToolTip="打开设置窗口" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="58,0,0,0">
                         <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="/Resources/Images/window_settings.png"/>
+                                <ImageBrush ImageSource="/Resources/Images/Windows/window_settings.png"/>
                             </Rectangle.OpacityMask>
                         </Rectangle>
                     </Button>
                     <Button x:Name="ActionPageManager" Style="{StaticResource Task}" Click="OpenTitleMenu" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="82,0,0,0">
                         <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="/Resources/Images/button_more.png"/>
+                                <ImageBrush ImageSource="/Resources/Images/Buttons/button_more.png"/>
                             </Rectangle.OpacityMask>
                         </Rectangle>
                     </Button>
@@ -225,14 +225,14 @@
                                 <StackPanel>
                                     <Button Style="{StaticResource MenuButton}" ToolTip="为应用程序创建场景设置，管理动作页" Click="OpenActionPageManageWindow">
                                         <Grid>
-                                            <ui:IconImage Source="/Resources/Images/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                            <ui:IconImage Source="/Resources/Images/Scenes/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                             <TextBlock Text="场景与动作" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                         </Grid>
                                     </Button>
                                     <Rectangle Height="1" Width="176" Fill="{DynamicResource BorderBrush}" Margin="0,3"/>
                                     <Button Style="{StaticResource MenuButton}" ToolTip="关闭Shortpad软件" Click="QuitShortpad">
                                         <Grid>
-                                            <ui:IconImage Source="/Resources/Images/menu_quit_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                            <ui:IconImage Source="/Resources/Images/Menus/menu_quit_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                             <TextBlock Text="退出" TextAlignment="Left" Margin="26,0,0,0" FontSize="13" VerticalAlignment="Center"/>
                                         </Grid>
                                     </Button>
@@ -274,7 +274,7 @@
                     <Button Style="{StaticResource Task}" Click="HideMainWindow" ToolTip="关闭面板窗口" HorizontalAlignment="Right" Margin="0,0,3,0" AllowDrop="True" Drop="CloseMainWindowButton_Drop">
                         <Rectangle Width="20" Height="20" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="/Resources/Images/button_close.png"/>
+                                <ImageBrush ImageSource="/Resources/Images/Buttons/button_close.png"/>
                             </Rectangle.OpacityMask>
                         </Rectangle>
                     </Button>
@@ -300,7 +300,7 @@
                     <StackPanel x:Name="GlobalButtonPanel" Margin="77.6,0,77.6,13" Orientation="Horizontal" HorizontalAlignment="Center"/>
                     <StackPanel x:Name="CommonButtonPanel" Margin="0,13,0,0" Orientation="Horizontal" HorizontalAlignment="Center"/>
                     <Button x:Name="SearchButton" HorizontalAlignment="Right" Margin="0,0,58,0" Style="{StaticResource Task}" Click="SearchButton_Click" ToolTip="搜索">
-                        <ui:IconImage Source="/Resources/Images/button_search.png" Color="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <ui:IconImage Source="/Resources/Images/Buttons/button_search.png" Color="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </Button>
                     <Button x:Name="ActionPageSelecter" HorizontalAlignment="Right" Margin="0,0,34,0" Style="{StaticResource Task}" Click="LockCommonActionPage" MouseRightButtonDown="OpenSelectActionPageMenu">
                         <Rectangle Width="14" Height="14" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">

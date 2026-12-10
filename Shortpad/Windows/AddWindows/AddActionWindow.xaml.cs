@@ -25,9 +25,9 @@ namespace Shortpad.Windows.AddWindows
 {
     public partial class AddActionWindow : Window
     {
-        private const string OPEN_FILE_IMAGE_PATH = "pack://application:,,,/Resources/Images/action_run.png";
-        private const string OPEN_WEBSITE_IMAGE_PATH = "pack://application:,,,/Resources/Images/action_open_web.png";
-        private const string DEFAULT_IMAGE_PATH = "pack://application:,,,/Resources/Images/app_enabled.png";
+        private const string OPEN_FILE_IMAGE_PATH = "pack://application:,,,/Resources/Images/Actions/action_run.png";
+        private const string OPEN_WEBSITE_IMAGE_PATH = "pack://application:,,,/Resources/Images/Actions/action_open_web.png";
+        private const string DEFAULT_IMAGE_PATH = "pack://application:,,,/Resources/Images/States/app_enabled.png";
 
         private readonly ActionManager actionManager = new();
         private readonly ButtonManager buttonManager = new();

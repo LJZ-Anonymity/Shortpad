@@ -1,4 +1,4 @@
-﻿using UserControl = System.Windows.Controls.UserControl;
+using UserControl = System.Windows.Controls.UserControl;
 using Brushes = System.Windows.Media.Brushes;
 using Brush = System.Windows.Media.Brush;
 using System.Windows.Media;
@@ -26,7 +26,7 @@ namespace Shortpad.UI.UserControls
                 new PropertyMetadata(Stretch.Uniform));
 
         /// <summary>
-        /// 图标图片，XAML 中可直接写路径，如 "/Resources/Images/app_enabled.png"
+        /// 图标图片，XAML 中可直接写路径，如 "/Resources/Images/States/app_enabled.png"
         /// </summary>
         public ImageSource Source
         {

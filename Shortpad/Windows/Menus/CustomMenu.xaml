@@ -1,4 +1,4 @@
-﻿<local:BaseMenuWindow
+<local:BaseMenuWindow
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -29,79 +29,79 @@
             <StackPanel Margin="-1,-1,-1,-1">
                 <Button Click="ShowMainWindow" ToolTip="弹出面板窗口" Style="{StaticResource MenuButton}" Margin="0,5,0,0">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/menu_open_panel.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="/Resources/Images/Menus/menu_open_panel.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="显示面板窗口" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenSettingWindow" ToolTip="打开设置窗口" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/window_settings.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="/Resources/Images/Windows/window_settings.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="设置" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenActionPageManageWindow" ToolTip="打开场景与动作管理窗口" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="/Resources/Images/Scenes/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="场景与动作" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="PauseShortpad" ToolTip="暂停和恢复Shortpad触发" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage x:Name="pauseShortpad" Source="/Resources/Images/state_pause.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage x:Name="pauseShortpad" Source="/Resources/Images/States/state_pause.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock x:Name="PauseShortpadTextBlock" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <!--<Button Click="Button_Click" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <Image Source="/Resources/Images/app_enabled.png" Style="{StaticResource MenuButtonImage}" Margin="7,0,7,0"/>
+                        <Image Source="/Resources/Images/States/app_enabled.png" Style="{StaticResource MenuButtonImage}" Margin="7,0,7,0"/>
                         <TextBlock Text="开启文本悬浮窗" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Button_Click" ToolTip="录制键盘和鼠标操作并生成动作" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <Image Source="/Resources/Images/app_enabled.png" Style="{StaticResource MenuButtonImage}" Margin="7,0,7,0"/>
+                        <Image Source="/Resources/Images/States/app_enabled.png" Style="{StaticResource MenuButtonImage}" Margin="7,0,7,0"/>
                         <TextBlock Text="键盘录制工具" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Button_Click" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <Image Source="/Resources/Images/app_enabled.png" Style="{StaticResource MenuButtonImage}" Margin="7,0,7,0"/>
+                        <Image Source="/Resources/Images/States/app_enabled.png" Style="{StaticResource MenuButtonImage}" Margin="7,0,7,0"/>
                         <TextBlock Text="窗口检查工具" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Button_Click" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <Image Source="/Resources/Images/app_enabled.png" Style="{StaticResource MenuButtonImage}"/>
+                        <Image Source="/Resources/Images/States/app_enabled.png" Style="{StaticResource MenuButtonImage}"/>
                         <TextBlock Text="重新加载键鼠挂钩" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Button_Click" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <Image Source="/Resources/Images/app_enabled.png" Style="{StaticResource MenuButtonImage}"/>
+                        <Image Source="/Resources/Images/States/app_enabled.png" Style="{StaticResource MenuButtonImage}"/>
                         <TextBlock Text="重置键盘状态" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Button_Click" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <Image Source="/Resources/Images/app_enabled.png" Style="{StaticResource MenuButtonImage}"/>
+                        <Image Source="/Resources/Images/States/app_enabled.png" Style="{StaticResource MenuButtonImage}"/>
                         <TextBlock Text="终止动作" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>-->
                 <Button Click="SwitchTheme" ToolTip="切换主题" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/menu_toggle_theme.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="/Resources/Images/Menus/menu_toggle_theme.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="切换主题模式" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Restart" ToolTip="退出并重新启动" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/menu_restart_app.png" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"  />
+                        <ui:IconImage Source="/Resources/Images/Menus/menu_restart_app.png" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"  />
                         <TextBlock Text="重启Shortpad" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Exit" ToolTip="关闭Shortpad软件" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/menu_quit_app.png" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="/Resources/Images/Menus/menu_quit_app.png" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"/>
                         <TextBlock Text="退出" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>

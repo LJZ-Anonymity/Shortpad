@@ -99,7 +99,7 @@
 			<Pack>True</Pack>
 			<PackagePath>\</PackagePath>
 		</None>
-		<None Update="Resources\Images\app_enabled.png">
+		<None Update="Resources\Images\States\app_enabled.png">
 			<Pack>True</Pack>
 			<PackagePath>\</PackagePath>
 		</None>

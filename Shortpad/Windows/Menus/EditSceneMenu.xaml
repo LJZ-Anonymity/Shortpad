@@ -1,4 +1,4 @@
-﻿<local:BaseMenuWindow
+<local:BaseMenuWindow
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -26,7 +26,7 @@
             <StackPanel>
                 <Button Style="{StaticResource MenuButton}" Click="Button_Click">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="编辑" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>

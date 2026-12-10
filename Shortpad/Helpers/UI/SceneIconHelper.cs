@@ -12,7 +12,7 @@ namespace Shortpad.Helpers.UI
     internal static class SceneIconHelper
     {
         public static readonly IReadOnlyList<string> DefaultSceneTypes = new[] { "_global", "common", "taskbar", "desktop" };
-        private const string DefaultImagePath = "pack://application:,,,/Resources/Images/app_enabled.png";
+        private const string DefaultImagePath = "pack://application:,,,/Resources/Images/States/app_enabled.png";
         private const string ResourcePrefix = "/Resources/Images/";
         private const string PackPrefix = "pack://application:,,,";
 

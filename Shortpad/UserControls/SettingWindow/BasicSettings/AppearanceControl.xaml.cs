@@ -647,7 +647,7 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
                 ButtonID = 11,
                 Title = "Shortpad",
                 Location = "",
-                ImagePath = "pack://application:,,,/Resources/Images/app_enabled.png",
+                ImagePath = "pack://application:,,,/Resources/Images/States/app_enabled.png",
                 Data1 = "",
                 Data2 = "",
                 Data3 = "",
@@ -978,7 +978,7 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
             }
             else
             {
-                var resourceUri = new Uri("pack://application:,,,/Resources/Images/app_enabled.png");
+                var resourceUri = new Uri("pack://application:,,,/Resources/Images/States/app_enabled.png");
                 var streamInfo = Application.GetResourceStream(resourceUri);
                 string tempPath = Path.Combine(Path.GetTempPath(), $"ShortpadTemp_{Guid.NewGuid()}.png");
                 _tempFiles.Add(tempPath);

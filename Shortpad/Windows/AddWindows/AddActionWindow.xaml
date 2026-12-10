@@ -1,4 +1,4 @@
-﻿<Window
+<Window
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
@@ -28,19 +28,19 @@
         <ComboBox x:Name="ChoiceComboBox" HorizontalAlignment="Left" Margin="162,40,0,0" VerticalAlignment="Top" Width="270" SelectedIndex="0" BorderBrush="#FFFBFBFB" Height="26" Background="White" SelectionChanged="ChoiceComboBox_SelectionChanged" VerticalContentAlignment="Center">
             <ComboBoxItem>
                 <Grid>
-                    <ui:IconImage Source="/Resources/Images/action_run.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                    <ui:IconImage Source="/Resources/Images/Actions/action_run.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                     <TextBlock Text="运行程序或打开文件" Margin="25,0" VerticalAlignment="Center"/>
                 </Grid>
             </ComboBoxItem>
             <ComboBoxItem>
                 <Grid>
-                    <ui:IconImage Source="/Resources/Images/action_open_web.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                    <ui:IconImage Source="/Resources/Images/Actions/action_open_web.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                     <TextBlock Text="打开网址" Margin="25,0" VerticalAlignment="Center"/>
                 </Grid>
             </ComboBoxItem>
             <ComboBoxItem>
                 <Grid>
-                    <ui:IconImage Source="/Resources/Images/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                    <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                     <TextBlock Text="加载扩展" Margin="25,0" VerticalAlignment="Center"/>
                 </Grid>
             </ComboBoxItem>
@@ -73,13 +73,13 @@
         </Button>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="553,103,0,0">
             <Button Style="{StaticResource ImageButton}" ToolTip="选择已有图标" Click="ManageLocalIcons">
-                <ui:IconImage Source="/Resources/Images/button_select_local_image.png" Color="{DynamicResource ImageBrush}"/>
+                <ui:IconImage Source="/Resources/Images/Buttons/button_select_local_image.png" Color="{DynamicResource ImageBrush}"/>
             </Button>
             <Button Style="{StaticResource ImageButton}" ToolTip="修改图标" Click="ModifyImage">
-                <!--<ui:IconImage Source="/Resources/Images/button_select_local_image.png" Color="{DynamicResource ImageBrush}"/>-->
+                <!--<ui:IconImage Source="/Resources/Images/Buttons/button_select_local_image.png" Color="{DynamicResource ImageBrush}"/>-->
             </Button>
             <Button Style="{StaticResource ImageButton}" ToolTip="去除图标" Click="DeleteImage">
-                <ui:IconImage Source="/Resources/Images/button_close.png" Color="{DynamicResource ImageBrush}"/>
+                <ui:IconImage Source="/Resources/Images/Buttons/button_close.png" Color="{DynamicResource ImageBrush}"/>
             </Button>
         </StackPanel>
         <Grid x:Name="ActionInfoGrid" Margin="0,66,207,80" Panel.ZIndex="-1"/>
