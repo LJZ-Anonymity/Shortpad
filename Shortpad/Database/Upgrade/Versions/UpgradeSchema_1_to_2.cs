@@ -1,6 +1,5 @@
 using Shortpad.Database.Core;
 using System.Data.SQLite;
-using Shortpad.Helpers;
 using System.IO;
 
 namespace Shortpad.Database.Upgrade.Versions

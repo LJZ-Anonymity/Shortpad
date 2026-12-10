@@ -1,6 +1,6 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows.Media;
-using Shortpad.Helpers;
+using Shortpad.Helpers.UI;
 
 namespace Shortpad.Models
 {

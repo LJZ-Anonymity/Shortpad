@@ -1,5 +1,5 @@
-﻿using System.Windows.Input;
-using Shortpad.Helpers;
+using System.Windows.Input;
+using Shortpad.Helpers.UI;
 using System.Windows;
 using System;
 

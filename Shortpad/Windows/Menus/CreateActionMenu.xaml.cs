@@ -1,8 +1,8 @@
-﻿using Shortpad.Windows.MainWindows.MainWindow;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.MainWindows;
-using System.Collections.Generic;
 using Shortpad.Windows.AddWindows;
+using System.Collections.Generic;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
@@ -10,7 +10,6 @@ using System.Globalization;
 using System.Windows.Media;
 using Shortpad.Internal;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 using System.IO;
 

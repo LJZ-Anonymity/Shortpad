@@ -1,6 +1,6 @@
-﻿using Shortpad.Windows.MainWindows;
+using Shortpad.Windows.MainWindows;
+using Shortpad.Helpers.UI;
 using Shortpad.Database.Core;
-using Shortpad.Helpers;
 using Shortpad.Models;
 using System.Windows;
 

@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace Shortpad.UI.Styles.Combobox
+namespace Shortpad.UI.Styles.ComboBox
 {
     /// <summary>
     /// ComboBox 相关的附加属性。

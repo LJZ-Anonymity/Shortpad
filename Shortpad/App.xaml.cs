@@ -1,4 +1,4 @@
-﻿/* 立项日期：2024.12.16
+/* 立项日期：2024.12.16
  *                     _ooOoo_
  *                    o8888888o
  *                    88" . "88
@@ -23,26 +23,28 @@
 using KeyboardHookEventArgs = SharpHook.KeyboardHookEventArgs;
 using MouseHookEventArgs = SharpHook.MouseHookEventArgs;
 using MouseButton = SharpHook.Data.MouseButton;
-using Shortpad.Windows.MainWindows.MainWindow;
 using Shortpad.Database.SettingRepositories;
 using Hardcodet.Wpf.TaskbarNotification;
 using KeyCode = SharpHook.Data.KeyCode;
 using System.Runtime.InteropServices;
 using Shortpad.Windows.MainWindows;
 using Shortpad.Windows.ToolWindows;
+using Shortpad.Managers.Platform;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Upgrade;
 using System.Windows.Threading;
 using Shortpad.Models.Settings;
 using System.Windows.Controls;
+using Shortpad.Helpers.Common;
 using System.Windows.Interop;
 using Shortpad.Windows.Menus;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Windows.Input;
+using Shortpad.Helpers.UI;
 using System.Diagnostics;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 using SharpHook.Data;
 using Shortpad.Mcp;
@@ -100,13 +102,13 @@ namespace Shortpad
                 AppStateManager.IsMcpServerRunning = settings.IsEnabled;
 
                 // 从数据库读取后，立即初始化运行时权限快照
-                Shortpad.UserControls.SettingWindow.Auxiliary_Functions.McpRuntimeState.SetAllowed(
+                Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.SetAllowed(
                     settings.AllowedActionTypes ?? new HashSet<ActionType>());
 
                 // 权限判断和日志回调全部指向 McpRuntimeState 静态快照
                 var service = new McpActionService(
-                    isActionAllowed: Shortpad.UserControls.SettingWindow.Auxiliary_Functions.McpRuntimeState.IsAllowed,
-                    onCallLogged: Shortpad.UserControls.SettingWindow.Auxiliary_Functions.McpRuntimeState.AddLog);
+                    isActionAllowed: Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.IsAllowed,
+                    onCallLogged: Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.AddLog);
 
                 McpServerManager.Instance.ConfigureActionService(service);
                 if (!settings.IsEnabled) return;

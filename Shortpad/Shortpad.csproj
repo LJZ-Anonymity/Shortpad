@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -51,17 +51,6 @@
 		<Copy SourceFiles="@(_HostFiles)" DestinationFolder="$(PublishDir)%(RecursiveDir)" SkipUnchangedFiles="true" />
 		<Message Text="[Quicker] 已复制 Host 文件 ($(_HostFiles-&gt;Count())) 个到 $(PublishDir)" Importance="high" />
 	</Target>
-
-	<ItemGroup>
-		<None Remove=".gitattributes" />
-		<None Remove=".gitignore" />
-		<None Remove=".gitignore~RF3e5ebf6d.TMP" />
-		<None Remove="App.xaml.cs~RF119692ff.TMP" />
-		<None Remove="UserControls\SettingWindow\BasicSettings\AppearanceControl.xaml.cs~RF10a8afc.TMP" />
-		<None Remove="Windows\MainWindow.xaml.cs~RF56f46fe.TMP" />
-		<None Remove="Windows\MainWindow.xaml.cs~RFc4626a.TMP" />
-		<None Remove="Windows\okjxncmm.k0p~" />
-	</ItemGroup>
 
 	<ItemGroup>
 		<COMReference Include="IWshRuntimeLibrary">
@@ -125,7 +114,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\ExtensionHost\ExtensionHost.csproj" ReferenceOutputAssembly="false" />
 		<ProjectReference Include="..\Shortpad.Contracts\Shortpad.Contracts.csproj" />
-		<ProjectReference Include="..\Shortpad.MCP\Shortpad.Mcp.csproj" />
+		<ProjectReference Include="..\Shortpad.Mcp\Shortpad.Mcp.csproj" />
 		<ProjectReference Include="..\Shortpad.UI\Shortpad.UI.csproj" />
 	</ItemGroup>
 

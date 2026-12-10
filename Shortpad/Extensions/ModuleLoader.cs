@@ -163,7 +163,7 @@ namespace Shortpad.Extensions
         /// 目录可能不存在（扩展从未激活过）。
         /// </summary>
         public string GetExtensionDataPath(string extensionId)
-            => HostProtocol.GetExtensionDataDirectory(Shortpad.Helpers.AppPathHelper.ExtensionDataFolder, extensionId);
+            => HostProtocol.GetExtensionDataDirectory(Shortpad.Helpers.Platform.AppPathHelper.ExtensionDataFolder, extensionId);
 
         /// <summary>
         /// 卸载后按用户选择删除扩展的数据目录。
@@ -180,7 +180,7 @@ namespace Shortpad.Extensions
             try
             {
                 string deletedPath = HostProtocol.DeleteExtensionDataDirectory(
-                    Shortpad.Helpers.AppPathHelper.ExtensionDataFolder, extensionId);
+                    Shortpad.Helpers.Platform.AppPathHelper.ExtensionDataFolder, extensionId);
                 Debug.WriteLine($"[ModuleLoader] 已处理数据目录: {deletedPath}");
             }
             catch (Exception ex)
@@ -238,7 +238,7 @@ namespace Shortpad.Extensions
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
             string extensionRoot = GetDefaultExtensionRoot();
-            string extensionDataRoot = Path.GetFullPath(Shortpad.Helpers.AppPathHelper.ExtensionDataFolder);
+            string extensionDataRoot = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.ExtensionDataFolder);
 
             Process process = StartHostProcess(hostPath, modulePath, pipeName, extensionRoot, extensionDataRoot);
             ExtensionHostHandle? handle = null;

@@ -1,6 +1,6 @@
-﻿using Shortpad.Database.Core;
+using Shortpad.Database.Core;
 using System.Windows.Input;
-using Shortpad.Helpers;
+using Shortpad.Helpers.UI;
 using Shortpad.Models;
 using System.Windows;
 

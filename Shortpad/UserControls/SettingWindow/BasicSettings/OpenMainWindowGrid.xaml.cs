@@ -1,10 +1,10 @@
-﻿using MouseButton = System.Windows.Input.MouseButton;
+using MouseButton = System.Windows.Input.MouseButton;
 using Shortpad.Windows.MainWindows;
+using Shortpad.Helpers.Common;
 using System.Windows.Controls;
 using Shortpad.UserControls;
 using System.Windows.Input;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 
 namespace Shortpad.UserControls.SettingWindow.BasicSettings

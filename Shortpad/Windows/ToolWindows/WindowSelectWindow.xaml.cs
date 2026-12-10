@@ -9,7 +9,6 @@ using Shortpad.Managers;
 using System.Windows;
 using System.Text;
 using System.IO;
-using Shortpad.Helpers;
 
 namespace Shortpad.Windows.ToolWindows
 {

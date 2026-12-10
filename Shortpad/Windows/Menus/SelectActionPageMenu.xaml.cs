@@ -1,11 +1,11 @@
-﻿using Shortpad.Windows.MainWindows.MainWindow;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
-using Shortpad.Helpers;
+using Shortpad.Helpers.UI;
+using Shortpad.Managers;
 using Shortpad.Models;
 using System.Windows;
-using Shortpad.Managers;
 
 namespace Shortpad.Windows.Menus
 {

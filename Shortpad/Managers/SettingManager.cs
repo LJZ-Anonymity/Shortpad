@@ -1,11 +1,11 @@
-﻿using Shortpad.Database.SettingRepositories;
+using Shortpad.Database.SettingRepositories;
+using Shortpad.Helpers.Platform;
 using Shortpad.Models.Settings;
 using System.Windows.Controls;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Diagnostics;
-using Shortpad.Helpers;
 using System.Windows;
 
 namespace Shortpad.Managers

@@ -1,6 +1,6 @@
-﻿<Window
+<Window
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    x:Class="Shortpad.Windows.ToolWindows.ScreenColorPickerWindow"
+    x:Class="Shortpad.UI.ToolWindows.ScreenColorPickerWindow"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     
     WindowStartupLocation="Manual"

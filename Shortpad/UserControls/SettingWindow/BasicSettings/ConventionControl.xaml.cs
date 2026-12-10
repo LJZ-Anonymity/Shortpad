@@ -1,12 +1,12 @@
-﻿using Shortpad.Windows.MainWindows;
+using Shortpad.Windows.MainWindows;
 using System.Windows.Threading;
+using Shortpad.Helpers.Common;
 using System.Windows.Controls;
-using System.ComponentModel;
 using Shortpad.Database.Core;
+using System.ComponentModel;
 using System.Windows.Media;
 using System.Windows.Input;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 
 namespace Shortpad.UserControls.SettingWindow.BasicSettings

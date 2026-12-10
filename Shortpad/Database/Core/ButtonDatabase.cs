@@ -1,10 +1,10 @@
-﻿using Shortpad.Contracts.Models;
+using Shortpad.Contracts.Models;
+using Shortpad.Helpers.Platform;
 using Shortpad.Database.Core;
 using System.Windows.Input;
 using System.Data.SQLite;
 using Shortpad.Managers;
 using System.Text.Json;
-using Shortpad.Helpers;
 using Shortpad.Models;
 using System.IO;
 

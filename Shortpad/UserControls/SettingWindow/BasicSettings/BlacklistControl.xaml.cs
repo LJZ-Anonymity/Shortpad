@@ -1,4 +1,4 @@
-﻿using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using RadioButton = System.Windows.Controls.RadioButton;
 using UserControl = System.Windows.Controls.UserControl;
 using CheckBox = System.Windows.Controls.CheckBox;
@@ -7,6 +7,7 @@ using Button = System.Windows.Controls.Button;
 using Shortpad.Database.SettingRepositories;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.ToolWindows;
+using Shortpad.Helpers.Business;
 using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
 using System.Windows.Controls;
@@ -17,7 +18,6 @@ using System.Windows.Forms;
 using System.Windows.Media;
 using System.Diagnostics;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 using System.IO;
 

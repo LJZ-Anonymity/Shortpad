@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     xmlns:colorpicker="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
     xmlns:local="clr-namespace:Shortpad.UserControls.SettingWindow.BasicSettings"
     x:Class="Shortpad.UserControls.SettingWindow.BasicSettings.AppearanceControl"
@@ -9,7 +9,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
-    xmlns:helpers="clr-namespace:Shortpad.Helpers"
+    xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
     mc:Ignorable="d"
 
     d:DesignHeight="1200"

@@ -1,9 +1,9 @@
-﻿using System.Windows.Media.Animation;
+using System.Windows.Media.Animation;
+using Shortpad.Helpers.Platform;
 using System.Windows.Threading;
-using System.ComponentModel;
 using Shortpad.Windows.Menus;
+using System.ComponentModel;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 
 namespace Shortpad.Windows.Menus

@@ -1,4 +1,4 @@
-﻿using Shortpad.Helpers;
+using Shortpad.Helpers.UI;
 using System.Windows;
 
 namespace Shortpad.Windows.ToolWindows

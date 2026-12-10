@@ -1,7 +1,7 @@
-﻿using Shortpad.Windows.MainWindows.MainWindow;
 using Shortpad.Database.SettingRepositories;
 using System.Collections.Concurrent;
 using System.Windows.Media.Imaging;
+using Shortpad.Windows.MainWindows;
 using System.Windows.Threading;
 using Shortpad.Models.Settings;
 using Shortpad.Database.Core;

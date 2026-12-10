@@ -1,6 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
+using Shortpad.Helpers.Platform;
+using Shortpad.Helpers.Common;
 using System.Data.SQLite;
-using Shortpad.Helpers;
 using Shortpad.Models;
 using System.IO;
 

@@ -1,4 +1,4 @@
-﻿using Shortpad.Windows.ToolWindows;
+using Shortpad.Windows.ToolWindows;
 using Shortpad.Contracts.Models;
 using Shortpad.Windows;
 using System.Windows;

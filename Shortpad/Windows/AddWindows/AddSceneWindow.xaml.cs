@@ -1,15 +1,15 @@
-﻿using System.Collections.Generic;
 using Shortpad.Windows.ToolWindows;
+using System.Collections.Generic;
 using System.Windows.Controls;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Windows.Input;
+using Shortpad.Helpers.UI;
 using System.Diagnostics;
 using Shortpad.Managers;
-using Shortpad.Helpers;
-using System.Windows;
 using Shortpad.Models;
+using System.Windows;
 using System.IO;
 using System;
 

@@ -1,21 +1,20 @@
-﻿using Shortpad.Windows.FloatingWindows.Windows;
-using Shortpad.Windows.MainWindows.MainWindow;
+using Shortpad.Windows.FloatingWindows;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
-using Shortpad.Windows.MainWindows;
 using Shortpad.Windows.ToolWindows;
+using Shortpad.Windows.MainWindows;
 using Shortpad.Windows.AddWindows;
-using System.Windows.Threading;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
+using System.Windows.Threading;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Windows.Input;
 using Shortpad.Internal;
 using Shortpad.Managers;
-using Shortpad.Helpers;
-using System.Windows;
 using Shortpad.Models;
+using System.Windows;
 using System.IO;
 
 namespace Shortpad.Windows.Menus

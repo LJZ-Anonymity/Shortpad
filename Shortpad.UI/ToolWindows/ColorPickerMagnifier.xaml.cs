@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Media;
 using System.Windows;
 
-namespace Shortpad.Windows.ToolWindows
+namespace Shortpad.UI.ToolWindows
 {
     public partial class ColorPickerMagnifier : Window
     {

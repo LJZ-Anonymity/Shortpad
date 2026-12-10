@@ -1,7 +1,7 @@
-﻿using Shortpad.Database.SettingRepositories;
+using Shortpad.Database.SettingRepositories;
+using Shortpad.Helpers.Platform;
 using Shortpad.Models.Settings;
 using System.Data.SQLite;
-using Shortpad.Helpers;
 using System.IO;
 
 namespace Shortpad.Database.Core

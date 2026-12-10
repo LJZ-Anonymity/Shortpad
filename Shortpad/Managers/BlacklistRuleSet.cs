@@ -1,5 +1,5 @@
-﻿using Shortpad.Models.Settings;
-using Shortpad.Helpers;
+using Shortpad.Helpers.Platform;
+using Shortpad.Models.Settings;
 
 namespace Shortpad.Managers
 {

@@ -1,6 +1,6 @@
 <Window
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    x:Class="Shortpad.Windows.ToolWindows.ColorPickerMagnifier"
+    x:Class="Shortpad.UI.ToolWindows.ColorPickerMagnifier"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     
     Background="Transparent"

@@ -1,4 +1,4 @@
-﻿using ColorConverter = System.Windows.Media.ColorConverter;
+using ColorConverter = System.Windows.Media.ColorConverter;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using UserControl = System.Windows.Controls.UserControl;
 using Rectangle = System.Windows.Shapes.Rectangle;
@@ -7,9 +7,9 @@ using Color = System.Windows.Media.Color;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Point = System.Windows.Point;
-using Shortpad.Windows.ToolWindows;
 using System.Windows.Threading;
 using System.Windows.Controls;
+using Shortpad.UI.ToolWindows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows;

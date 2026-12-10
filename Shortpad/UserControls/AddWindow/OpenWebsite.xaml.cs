@@ -1,16 +1,16 @@
-﻿using System.Windows.Media.Imaging;
+using System.Windows.Media.Imaging;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
+using Shortpad.Helpers.Common;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Diagnostics;
 using Shortpad.Managers;
-using Shortpad.Helpers;
+using Shortpad.Models;
 using System.Windows;
 using WpfAnimatedGif;
-using Shortpad.Models;
 using System.Net;
 using System.IO;
 

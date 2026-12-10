@@ -1,0 +1,308 @@
+<UserControl
+    x:Class="Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpControl"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    mc:Ignorable="d"
+
+    d:DesignHeight="870"
+    d:DesignWidth="982"
+>
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
+        <Style x:Key="CopyableDisplayButton" TargetType="Button">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" CornerRadius="3" BorderThickness="1.5" BorderBrush="{DynamicResource ButtonBorderBrush}" Background="{DynamicResource ButtonBrush}">
+                            <ContentPresenter Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource TextBoxBorderHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource TextBoxBorderFocusBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CopyableCodeButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" CornerRadius="3" BorderThickness="1.5" BorderBrush="{DynamicResource TextBoxBorderBrush}" Background="{DynamicResource TextBoxBackgroundBrush}" Padding="6,4">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource TextBoxBorderHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource TextBoxBorderFocusBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <RadioButton Content="MCP设置" ToolTip="MCP设置" IsChecked="True" Style="{StaticResource Button3}" Margin="15,14,0,0" Height="30" Width="84" HorizontalAlignment="Left"/>
+        <ScrollViewer Margin="10,66,10,10" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 服务器控制 -->
+                <GroupBox Header="MCP 服务器" Style="{DynamicResource SettingGroupBox}" Margin="0,8,0,0">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="60"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ToggleButton Grid.Row="0" Grid.Column="0" Style="{StaticResource SlideToggleButtonStyle}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" IsEnabled="{Binding IsNotBusy}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,8"/>
+                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                            <TextBlock Text="启用 MCP 服务器" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Border Background="{Binding StatusBrush}" CornerRadius="6" Padding="10,2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold"/>
+                            </Border>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastError}" ToolTip="{Binding LastError}" Foreground="{DynamicResource DeleteIconBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8"/>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="端口：" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBox Width="100" VerticalAlignment="Center" IsEnabled="{Binding IsNotRunning}" Text="{Binding Port, NotifyOnValidationError=True, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+                                        <Style.Triggers>
+                                            <Trigger Property="Validation.HasError" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DeleteIconBrush}"/>
+                                                <Setter Property="ToolTip" Value="{Binding (Validation.Errors)[0].ErrorContent, RelativeSource={RelativeSource Mode=Self}}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="(1024–65535；运行中不可修改，请先关闭服务)" Foreground="Gray" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PortValidationMessage}" Foreground="{DynamicResource DeleteIconBrush}" FontSize="12" Visibility="{Binding HasPortError, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8"/>
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="端点：" VerticalAlignment="Center"/>
+                        <Grid Grid.Row="4" Grid.Column="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Height="25" Margin="0,0,8,0" Style="{StaticResource CopyableDisplayButton}" Command="{Binding CopyEndpointCommand}" ToolTip="点击复制端点地址">
+                                <TextBlock Text="{Binding EndpointUrl, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource GlobalFontFamily}" VerticalAlignment="Center"/>
+                            </Button>
+
+                            <Button Grid.Column="1" Content="测试连接" Command="{Binding TestConnectionCommand}" Style="{StaticResource WhiteButton}" Padding="10,4" Width="68" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
+                </GroupBox>
+
+                <!-- 动作权限 -->
+                <GroupBox Header="动作权限（AI 可执行的动作类型）" Margin="0,25,0,0" Style="{DynamicResource SettingGroupBox}" Grid.Row="1">
+                    <StackPanel Margin="10">
+                        <TextBlock Text="未勾选的类型一律拒绝执行。高危类型请谨慎开启。" Foreground="Gray" TextWrapping="Wrap"/>
+                        <TextBlock Text="修改即时生效并自动保存，无需点击其他按钮。" Foreground="Gray" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,4"/>
+
+                        <CheckBox Margin="0,4" IsChecked="{Binding OpenFileEnabled, Mode=TwoWay}" Tag="打开文件/文件夹" Click="DangerousActionCheckBox_Click">
+                            <CheckBox.ToolTip>
+                                <TextBlock Text="允许 MCP 触发打开本地文件或文件夹（支持多路径、窗口状态与管理员选项）。" TextWrapping="Wrap" MaxWidth="400"/>
+                            </CheckBox.ToolTip>
+                            <TextBlock>打开文件/文件夹<Run Text=" (高危)" Foreground="{DynamicResource DeleteIconBrush}" FontWeight="SemiBold"/></TextBlock>
+                        </CheckBox>
+
+                        <CheckBox Margin="0,4" IsChecked="{Binding OpenWebsiteEnabled, Mode=TwoWay}" Content="打开网页">
+                            <CheckBox.ToolTip>
+                                <TextBlock Text="允许 MCP 使用默认或指定浏览器打开网页链接。" TextWrapping="Wrap" MaxWidth="400"/>
+                            </CheckBox.ToolTip>
+                        </CheckBox>
+
+                        <CheckBox Margin="0,4" IsChecked="{Binding OpenFilesEnabled, Mode=TwoWay}" Tag="打开多个文件" Click="DangerousActionCheckBox_Click">
+                            <CheckBox.ToolTip>
+                                <TextBlock Text="允许 MCP 批量打开多个本地文件。" TextWrapping="Wrap" MaxWidth="400"/>
+                            </CheckBox.ToolTip>
+                            <TextBlock>打开多个文件<Run Text=" (高危)" Foreground="{DynamicResource DeleteIconBrush}" FontWeight="SemiBold"/></TextBlock>
+                        </CheckBox>
+
+                        <CheckBox Margin="0,4" IsChecked="{Binding OpenUwpAppEnabled, Mode=TwoWay}" Content="打开 UWP 应用">
+                            <CheckBox.ToolTip>
+                                <TextBlock Text="允许 MCP 启动已安装的 UWP 应用。" TextWrapping="Wrap" MaxWidth="400"/>
+                            </CheckBox.ToolTip>
+                        </CheckBox>
+
+                        <CheckBox Margin="0,4" IsChecked="{Binding OpenUriEnabled, Mode=TwoWay}" Tag="执行 URI 协议" Click="DangerousActionCheckBox_Click">
+                            <CheckBox.ToolTip>
+                                <TextBlock Text="允许 MCP 调用外部协议命令（如 weixin://、steam:// 等）。" TextWrapping="Wrap" MaxWidth="400"/>
+                            </CheckBox.ToolTip>
+                            <TextBlock>执行 URI 协议<Run Text=" (高危)" Foreground="{DynamicResource DeleteIconBrush}" FontWeight="SemiBold"/></TextBlock>
+                        </CheckBox>
+
+                        <Button Content="全部关闭" Command="{Binding DisableAllActionsCommand}" Style="{StaticResource WhiteButton}" Width="61" HorizontalAlignment="Left" Margin="0,10"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- 高级 -->
+                <GroupBox Header="高级选项" Style="{DynamicResource SettingGroupBox}" Grid.Row="2" Margin="0,25,0,0">
+                    <StackPanel Margin="10">
+                        <CheckBox Content="允许局域网访问（0.0.0.0）" Margin="0,4" IsChecked="{Binding AllowLanAccess, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}"/>
+                        <TextBlock Text="{Binding LanWarningText}" Foreground="{DynamicResource DeleteIconBrush}" TextWrapping="Wrap" Margin="22,0,0,6" Visibility="{Binding LanWarningVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6">
+                            <TextBlock Text="访问令牌（Bearer）：" VerticalAlignment="Center"/>
+                            <Grid Width="220" VerticalAlignment="Center">
+                                <!-- 掩码显示 -->
+                                <PasswordBox x:Name="TokenPasswordBox" Style="{StaticResource RoundedPasswordBox}" PasswordChanged="TokenPasswordBox_PasswordChanged" IsEnabled="{Binding IsNotRunning}"  Margin="0,0,30,0" Visibility="{Binding IsTokenMasked, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <!-- 明文显示 -->
+                                <TextBox Text="{Binding AccessToken, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsRunning}" Margin="0,0,30,0" Visibility="{Binding IsTokenPlainText, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsReadOnly" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource TextBoxDisabledBackgroundBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBoxDisabledForegroundBrush}"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <!-- 眼睛图标按钮 -->
+                                <ToggleButton IsChecked="{Binding IsTokenPlainText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Width="20" Height="20" Cursor="Hand" ToolTip="显示/隐藏访问令牌">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="Transparent" Padding="2">
+                                                <Grid>
+                                                    <!-- 显示状态（明文）：睁眼图标 -->
+                                                    <Path Data="M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5M12,17C9.24,17 7,14.76 7,12C7,9.24 9.24,7 12,7C14.76,7 17,9.24 17,12C17,14.76 14.76,17 12,17M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9Z" Fill="{DynamicResource TextBrush}" Stretch="Uniform" Visibility="{Binding IsTokenPlainText, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    <!-- 隐藏状态（掩码）：闭眼图标 -->
+                                                    <Path Data="M2,5.27L3.28,4L20,20.72L18.73,22L15.65,18.92C14.5,19.3 13.28,19.5 12,19.5C7,19.5 2.73,16.39 1,12C1.69,10.24 2.83,8.74 4.27,7.64L2,5.27M12,9A3,3 0 0,1 15,12C15,12.3 14.96,12.58 14.87,12.84L12,9M12,4.5C17,4.5 21.27,7.61 23,12C22.49,13.3 21.75,14.47 20.82,15.43L18.45,13.06C18.8,12.76 19.08,12.4 19.28,12C18.47,10.27 16.9,8.86 15,8.21L12,5.21V4.5Z" Fill="{DynamicResource TextBrush}" Stretch="Uniform" Visibility="{Binding IsTokenMasked, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                </Grid>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                            </Grid>
+                            <Button Content="生成令牌" Command="{Binding GenerateTokenCommand}" Style="{StaticResource WhiteButton}" Width="65" IsEnabled="{Binding IsNotRunning}"/>
+                            <TextBlock Text="留空则不校验" Foreground="Gray" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,6">
+                            <TextBlock Text="每分钟最多执行次数：" VerticalAlignment="Center"/>
+                            <TextBox Width="80" Style="{StaticResource RoundedTextBox}" IsEnabled="{Binding IsNotRunning}" Text="{Binding RateLimitPerMinute, UpdateSourceTrigger=PropertyChanged, TargetNullValue=0}" PreviewTextInput="DigitsOnly_PreviewTextInput" DataObject.Pasting="DigitsOnly_Pasting"/>
+                            <TextBlock Text="0 表示不限制（非负整数）" Foreground="Gray" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+
+                        <Button Content="恢复默认设置" Style="{StaticResource WhiteButton}" Command="{Binding ResetAdvancedSettingsCommand}" IsEnabled="{Binding IsNotRunning}" HorizontalAlignment="Left" Margin="0,10,0,0" Width="98"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- 客户端接入 -->
+                <Expander Grid.Row="3" Margin="0,25,0,0" IsExpanded="False">
+                    <Expander.Header>
+                        <TextBlock Text="客户端接入配置" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    </Expander.Header>
+                    <GroupBox Style="{DynamicResource SettingGroupBox}">
+                        <StackPanel Margin="10">
+                            <TextBlock Text="把以下 JSON 粘贴到 Claude Desktop / Cursor 等客户端的 MCP 配置中：" Foreground="Gray"/>
+                            <TextBlock Text="提示：若已设置访问令牌，请确认配置中的 Authorization Header 已填入对应令牌。" Foreground="{DynamicResource DeleteIconBrush}" FontSize="12" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding ClientConfigLanHint}" Foreground="Gray" FontSize="12" TextWrapping="Wrap" Visibility="{Binding ClientConfigLanHintVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                            <Button Style="{StaticResource CopyableCodeButton}" Command="{Binding CopyClientConfigCommand}" ToolTip="{Binding ClientConfigCopyToolTip}" Margin="0,8,0,0">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                                    <TextBlock Text="{Binding ClientConfigJson, Mode=OneWay}" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource TextBoxForegroundBrush}" TextWrapping="NoWrap" IsHitTestVisible="False"/>
+                                </ScrollViewer>
+                            </Button>
+                        </StackPanel>
+                    </GroupBox>
+                </Expander>
+
+                <!-- 最近调用记录 -->
+                <Expander Grid.Row="4" Margin="0,25,0,0" IsExpanded="False">
+                    <Expander.Header>
+                        <TextBlock Text="最近调用记录" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    </Expander.Header>
+                    <GroupBox Style="{DynamicResource SettingGroupBox}">
+                        <StackPanel Margin="10">
+                            <DockPanel>
+                                <Button Content="清空记录" DockPanel.Dock="Right" Command="{Binding ClearCallLogsCommand}" Style="{StaticResource WhiteButton}" Width="70"/>
+                                <TextBlock Text="记录近期 AI 动作调用与拦截情况" Foreground="Gray" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <ListView ItemsSource="{Binding RecentCallLogs}" MaxHeight="180" Background="{x:Null}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single" ItemContainerStyle="{StaticResource GridViewItemStyle}">
+                                <ListView.View>
+                                    <GridView ColumnHeaderContainerStyle="{StaticResource LeftAlignedHeader}">
+                                        <GridViewColumn Header="时间" Width="140">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Timestamp}" TextTrimming="CharacterEllipsis"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+
+                                        <GridViewColumn Header="动作" Width="160">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding ActionName}" TextTrimming="CharacterEllipsis"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+
+                                        <GridViewColumn Header="状态" Width="90">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+
+                                        <GridViewColumn Header="详情 / 原因" Width="280">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </StackPanel>
+                    </GroupBox>
+                </Expander>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

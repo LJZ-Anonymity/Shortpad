@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Styles\Combobox\" />
+    <Folder Include="Styles\ComboBox\" />
   </ItemGroup>
 
 </Project>

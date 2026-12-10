@@ -1,4 +1,4 @@
-﻿using Shortpad.Database.Upgrade.Versions;
+using Shortpad.Database.Upgrade.Versions;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;

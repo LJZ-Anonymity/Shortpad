@@ -1,11 +1,12 @@
-﻿using Shortpad.Windows.MainWindows.MainWindow;
 using System.Collections.Concurrent;
 using Shortpad.Contracts.Extensions;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.MainWindows;
+using Shortpad.Helpers.Business;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
+using Shortpad.Helpers.Common;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using Shortpad.Windows.Menus;
@@ -13,11 +14,11 @@ using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Data;
 using Shortpad.Extensions;
+using Shortpad.Helpers.UI;
 using Shortpad.Windows;
-using Shortpad.Helpers;
-using System.Windows;
 using Shortpad.Models;
 using WpfAnimatedGif;
+using System.Windows;
 using System.IO;
 
 namespace Shortpad.Managers

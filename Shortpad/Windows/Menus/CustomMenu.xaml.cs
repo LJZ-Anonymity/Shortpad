@@ -1,8 +1,9 @@
-﻿using System.Windows.Media.Imaging;
+using System.Windows.Media.Imaging;
+using Shortpad.Managers.Platform;
+using Shortpad.Helpers.Platform;
 using System.Windows.Interop;
 using System.Diagnostics;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 using System.IO;
 

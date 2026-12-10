@@ -1,4 +1,5 @@
-﻿using System.Windows.Media.Imaging;
+using Shortpad.Contracts.Extensions;
+using System.Windows.Media.Imaging;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
@@ -6,12 +7,10 @@ using Shortpad.Database.Core;
 using Shortpad.Extensions;
 using Shortpad.Managers;
 using Microsoft.Win32;
-using Shortpad.Helpers;
-using System.Windows;
 using Shortpad.Models;
 using WpfAnimatedGif;
+using System.Windows;
 using System.IO;
-using Shortpad.Contracts.Extensions;
 
 namespace Shortpad.UserControls.AddWindow
 {

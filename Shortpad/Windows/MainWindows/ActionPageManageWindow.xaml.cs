@@ -1,7 +1,8 @@
-﻿using System.Windows.Controls.Primitives;
+using Shortpad.Helpers.UI;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
-using Shortpad.Windows.EditWindows;
 using Shortpad.Windows.ToolWindows;
+using Shortpad.Windows.EditWindows;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using Shortpad.UI.UserControls;
@@ -12,7 +13,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Shortpad.Internal;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using Shortpad.Models;
 using System.Windows;
 using System.IO;

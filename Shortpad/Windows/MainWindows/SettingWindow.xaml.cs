@@ -1,7 +1,8 @@
-﻿using Shortpad.UserControls.SettingWindow.Auxiliary_Functions;
+using Shortpad.UserControls.SettingWindow.AuxiliaryFunctions;
 using Shortpad.UserControls.SettingWindow.BasicSettings;
 using Shortpad.UserControls.SettingWindow.Tools;
 using Shortpad.Database.SettingRepositories;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using System.Windows.Threading;
 using System.Windows.Controls;
@@ -11,11 +12,11 @@ using System.ComponentModel;
 using System.Windows.Shapes;
 using System.Windows.Input;
 using System.Windows.Media;
+using Shortpad.Helpers.UI;
 using System.Diagnostics;
 using System.Reflection;
 using Shortpad.Managers;
 using Microsoft.Win32;
-using Shortpad.Helpers;
 using System.Windows;
 using System.IO;
 

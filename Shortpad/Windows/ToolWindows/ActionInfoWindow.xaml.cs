@@ -1,11 +1,12 @@
-﻿using System.Windows.Media.Imaging;
+using System.Windows.Media.Imaging;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
+using Shortpad.Helpers.UI;
 using Shortpad.Managers;
-using Shortpad.Helpers;
-using System.Windows;
 using Shortpad.Models;
+using System.Windows;
 
 namespace Shortpad.Windows.ToolWindows
 {

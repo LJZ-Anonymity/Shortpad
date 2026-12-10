@@ -1,6 +1,7 @@
-﻿using Rectangle = System.Windows.Shapes.Rectangle;
+using Rectangle = System.Windows.Shapes.Rectangle;
 using Point = System.Windows.Point;
 using System.Windows.Media.Imaging;
+using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.UI.UserControls;
 using System.Windows.Controls;
@@ -9,7 +10,6 @@ using System.Windows.Shapes;
 using System.Windows.Input;
 using System.Windows.Media;
 using Shortpad.Managers;
-using Shortpad.Helpers;
 using System.Windows;
 using WpfAnimatedGif;
 using ImageMagick;

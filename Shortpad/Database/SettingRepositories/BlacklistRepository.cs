@@ -1,7 +1,7 @@
-﻿using Shortpad.Models.Settings;
+using Shortpad.Helpers.Business;
+using Shortpad.Models.Settings;
 using Shortpad.Database.Core;
 using System.Data.SQLite;
-using Shortpad.Helpers;
 
 namespace Shortpad.Database.SettingRepositories
 {

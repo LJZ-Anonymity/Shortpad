@@ -1,4 +1,4 @@
-﻿using WpfMouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
+using WpfMouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
 using DrawingCopyPixelOperation = System.Drawing.CopyPixelOperation;
 using DrawingPixelFormat = System.Drawing.Imaging.PixelFormat;
 using WpfMouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -14,7 +14,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows;
 
-namespace Shortpad.Windows.ToolWindows
+namespace Shortpad.UI.ToolWindows
 {
     /// <summary>
     /// 全屏取色窗口：先截取整个虚拟屏幕，再让用户在这张冻结的画面上移动取色。
