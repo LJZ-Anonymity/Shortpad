@@ -210,6 +210,19 @@ public class ActionRegionViewModelTests
         Assert.Equal("新标题", slot.Data?.Title);
     }
 
+    [Fact]
+    public void Region_RaisesPropertyChanged_WhenPageChanges()
+    {
+        var (vm, _) = CreateViewModel(pageCount: 2);
+        var names = new List<string?>();
+        vm.Common.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+
+        vm.Common.RefreshPages(pageCountChanged: false);
+        // 圆点选中态依赖 PageIndex，标题文案依赖 CurrentPage，两者都必须通知
+        Assert.Contains(nameof(ActionRegionViewModel.PageIndex), names);
+        Assert.Contains(nameof(ActionRegionViewModel.CurrentPage), names);
+    }
+
     private sealed class FakeDataSource : IMainWindowDataSource
     {
         public int PageCount { get; set; } = 3;

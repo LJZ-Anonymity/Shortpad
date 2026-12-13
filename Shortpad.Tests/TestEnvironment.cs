@@ -14,6 +14,18 @@ internal static class TestEnvironment
     internal static void Initialize()
     {
         string root = Path.Combine(Path.GetTempPath(), "shortpad-tests-root");
+
+        // 每次运行前清空，避免上一次遗留的库影响用例结果
+        try
+        {
+            System.Data.SQLite.SQLiteConnection.ClearAllPools();
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+        catch
+        {
+            // 清理失败不应阻断测试，用例内部仍会删除自己创建的库
+        }
+
         Directory.CreateDirectory(root);
 
         string configPath = Path.Combine(AppContext.BaseDirectory, "settings.ini");

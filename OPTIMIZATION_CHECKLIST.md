@@ -8,7 +8,7 @@
 
 - [x] **REL-01｜统一构建与发布的目标框架。** 发布配置已对齐 `net10.0`，并声明 `win-x64`；宿主改为通过独立目标构建后复制，避免自包含发布与非自包含项目引用冲突。原先“已复制 0 个”的提示其实是消息写法错误，真正的缺口是宿主产物与复制之间的构建顺序。**验收：** Release 构建与 FolderProfile 发布均成功（发布目录约 272 MB、23 个文件），发布目录中的 `ExtensionHost.exe` 可启动并按约定返回退出码。
 - [x] **DB-01｜为数据库升级提供备份和恢复路径。** 升级前用 `VACUUM INTO` 生成含 WAL 内容的一致性快照，失败时清池、删 WAL/SHM 后回写快照；备份失败则中止升级、不动原库；提示不再要求删库。首次安装通过“本次进程是否新建库”识别。**验收：** 临时库验证快照包含未 checkpoint 的数据、回滚恢复成功、还原后无残留 WAL、损坏库时中止且不留快照目录。
-- [x] **DB-02｜把 `SchemaVersion` 同步到所有数据库。** 已改为三个受管库各存一份版本，只有“没有任何库达到最新版本”时才重新执行迁移；出现“只升级了一半”时补齐版本记录而不重复迁移。**验收：** 临时库验证 `[2,1,1]` 能被识别为半升级、补齐后为 `[2,2,2]`、缺文件时正常跳过、升级后三库一致。
+- [x] **DB-02｜把** `SchemaVersion` **同步到所有数据库。** 已改为三个受管库各存一份版本，只有“没有任何库达到最新版本”时才重新执行迁移；出现“只升级了一半”时补齐版本记录而不重复迁移。**验收：** 临时库验证 `[2,1,1]` 能被识别为半升级、补齐后为 `[2,2,2]`、缺文件时正常跳过、升级后三库一致。
 
 ## P1：测试与持续集成
 
@@ -17,8 +17,8 @@
 
 ## P1：主程序与 WPF 界面
 
-- [ ] **UI-01｜补第一阶段的桌面回归。** 先验证 [MainWindow](Shortpad/Windows/MainWindows/MainWindow.xaml.cs) 的首次唤起、快捷键、跨区拖拽、删除、Shift 编辑、扩展右键菜单和主题即时更新。**验收：** 记录 Windows 版本、DPI 和结果，区分已有问题与重构回归。
-- [x] **UI-02｜推进 MainWindow 的第二阶段 MVVM。** 动作格位与分页圆点已改为 `ItemsControl` + `DataTemplate` 绑定：`ActionRegionViewModel` 暴露 `Slots`/`Pages` 集合并实现属性通知，格位数据变化经 `PropertyChanged` 驱动刷新，不再依赖控件 `Name`（Shift 编辑改从格位映射取 ID）。修正了两处过程中暴露的问题：模板原被放在 `Button` 样式之前导致 `StaticResource` 解析失败；分页圆点引用的 `ActionPageChangeButton` 资源实际不存在（旧代码在该路径从未执行过），现补齐为显式 `ActionPageDotStyle`。**验收：** 77 个测试通过；UIAutomation 实测两区分别生成 12 与 16 个格位、坐标按 4 列网格排布，与重构前一致；窗口定位、原生拖拽、GIF 仍留视图侧。
+- [x] **UI-01｜补第一阶段的桌面回归。** 先验证 [MainWindow](Shortpad/Windows/MainWindows/MainWindow.xaml.cs) 的首次唤起、快捷键、跨区拖拽、删除、Shift 编辑、扩展右键菜单和主题即时更新。**验收：** 记录 Windows 版本、DPI 和结果，区分已有问题与重构回归。
+- [ ] **UI-02｜推进 MainWindow 的第二阶段 MVVM。** 在 UI-01 通过后，用 `ItemsControl` 和模板绑定动作格位、分页圆点及标题。先适配依赖 `Name` / `Tag` 的 [ButtonManager](Shortpad/Managers/ButtonManager.cs)，再移除动态控件的身份约定；窗口定位、原生拖拽和 GIF 仍留视图侧。**验收：** 保持两区布局、交互和按需加载，比较首次唤起耗时，不做全量重写。
 - [ ] **UI-03｜逐步拆分动作页管理和编辑流程。** 优先从 [ActionPageManageWindow](Shortpad/Windows/MainWindows/ActionPageManageWindow.xaml.cs) 提取新增、删除、交换、移动动作页的用例；再收拢编辑窗口重复的校验与保存逻辑。**验收：** 核心流程可不创建 `Window` 测试，窗口只负责交互和反馈。
 - [x] **APP-01｜明确启动、窗口和后台任务的所有权。** 审计确认主窗已有防重复守卫（[InitializeMainWindow](Shortpad/App.xaml.cs) 在 `MainWindowInstance` 非空时直接返回），真实缺口在退出与启动顺序：退出清理中任一步抛异常会跳过后续清理，导致全局钩子和 MCP 服务残留；`DisposeTaskbarIcon` 直接解引用可能从未创建的 `taskbarIcon`，启动早期失败时抛 `NullReferenceException`；单实例检测曾被排到数据库校验之后，让第二个实例也去跑升级。现已改为逐步骤容错清理（`SafeCleanup`）、托盘释放补上空判断，并把单实例检测提前到最前。**验收：** 74 个测试通过，新增 `AppLifecycleTests` 覆盖互斥锁互斥、释放后可重新获取与重复释放幂等；实测第二个实例只记一条 WARN 即退出，损坏库仍输出 `SQLiteException: file is not a database`。
 - [x] **DATA-01｜检查动作写入的事务边界。** 动作交换/移动改为单事务完成（先删源、再写目标、最后提交），失败不会留下“源已删、目标未写”的中间态；源格位为空时返回 `false` 而非抛出空引用；Ctrl 键判断与提示移出数据层，由调用方传入“复制/移动”意图，写库被拒时界面不再错误刷新。**验收：** 临时库验证交换、复制、复制拒绝覆盖、空源、跨格移动与删除，26 个测试全部通过。
