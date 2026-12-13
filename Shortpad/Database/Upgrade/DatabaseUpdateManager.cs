@@ -13,7 +13,8 @@ namespace Shortpad.Database.Upgrade
     /// </summary>
     public class DatabaseUpdateManager : IDisposable
     {
-        private static readonly string[] UpgradeDatabaseFiles = { "Setting.db", "Button.db", "ActionPage.db" };
+        /// <summary>升级步骤可能同时改动这些库，因此都要纳入版本记录与备份。</summary>
+        private static readonly string[] TrackedDatabaseFiles = SchemaVersionLedger.TrackedFiles.ToArray();
 
         private readonly List<IDatabaseUpgradeStep> _upgradeSteps; // 升级步骤列表
         private readonly int _latestSchemaVersion; // 当前程序支持的最新结构版本
@@ -40,19 +41,25 @@ namespace Shortpad.Database.Upgrade
         /// <returns>升级成功或无需升级时为 true；失败并已回滚时为 false。</returns>
         public bool CheckAndUpgradeDatabase()
         {
-            int currentSchemaVersion = DetectCurrentSchemaVersion(); // 获取当前数据库结构版本号
-            if (currentSchemaVersion >= _latestSchemaVersion)
+            var (lowest, highest) = DetectSchemaVersions();
+
+            // 任一库已达最新，说明迁移实际执行过（可能只是其余库的记录没写成功），
+            // 此时只补齐版本记录，绝不重复执行迁移步骤。
+            if (highest >= _latestSchemaVersion)
             {
-                EnsureSchemaVersionRecord(_latestSchemaVersion);
+                AlignSchemaVersionRecords(_latestSchemaVersion);
                 return true;
             }
 
+            if (lowest >= _latestSchemaVersion) return true;
+
+            int currentSchemaVersion = lowest;
             DatabaseSnapshot? snapshot = null;
             LoadingWindow loadingWindow = new(); // 创建加载窗口
             loadingWindow.Show(); // 显示加载窗口
             try
             {
-                snapshot = DatabaseSnapshot.Create(UpgradeDatabaseFiles);
+                snapshot = DatabaseSnapshot.Create(TrackedDatabaseFiles);
 
                 while (true)
                 {
@@ -63,9 +70,12 @@ namespace Shortpad.Database.Upgrade
                     using (var transaction = conn.BeginTransaction())
                     {
                         step.Upgrade(conn, this);
-                        SetCurrentSchemaVersion(conn, step.ToSchemaVersion);
+                        SchemaVersionStore.Write(conn, step.ToSchemaVersion);
                         transaction.Commit();
                     }
+
+                    // 事务提交后再同步其余库，避免出现“别的库已更新、Setting.db 却回滚”的状态
+                    SchemaVersionLedger.AlignRecords(step.ToSchemaVersion, skipFile: "Setting.db");
 
                     currentSchemaVersion = step.ToSchemaVersion;
                 }
@@ -117,82 +127,23 @@ namespace Shortpad.Database.Upgrade
         #region SchemaVersion 帮助方法
 
         /// <summary>
-        /// 读取当前结构版本。没有版本记录时按是否为首次安装分别处理：
-        /// 新库直接视为最新版本，历史库回退到 1 让升级步骤执行。
+        /// 读取所有受管数据库的版本，返回最低与最高值。某个库缺记录时按版本 1 计，
+        /// 避免“只改了部分库”的状态被当成最新版本而跳过迁移。
         /// </summary>
-        private int DetectCurrentSchemaVersion()
+        private (int Lowest, int Highest) DetectSchemaVersions()
         {
             // 首次安装：库是本次启动才创建的，直接标记为最新，不执行历史迁移。
-            if (SettingDatabase.WasCreatedThisRun) return _latestSchemaVersion;
+            if (SettingDatabase.WasCreatedThisRun) return (_latestSchemaVersion, _latestSchemaVersion);
 
-            if (!TableExists("SchemaVersion")) return 1;
-
-            return ReadSchemaVersion() ?? 1;
+            var found = SchemaVersionLedger.ReadVersions();
+            if (found.Count == 0) return (1, 1);
+            return (found.Min(), found.Max());
         }
 
         /// <summary>
-        /// 确保 SchemaVersion 表存在且有一条记录
+        /// 无升级要做时，把各库版本记录补齐到目标版本，消除历史遗留的不一致。
         /// </summary>
-        private void EnsureSchemaVersionRecord(int version)
-        {
-            using var connection = SettingDatabase.OpenConnection();
-            EnsureSchemaVersionTable(connection);
-            if (ReadSchemaVersion(connection) is null)
-            {
-                SetCurrentSchemaVersion(connection, version);
-            }
-        }
-
-        private void EnsureSchemaVersionTable(SQLiteConnection connection)
-        {
-            string createTableSql = @"
-            CREATE TABLE IF NOT EXISTS SchemaVersion
-            (
-                Id INTEGER PRIMARY KEY CHECK (Id = 1),
-                Version INTEGER NOT NULL
-            );";
-            using var createCmd = new SQLiteCommand(createTableSql, connection);
-            createCmd.ExecuteNonQuery();
-        }
-
-        private bool TableExists(string tableName)
-        {
-            using var connection = SettingDatabase.OpenConnection();
-            string sql = "SELECT COUNT(1) FROM sqlite_master WHERE type = 'table' AND name = @name;";
-            using var cmd = new SQLiteCommand(sql, connection);
-            cmd.Parameters.AddWithValue("@name", tableName);
-            return Convert.ToInt64(cmd.ExecuteScalar()) > 0;
-        }
-
-        private int? ReadSchemaVersion()
-        {
-            using var connection = SettingDatabase.OpenConnection();
-            return ReadSchemaVersion(connection);
-        }
-
-        private static int? ReadSchemaVersion(SQLiteConnection connection)
-        {
-            try
-            {
-                string selectSql = "SELECT Version FROM SchemaVersion WHERE Id = 1;";
-                using var cmd = new SQLiteCommand(selectSql, connection);
-                var result = cmd.ExecuteScalar();
-                if (result is null || result == DBNull.Value) return null;
-                return Convert.ToInt32(result);
-            }
-            catch (SQLiteException)
-            {
-                return null; // SchemaVersion 表尚不存在
-            }
-        }
-
-        private static void SetCurrentSchemaVersion(SQLiteConnection connection, int version)
-        {
-            string upsertSql = "INSERT OR REPLACE INTO SchemaVersion (Id, Version) VALUES (1, @Version);";
-            using var cmd = new SQLiteCommand(upsertSql, connection);
-            cmd.Parameters.AddWithValue("@Version", version);
-            cmd.ExecuteNonQuery();
-        }
+        private static void AlignSchemaVersionRecords(int version) => SchemaVersionLedger.AlignRecords(version);
 
         #endregion
     }
