@@ -20,6 +20,7 @@ using System.Windows.Input;
 using System.Windows.Forms;
 using Shortpad.Helpers.UI;
 using Shortpad.Managers;
+using System.ComponentModel;
 using System.Windows;
 using System.IO;
 
@@ -349,7 +350,6 @@ namespace Shortpad.Windows.MainWindows
 
                 buttonManager.InvalidateAppearance();
                 try { iconManager.SetImageWithGifSupport(BackgroundImage, vm.BackgroundImagePath); } catch { }
-                RefreshPageButtonColors();
             }
 
             if (ConsumeDirty("conventions"))
@@ -374,16 +374,6 @@ namespace Shortpad.Windows.MainWindows
             region.RefreshPages(countChanged);
             RenderRegion(region);
         }
-
-        /// <summary>
-        /// 刷新所有区域的分页圆点配色
-        /// </summary>
-        private void RefreshPageButtonColors()
-        {
-            if (ViewModel is not { } vm) return;
-            RefreshPageButtonColors(vm.Global);
-            RefreshPageButtonColors(vm.Common);
-        }
         #endregion
 
         #region 页面与按钮生成
@@ -394,24 +384,11 @@ namespace Shortpad.Windows.MainWindows
         private void RenderRegion(ActionRegionViewModel region)
         {
             if (region.CurrentPage is not { } page) return;
-
-            RefreshPageButtonColors(region);
-
             if (!region.IsGlobal)
             {
                 CommonTextBlock.Text = page.Title;
                 CommonTextBlock.ToolTip = page.Title;
             }
-        }
-
-        /// <summary>
-        /// 分页圆点配色由模板根据 IsSelected 绑定完成。
-        /// 不再遍历可视树设置颜色：初始化时容器尚未生成，遍历会静默失效，
-        /// 表现为"初始化时的圆点不对，翻页后才正常"。
-        /// </summary>
-        private void RefreshPageButtonColors(ActionRegionViewModel region)
-        {
-            // 圆点颜色已由绑定驱动，无需在此处理
         }
 
         private void GlobalGrid_MouseWheel(object sender, MouseWheelEventArgs e) => MovePage(e.Delta, ViewModel?.Global);
@@ -647,6 +624,24 @@ namespace Shortpad.Windows.MainWindows
 
             SlotByButton.Add(button, slot);
             buttonManager.RefreshButtonDisplay(button, slot.Data, vm.ButtonSize);
+
+            // 容器被复用时 Loaded 只触发一次，翻页改的是格位对象的 Data。
+            // 这里订阅变化，换页后主动刷新内容，否则格位仍显示上一页。
+            slot.PropertyChanged -= OnSlotPropertyChanged;
+            slot.PropertyChanged += OnSlotPropertyChanged;
+        }
+
+        private void OnSlotPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(ActionSlotViewModel.Data)) return;
+            if (sender is not ActionSlotViewModel slot || ViewModel is not { } vm) return;
+
+            foreach (var pair in SlotByButton)
+            {
+                if (!ReferenceEquals(pair.Value, slot)) continue;
+                buttonManager.RefreshButtonDisplay(pair.Key, slot.Data, vm.ButtonSize);
+                break;
+            }
         }
 
         // 锁定通用动作页

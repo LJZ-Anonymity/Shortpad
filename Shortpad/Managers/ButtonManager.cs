@@ -377,6 +377,15 @@ namespace Shortpad.Managers
                 return;
             }
 
+            // 内容未变就不重建：ItemsControl 复用容器时 Loaded 会反复触发，
+            // 每次都替换 Content 会让按钮持续闪烁，也拖慢翻页。
+            // 只在同一份数据且已渲染过时才跳过，换页拿到新数据必须重建。
+            if (ReferenceEquals(button.Tag, buttonInformation) && button.Content is Grid)
+            {
+                LoadActionTooltip(button, buttonInformation);
+                return;
+            }
+
             button.Tag = buttonInformation;
             var grid = CreateButtonGrid(buttonInformation, buttonSize, titleMaxWidth);
             button.Content = grid;
