@@ -51,8 +51,25 @@ namespace Shortpad.Managers
 
         public void InvalidateAppearance() => _appearance = null;
 
-        // 图标内存缓存
+        // 图标内存缓存。
+        // 键含解码宽度，用户调整按钮大小后同一图标会产生新键；
+        // 若不设上限，切换几档尺寸就会把旧条目永久留在内存里。
         private static readonly ConcurrentDictionary<(string, int), BitmapImage> _iconCache = new();
+
+        /// <summary>当前图标缓存条目数，供诊断与测试使用</summary>
+        internal static int IconCacheCount => _iconCache.Count;
+
+        /// <summary>图标缓存最多保留的条目数，超出后按最早写入的顺序淘汰</summary>
+        private const int IconCacheLimit = 512;
+
+        private static readonly ConcurrentQueue<(string, int)> _iconCacheOrder = new();
+
+        private static void TrimIconCache()
+        {
+            // 只裁到上限为止，正常情况下命中缓存不会进入这里
+            while (_iconCache.Count > IconCacheLimit && _iconCacheOrder.TryDequeue(out var oldest))
+                _iconCache.TryRemove(oldest, out _);
+        }
 
         public ButtonManager()
         {
@@ -504,20 +521,30 @@ namespace Shortpad.Managers
         /// <summary>
         /// 以显示尺寸的 2 倍解码图标，并加入内存缓存
         /// </summary>
-        private static BitmapImage LoadIconSource(string path, double displaySize)
+        internal static BitmapImage LoadIconSource(string path, double displaySize)
         {
             int px = Math.Max(16, (int)(displaySize * 2));
-            return _iconCache.GetOrAdd((path, px), key =>
+            var key = (path, px);
+
+            if (_iconCache.TryGetValue(key, out var cached)) return cached;
+
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = px;
+            bmp.UriSource = new Uri(path);
+            bmp.EndInit();
+            bmp.Freeze(); // 冻结后支持跨线程使用
+
+            // 并发下可能已有同键条目，保留先到的那个即可
+            var actual = _iconCache.GetOrAdd(key, bmp);
+            if (ReferenceEquals(actual, bmp))
             {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.DecodePixelWidth = px;
-                bmp.UriSource = new Uri(path);
-                bmp.EndInit();
-                bmp.Freeze(); // 冻结后支持跨线程使用
-                return bmp;
-            });
+                _iconCacheOrder.Enqueue(key);
+                TrimIconCache();
+            }
+
+            return actual;
         }
 
         // 后台预加载图标
