@@ -405,30 +405,13 @@ namespace Shortpad.Windows.MainWindows
         }
 
         /// <summary>
-        /// 分页圆点的选中态。圆点由模板生成，这里只按当前页刷新颜色。
+        /// 分页圆点配色由模板根据 IsSelected 绑定完成。
+        /// 不再遍历可视树设置颜色：初始化时容器尚未生成，遍历会静默失效，
+        /// 表现为"初始化时的圆点不对，翻页后才正常"。
         /// </summary>
         private void RefreshPageButtonColors(ActionRegionViewModel region)
         {
-            var panel = region.IsGlobal ? GlobalButtonPanel : CommonButtonPanel;
-            var selected = SelectedBrush;
-            var unselected = UnSelectedBrush;
-
-            foreach (var dot in FindVisualChildren<Button>(panel))
-            {
-                if (dot.DataContext is ActionPageItemViewModel item)
-                    dot.Background = item.Index == region.PageIndex ? selected : unselected;
-            }
-        }
-
-        private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
-        {
-            int count = VisualTreeHelper.GetChildrenCount(parent);
-            for (int i = 0; i < count; i++)
-            {
-                var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is T match) yield return match;
-                foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
-            }
+            // 圆点颜色已由绑定驱动，无需在此处理
         }
 
         private void GlobalGrid_MouseWheel(object sender, MouseWheelEventArgs e) => MovePage(e.Delta, ViewModel?.Global);

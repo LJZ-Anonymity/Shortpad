@@ -25,6 +25,12 @@ namespace Shortpad.Windows.MainWindows
         private string _borderColor; // 边框颜色
         private string _toolbarColor; // 工具栏颜色
         private string _toolbarIconColor; // 工具栏图标颜色
+
+        // 圆点配色缓存：绑定每次求值都新建画刷会触发持续重绘，导致圆点闪烁
+        private SolidColorBrush? _selectedBrush;
+        private string? _selectedBrushSource;
+        private SolidColorBrush? _unSelectedBrush;
+        private string? _unSelectedBrushSource;
         private string _actionButtonColor; // 动作按钮颜色
         private string _actionButtonMouseOverColor; // 动作按钮鼠标悬停颜色
         private string _blankButtonColor; // 空白按钮颜色
@@ -232,50 +238,38 @@ namespace Shortpad.Windows.MainWindows
         }
 
         /// <summary>
-        /// 选中页面按钮颜色（动态绑定 ToolbarIconColor）
+        /// 选中页面按钮颜色（动态绑定 ToolbarIconColor）。
+        /// 结果按输入字符串缓存：绑定每次求值都新建画刷会让 Background 实例不断变化，
+        /// 在 DataTrigger 下表现为圆点持续闪烁。
         /// </summary>
         public SolidColorBrush SelectedBrush
         {
             get
             {
-                if (string.IsNullOrWhiteSpace(ToolbarIconColor))
-                    return CreateFrozenBrush(Colors.Transparent);
+                if (_selectedBrush is not null && _selectedBrushSource == ToolbarIconColor)
+                    return _selectedBrush;
 
-                try
-                {
-                    var color = (Color)ColorConverter.ConvertFromString(ToolbarIconColor);
-                    return CreateFrozenBrush(color);
-                }
-                catch
-                {
-                    return CreateFrozenBrush(Colors.Transparent);
-                }
+                _selectedBrushSource = ToolbarIconColor;
+                _selectedBrush = CreateFrozenBrush(ParseColor(ToolbarIconColor));
+                return _selectedBrush;
             }
         }
 
         /// <summary>
-        /// 未选中页面按钮颜色（基于 ToolbarColor 计算暗色）
+        /// 未选中页面按钮颜色（基于 ToolbarColor 计算暗色）。同样做了缓存。
         /// </summary>
         public SolidColorBrush UnSelectedBrush
         {
             get
             {
-                if (string.IsNullOrWhiteSpace(ToolbarColor))
-                    return CreateFrozenBrush(Colors.Transparent);
+                if (_unSelectedBrush is not null && _unSelectedBrushSource == ToolbarColor)
+                    return _unSelectedBrush;
 
-                try
-                {
-                    var color = (Color)ColorConverter.ConvertFromString(ToolbarColor);
-                    double factor = 0.8;
-                    byte r = (byte)(color.R * factor);
-                    byte g = (byte)(color.G * factor);
-                    byte b = (byte)(color.B * factor);
-                    return CreateFrozenBrush(Color.FromArgb(color.A, r, g, b));
-                }
-                catch
-                {
-                    return CreateFrozenBrush(Colors.Transparent);
-                }
+                _unSelectedBrushSource = ToolbarColor;
+                var color = ParseColor(ToolbarColor);
+                _unSelectedBrush = CreateFrozenBrush(
+                    Color.FromArgb(color.A, (byte)(color.R * 0.8), (byte)(color.G * 0.8), (byte)(color.B * 0.8)));
+                return _unSelectedBrush;
             }
         }
 
@@ -285,6 +279,22 @@ namespace Shortpad.Windows.MainWindows
             if (brush.CanFreeze)
                 brush.Freeze();
             return brush;
+        }
+
+        /// <summary>
+        /// 解析颜色字符串，无法解析或为空时退回透明色
+        /// </summary>
+        private static Color ParseColor(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return Colors.Transparent;
+            try
+            {
+                return (Color)ColorConverter.ConvertFromString(value);
+            }
+            catch
+            {
+                return Colors.Transparent;
+            }
         }
 
         /// <summary>

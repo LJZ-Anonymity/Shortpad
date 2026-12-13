@@ -45,11 +45,27 @@ namespace Shortpad.Windows.MainWindows
     }
 
     /// <summary>
-    /// 分页圆点。只描述"第几页"，选中状态由所在区域的当前页决定。
+    /// 分页圆点。选中状态由所在区域的当前页决定，并通过属性通知驱动模板刷新。
+    /// 这样初始渲染与翻页走同一条路径，不依赖容器是否已生成。
     /// </summary>
-    internal sealed class ActionPageItemViewModel(int index)
+    internal sealed class ActionPageItemViewModel(int index) : INotifyPropertyChanged
     {
+        private bool _isSelected;
+
         public int Index { get; } = index;
+
+        public bool IsSelected
+        {
+            get => _isSelected;
+            internal set
+            {
+                if (_isSelected == value) return;
+                _isSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     internal sealed record ActionPageSnapshot(int Index, string Title, IReadOnlyList<ActionSlotViewModel> Slots);
@@ -152,10 +168,16 @@ namespace Shortpad.Windows.MainWindows
         private void SyncPageItems()
         {
             int expected = PageCount <= 1 ? 0 : PageCount;
-            if (Pages.Count == expected) return;
+            if (Pages.Count != expected)
+            {
+                Pages.Clear();
+                for (int i = 0; i < expected; i++) Pages.Add(new ActionPageItemViewModel(i));
+            }
 
-            Pages.Clear();
-            for (int i = 0; i < expected; i++) Pages.Add(new ActionPageItemViewModel(i));
+            // 无论集合是否重建，都要把选中状态与当前页对齐。
+            // 初始渲染时容器尚未生成，靠模板绑定 IsSelected 才能正确显示选中态。
+            foreach (var item in Pages)
+                item.IsSelected = item.Index == PageIndex;
         }
 
         private void RaisePropertyChanged(string name) =>

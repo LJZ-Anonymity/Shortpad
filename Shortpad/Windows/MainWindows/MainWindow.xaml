@@ -45,9 +45,21 @@
         <conv:GridWidthConverter x:Key="GridWidthConverter"/>
         <conv:ThicknessConverter x:Key="ThicknessConverter"/>
 
-        <!-- 分页圆点：复用 Shortpad.UI 中已有的 ActionPageChangeButton（6×6、圆角 3、带悬停高亮） -->
+        <!-- 分页圆点：复用 Shortpad.UI 中已有的 ActionPageChangeButton（6×6、圆角 3、带悬停高亮）。
+             选中态由 IsSelected 驱动，初始渲染即可正确显示，无需等容器生成。 -->
         <DataTemplate x:Key="ActionPageDotTemplate">
-            <Button Style="{StaticResource ActionPageChangeButton}" Tag="{Binding Index}" Click="ActionPageDot_Click"/>
+            <Button Tag="{Binding Index}" Click="ActionPageDot_Click">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource ActionPageChangeButton}">
+                        <Setter Property="Background" Value="{Binding DataContext.UnSelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Background" Value="{Binding DataContext.SelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
         </DataTemplate>
 
         <!-- 动作格位容器：只负责按 ButtonSize 设置尺寸，控件身份由数据项承担 -->

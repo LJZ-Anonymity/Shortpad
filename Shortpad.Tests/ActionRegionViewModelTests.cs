@@ -20,6 +20,35 @@ public class ActionRegionViewModelTests
     }
 
     [Fact]
+    public void SelectedBrush_ReturnsSameInstance_ForUnchangedColor()
+    {
+        var (vm, _) = CreateViewModel();
+
+        // 绑定每次求值都新建画刷会让 Background 不断变化，圆点会持续闪烁
+        Assert.Same(vm.SelectedBrush, vm.SelectedBrush);
+    }
+
+    [Fact]
+    public void UnSelectedBrush_ReturnsSameInstance_ForUnchangedColor()
+    {
+        var (vm, _) = CreateViewModel();
+
+        Assert.Same(vm.UnSelectedBrush, vm.UnSelectedBrush);
+    }
+
+    [Fact]
+    public void SelectedBrush_ChangesInstance_WhenColorChanges()
+    {
+        var (vm, _) = CreateViewModel();
+        var before = vm.SelectedBrush;
+
+        vm.ToolbarIconColor = "#FF0000";
+
+        // 颜色变了就必须给新画刷，否则界面停在旧颜色
+        Assert.NotSame(before, vm.SelectedBrush);
+    }
+
+    [Fact]
     public void Regions_HaveExpectedSlotCounts()
     {
         var (vm, _) = CreateViewModel();
@@ -187,6 +216,43 @@ public class ActionRegionViewModelTests
 
         Assert.Equal(4, vmMulti.Common.Pages.Count);
         Assert.Equal(new[] { 0, 1, 2, 3 }, vmMulti.Common.Pages.Select(p => p.Index));
+    }
+
+    [Fact]
+    public void Pages_InitialSelectionIsCorrectWithoutPaging()
+    {
+        var vm = new MainWindowViewModel(new FakeDataSource { PageCount = 4 }, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        // 初始打开就必须标出当前页。曾因靠遍历可视树刷色，
+        // 容器未生成时选中态丢失，只有翻页后才恢复。
+        Assert.Equal(new[] { true, false, false, false }, vm.Common.Pages.Select(p => p.IsSelected));
+    }
+
+    [Fact]
+    public void Pages_SelectionFollowsPageChange()
+    {
+        var vm = new MainWindowViewModel(new FakeDataSource { PageCount = 4 }, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+        vm.Common.SelectPage(2);
+
+        Assert.Equal(new[] { false, false, true, false }, vm.Common.Pages.Select(p => p.IsSelected));
+    }
+
+    [Fact]
+    public void Pages_RaisePropertyChanged_WhenSelectionMoves()
+    {
+        var vm = new MainWindowViewModel(new FakeDataSource { PageCount = 3 }, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        var target = vm.Common.Pages[2];
+        var names = new List<string?>();
+        target.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+
+        vm.Common.SelectPage(2);
+
+        // 模板依赖这条通知切换圆点颜色
+        Assert.Contains(nameof(ActionPageItemViewModel.IsSelected), names);
     }
 
     [Fact]
