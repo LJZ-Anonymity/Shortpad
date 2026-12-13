@@ -1,4 +1,5 @@
 using Shortpad.Contracts.Launching;
+using Shortpad.Windows.MainWindows;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using System.Threading.Tasks;
@@ -145,7 +146,11 @@ namespace Shortpad.Managers
         private void OpenActionPage(ButtonData data)
         {
             var mainWindow = AppStateManager.MainWindowInstance;
-            AppStateManager.CommonState = data.Data1;
+            if (mainWindow == null || !int.TryParse(data.Data2, out _)) return;
+
+            if (data.Data1 != MainWindowViewModel.GlobalTable)
+                AppStateManager.CommonState = data.Data1;
+
             mainWindow.ShowWindowSilently();
             mainWindow.OpenActionPage(data);
         }

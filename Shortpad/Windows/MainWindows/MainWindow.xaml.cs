@@ -5,6 +5,7 @@ using Button = System.Windows.Controls.Button;
 using Binding = System.Windows.Data.Binding;
 using Panel = System.Windows.Controls.Panel;
 using System.Windows.Controls.Primitives;
+using System.Runtime.CompilerServices;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.AddWindows;
@@ -14,7 +15,6 @@ using System.Windows.Controls;
 using Shortpad.UI.Converters;
 using System.Threading.Tasks;
 using Shortpad.Windows.Menus;
-using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Forms;
@@ -30,37 +30,30 @@ namespace Shortpad.Windows.MainWindows
         #region 字段与构造
 
         // 常量定义
-        private const string DEFAULT_STYLE = "common";
-        private const string GLOBAL_STYLE = "_global";
+        private const string DEFAULT_STYLE = MainWindowViewModel.DefaultTable;
+        private const string GLOBAL_STYLE = MainWindowViewModel.GlobalTable;
 
-        private SolidColorBrush SelectedBrush => (this.DataContext as MainWindowViewModel).SelectedBrush;
-        private SolidColorBrush UnSelectedBrush => (this.DataContext as MainWindowViewModel).UnSelectedBrush;
+        private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+        private SolidColorBrush SelectedBrush => ViewModel!.SelectedBrush;
+        private SolidColorBrush UnSelectedBrush => ViewModel!.UnSelectedBrush;
         public bool ShouldCenterAtMouseOnShow { get; set; } = false; // 本次唤起是否需要居中到鼠标
         public bool ShouldCenterOnScreenOnShow { get; set; } = false; // 本次唤起是否需要居中屏幕
         public bool IsHiddenOrInvisible => _isSilentlyHidden || !IsVisible;
         public FrameworkElement VisibleArea => ViewBorder; // 真实可见区域
 
         private readonly CancellationTokenSource cancellationTokenSource = new(); // 取消后台任务的令牌源
-        private Shortpad.Models.Settings.Appearance _latestAppearance;
-        private int GloblePageIndex = 0, CommonPageIndex = 0; // 全局页面、通用页面索引
-        public readonly ButtonManager buttonManager = new(); // 按钮管理器
-        private readonly IconManager iconManager = new(); // 图标管理器
-        private readonly ActionPageDatabase db3 = new(); // 动作页面数据库
-        private readonly HashSet<string> _dirty = new(); // 脏位集合
-        private readonly ButtonDatabase db2 = new(); // 按钮数据库
-        private readonly object _dirtyLock = new(); // 保护 _dirty 的锁
+        private Shortpad.Models.Settings.Appearance? _latestAppearance;
+        private readonly ConditionalWeakTable<Button, ActionSlotViewModel> SlotByButton = new();
+        public readonly ButtonManager buttonManager = new();
+        private readonly IconManager iconManager = new();
+        private readonly HashSet<string> _dirty = new();
+        private readonly object _dirtyLock = new();
         private bool isInitialized = false; // 初始化标志
         private bool _isShutdown = false; // 资源是否已释放
         private bool _isSilentlyHidden;
         private bool _refreshScheduled; // 刷新调度中
         private bool _isSelfTriggered; // 自身触发标志
-        private string CommonStyle;
-
-        // 页面跳转缓存
-        private readonly Dictionary<(string Table, int Index), string> _pageTitleCache = new(); // 动作页名称缓存
-        private bool _loopPageFlipping = true; // 循环翻页缓存
-        private int _globalSceneCount = 1; // 全局页总数缓存
-        private int _commonSceneCount = 1; // 通用页总数缓存
+        private string CommonStyle => ViewModel?.Common.Table ?? DEFAULT_STYLE;
 
         public MainWindow() => InitializeComponent();
 
@@ -73,37 +66,35 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         public void Initialize()
         {
-            if (isInitialized) return;
+            if (isInitialized || _isShutdown) return;
             isInitialized = true;
 
-            CommonStyle = AppStateManager.CommonState ?? DEFAULT_STYLE;
-
-            DataContext = new MainWindowViewModel();
-            var vm = DataContext as MainWindowViewModel;
-
+            var vm = CreateViewModel();
             iconManager.SetImageWithGifSupport(BackgroundImage, vm.BackgroundImagePath);
-            SubscribeStateEvents(); // 绑定UI更新事件
-            InitializePageGrids();
+            InitializePageGrids(vm);
         }
 
         public async Task InitializeAsync()
         {
-            if (isInitialized) return;
+            if (isInitialized || _isShutdown) return;
             isInitialized = true;
 
-            CommonStyle = AppStateManager.CommonState ?? DEFAULT_STYLE;
-            DataContext = new MainWindowViewModel();
-            var vm = (MainWindowViewModel)DataContext;
-            string style = db2.TableExists(CommonStyle) ? CommonStyle : DEFAULT_STYLE;
-
-            // 后台并行：查库、解码图标、解码背景图
+            var vm = CreateViewModel();
+            string style = vm.ResolveCommonTable(AppStateManager.CommonState);
             var bgTask = iconManager.LoadBackgroundAsync(vm.BackgroundImagePath);
             await Task.WhenAll(ButtonManager.PrewarmAsync(style, vm.ButtonSize), bgTask);
+            if (_isShutdown) return;
 
-            // UI 线程：只剩创建控件，图标和外观都命中缓存
-            iconManager.ApplyBackground(BackgroundImage, bgTask.Result, vm.BackgroundImagePath);
-            InitializePageGrids();
-            SubscribeStateEvents(); // 放在页面生成之后，避免 ScheduleRefresh 在页面没建好时触发
+            iconManager.ApplyBackground(BackgroundImage, await bgTask, vm.BackgroundImagePath);
+            InitializePageGrids(vm);
+        }
+
+        private MainWindowViewModel CreateViewModel()
+        {
+            var vm = new MainWindowViewModel(new MainWindowDataSource(), AppStateManager.IsDarkMode,
+                AppStateManager.MainWindowPinned, AppStateManager.Locked);
+            DataContext = vm;
+            return vm;
         }
 
         public void PrewarmFirstShow()
@@ -127,77 +118,19 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         public void OnCommonStyleChanged(string style)
         {
-            CommonStyle = db2.TableExists(style) ? style : DEFAULT_STYLE;
-
-            CommonGrid.Children.Clear();
-            CommonPageIndex = 0; // 新场景从第 0 页开始
-            ClearPageTitleCache(CommonStyle); // 场景变了，旧标题缓存失效
-
-            SetCommonTextBlock(0);
-            GeneratePageGrid(CommonGrid, CommonStyle, 0, 4, 4);
-
-            ReloadSceneCountCache(); // 场景变了，页总数可能变
-            GenerateButtons();
-
-            if (DataContext is MainWindowViewModel vm)
-                vm.IsLocked = AppStateManager.Locked;
+            if (ViewModel is not { } vm) return;
+            vm.Common.OpenScene(vm.ResolveCommonTable(style));
+            vm.IsLocked = AppStateManager.Locked;
+            RenderRegion(vm.Common, rebuild: true);
         }
 
-        /// <summary>
-        /// 清掉某个表的页面名称缓存
-        /// </summary>
-        private void ClearPageTitleCache(string table)
+        private void InitializePageGrids(MainWindowViewModel vm)
         {
-            var keys = _pageTitleCache.Keys.Where(k => k.Table == table).ToList();
-            foreach (var k in keys) _pageTitleCache.Remove(k);
-        }
-
-        // 初始化动作页面
-        private void InitializePageGrids()
-        {
-            CommonStyle = db2.TableExists(CommonStyle) ? CommonStyle : DEFAULT_STYLE;
-
-            // 初始化页面缓存
-            ReloadSceneCountCache();
-            ReloadLoopFlippingCache();
-
-            GeneratePageGrid(GlobalGrid, GLOBAL_STYLE, 0, 3, 4);
-            GeneratePageGrid(CommonGrid, CommonStyle, 0, 4, 4);
-            GenerateButtons();
-            SetCommonTextBlock(0);
-        }
-
-        /// <summary>
-        /// 刷新两个类型的页总数缓存
-        /// </summary>
-        private void ReloadSceneCountCache()
-        {
-            _globalSceneCount = db3.GetSceneData(GLOBAL_STYLE)?.SceneCount ?? 1;
-            _commonSceneCount = db3.GetSceneData(CommonStyle)?.SceneCount ?? 1;
-        }
-
-        /// <summary>
-        /// 刷新循环翻页缓存
-        /// </summary>
-        private void ReloadLoopFlippingCache()
-        {
-            _loopPageFlipping = SettingDatabase.GetAllConventions().FirstOrDefault()?.LoopPageFlipping ?? true;
-        }
-
-        /// <summary>
-        /// 设置通用标签内容
-        /// </summary>
-        /// <param name="GridIndex"> 通用网格索引 </param>
-        private void SetCommonTextBlock(int GridIndex)
-        {
-            var key = (CommonStyle, GridIndex);
-            if (!_pageTitleCache.TryGetValue(key, out var name))
-            {
-                name = db3.GetActionPageData(CommonStyle, GridIndex)?.ActionPageName ?? DEFAULT_STYLE;
-                _pageTitleCache[key] = name;
-            }
-            CommonTextBlock.Text = name;
-            CommonTextBlock.ToolTip = name;
+            vm.Global.OpenScene(GLOBAL_STYLE);
+            vm.Common.OpenScene(vm.ResolveCommonTable(AppStateManager.CommonState));
+            RenderRegion(vm.Global, rebuild: true);
+            RenderRegion(vm.Common, rebuild: true);
+            SubscribeStateEvents();
         }
 
         // 设置窗口状态
@@ -313,38 +246,32 @@ namespace Shortpad.Windows.MainWindows
             AppStateManager.IsDarkModeChanged -= OnIsDarkModeChanged;
         }
 
-        private void OnAppearanceChanged(Shortpad.Models.Settings.Appearance appearance)
+        private void OnAppearanceChanged(Shortpad.Models.Settings.Appearance? appearance)
         {
-            if (appearance != null) _latestAppearance = appearance; // 记录最新对象
-            buttonManager.InvalidateAppearance(); // 清除外观缓存
+            Interlocked.Exchange(ref _latestAppearance, appearance);
             MarkDirty("appearance");
             ScheduleRefresh();
         }
         private void OnConventionsChanged()
         {
-            ReloadLoopFlippingCache();
             MarkDirty("conventions");
             ScheduleRefresh();
         }
         private void OnActionPageChanged(string table)
         {
-            if (_isSelfTriggered) return;
-            ClearPageTitleCache(table);
+            if (_isSelfTriggered && Dispatcher.CheckAccess()) return;
             MarkDirty($"page:{table}");
             ScheduleRefresh();
         }
 
         private void OnIsDarkModeChanged(bool isDark)
         {
-            buttonManager.InvalidateAppearance(); // 清除按钮外观缓存
             MarkDirty("appearance");
             ScheduleRefresh();
         }
 
         private void OnSceneListChanged(string table)
         {
-            if (_isSelfTriggered) return;
-            ReloadSceneCountCache();
             MarkDirty($"scenes:{table}");
             ScheduleRefresh();
         }
@@ -354,13 +281,6 @@ namespace Shortpad.Windows.MainWindows
         {
             _isSelfTriggered = true;
             try { AppStateManager.NotifyActionPageChanged(table); }
-            finally { _isSelfTriggered = false; }
-        }
-
-        private void NotifySceneListChanged(string table)
-        {
-            _isSelfTriggered = true;
-            try { AppStateManager.NotifySceneListChanged(table); }
             finally { _isSelfTriggered = false; }
         }
 
@@ -390,15 +310,6 @@ namespace Shortpad.Windows.MainWindows
             }
         }
 
-        private void ClearDirtyByPrefix(params string[] prefixes)
-        {
-            lock (_dirtyLock)
-            {
-                foreach (var p in prefixes)
-                    _dirty.RemoveWhere(k => k.StartsWith(p, StringComparison.Ordinal));
-            }
-        }
-
         private void ScheduleRefresh()
         {
             // 事件可能来自后台线程，先切回 UI 线程
@@ -425,278 +336,126 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         private void RefreshOnShow(string commonState)
         {
-            var vm = DataContext as MainWindowViewModel;
-            if (vm == null) return;
+            if (_isShutdown || ViewModel is not { } vm || vm.Global.CurrentPage is null) return;
 
-            // 场景变化：整块通用区重建
-            if (!string.Equals(CommonStyle, commonState, StringComparison.Ordinal) && !AppStateManager.Locked)
-            {
-                OnCommonStyleChanged(commonState);
-                ClearDirtyByPrefix("page:", "scenes:");
-            }
+            if (ConsumeDirty("lock")) vm.IsLocked = AppStateManager.Locked;
 
-            // 外观变更
             if (ConsumeDirty("appearance"))
             {
-                if (_latestAppearance != null)
-                {
-                    vm.ApplyAppearance(_latestAppearance);
-                    _latestAppearance = null;
-                }
-                else
-                {
-                    vm.ReloadAppearance();
-                }
+                var theme = AppStateManager.IsDarkMode ? "Dark" : "Light";
+                var appearance = Interlocked.Exchange(ref _latestAppearance, null);
+                if (appearance?.ThemeName == theme) vm.ApplyAppearance(appearance);
+                else vm.ReloadAppearance(AppStateManager.IsDarkMode);
 
+                buttonManager.InvalidateAppearance();
                 try { iconManager.SetImageWithGifSupport(BackgroundImage, vm.BackgroundImagePath); } catch { }
-
-                // 同步页面切换按钮的颜色
-                RefreshPageButtonColors();
+                RefreshPageButtonColors(GlobalButtonPanel, vm.Global.PageIndex);
+                RefreshPageButtonColors(CommonButtonPanel, vm.Common.PageIndex);
             }
 
-            // 行为设置变更
             if (ConsumeDirty("conventions"))
+            {
+                vm.ReloadConventions();
                 buttonManager.ReloadConventions();
-
-            // 锁定状态
-            if (ConsumeDirty("lock"))
-                vm.IsLocked = AppStateManager.Locked;
-
-            // 页面数据变更：按表精确刷新
-            foreach (var table in ConsumeDirtyByPrefix("page:"))
-            {
-                if (string.Equals(table, GLOBAL_STYLE, StringComparison.Ordinal))
-                    RebuildPages(GlobalGrid, GLOBAL_STYLE, 3);
-                else if (string.Equals(table, CommonStyle, StringComparison.Ordinal))
-                    RebuildPages(CommonGrid, CommonStyle, 4);
             }
 
-            // 场景页数变更
-            foreach (var table in ConsumeDirtyByPrefix("scenes:"))
-            {
-                if (string.Equals(table, GLOBAL_STYLE, StringComparison.Ordinal))
-                {
-                    GenerateButtons();
-                    GloblePageIndex = Math.Min(GloblePageIndex, Math.Max(0, _globalSceneCount - 1));
-                    ShowTargetPage(GlobalGrid, GLOBAL_STYLE, GloblePageIndex, GlobalButtonPanel);
-                }
-                else if (string.Equals(table, CommonStyle, StringComparison.Ordinal))
-                {
-                    GenerateButtons();
-                    CommonPageIndex = Math.Min(CommonPageIndex, Math.Max(0, _commonSceneCount - 1));
-                    ShowTargetPage(CommonGrid, CommonStyle, CommonPageIndex, CommonButtonPanel);
-                }
-            }
+            var pages = ConsumeDirtyByPrefix("page:");
+            var scenes = ConsumeDirtyByPrefix("scenes:");
+            RefreshRegion(vm.Global, pages, scenes);
+            if (vm.TrySwitchCommonScene(commonState))
+                RenderRegion(vm.Common, rebuild: true);
+            else
+                RefreshRegion(vm.Common, pages, scenes);
         }
 
-        /// <summary>
-        /// 刷新页面切换按钮（小圆点）的颜色，无需重建
-        /// </summary>
-        private void RefreshPageButtonColors()
+        private void RefreshRegion(ActionRegionViewModel region, List<string> pages, List<string> scenes)
         {
-            // 更新全局页面切换按钮
-            foreach (Button btn in GlobalButtonPanel.Children.OfType<Button>())
-            {
-                bool isCurrent = btn.Tag is int idx && idx == GloblePageIndex;
-                btn.Background = isCurrent ? SelectedBrush : UnSelectedBrush;
-            }
-
-            // 更新通用页面切换按钮
-            foreach (Button btn in CommonButtonPanel.Children.OfType<Button>())
-            {
-                bool isCurrent = btn.Tag is int idx && idx == CommonPageIndex;
-                btn.Background = isCurrent ? SelectedBrush : UnSelectedBrush;
-            }
+            bool countChanged = scenes.Contains(region.Table);
+            if (!countChanged && !pages.Contains(region.Table)) return;
+            region.RefreshPages(countChanged);
+            RenderRegion(region, rebuild: true);
         }
 
-        /// <summary>
-        /// 重建指定容器当前可见页（保留当前页索引）
-        /// </summary>
-        private void RebuildPages(Panel parent, string gridType, int rows)
+        private void RefreshPageButtonColors(Panel panel, int selectedIndex)
         {
-            int visibleIndex = gridType == GLOBAL_STYLE ? GloblePageIndex : CommonPageIndex;
-            parent.Children.Clear();
-            GeneratePageGrid(parent, gridType, visibleIndex, rows, 4);
-            if (gridType != GLOBAL_STYLE) SetCommonTextBlock(visibleIndex);
+            var selected = SelectedBrush;
+            var unselected = UnSelectedBrush;
+            foreach (Button button in panel.Children.OfType<Button>())
+                button.Background = button.Tag is int index && index == selectedIndex ? selected : unselected;
         }
 
         #endregion
 
         #region 页面与按钮生成
 
-        // 生成页面切换 Button
-        private void GenerateButtons()
+        private void RenderRegion(ActionRegionViewModel region, bool rebuild = false)
         {
-            GlobalButtonPanel.Children.Clear();
-            CommonButtonPanel.Children.Clear();
+            if (region.CurrentPage is not { } page) return;
+            var parent = region.IsGlobal ? GlobalGrid : CommonGrid;
+            var panel = region.IsGlobal ? GlobalButtonPanel : CommonButtonPanel;
 
-            // 直接用缓存字段，避免重复查库
-            GeneratePageButtons(GLOBAL_STYLE, _globalSceneCount, GlobalPageChangeButton_Click, GlobalButtonPanel, GloblePageIndex);
-            GeneratePageButtons(CommonStyle, _commonSceneCount, CommonPageChangeButton_Click, CommonButtonPanel, CommonPageIndex);
+            if (rebuild)
+            {
+                parent.Children.Clear();
+                GeneratePageButtons(region, panel);
+            }
+
+            Grid? target = null;
+            foreach (var grid in parent.Children.OfType<Grid>())
+            {
+                bool isCurrent = ReferenceEquals(grid.Tag, page);
+                grid.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
+                if (isCurrent) target = grid;
+            }
+
+            if (target == null) parent.Children.Add(GeneratePageGrid(region, page));
+            RefreshPageButtonColors(panel, region.PageIndex);
+
+            if (!region.IsGlobal)
+            {
+                CommonTextBlock.Text = page.Title;
+                CommonTextBlock.ToolTip = page.Title;
+            }
         }
 
-        /// <summary>
-        /// 生成页面切换按钮
-        /// </summary>
-        /// <param name="prefix"> 前缀 </param>
-        /// <param name="totalPages"> 总页数 </param>
-        /// <param name="clickHandler"> 点击事件 </param>
-        /// <param name="panel"> 按钮容器 </param>
-        /// <param name="selectedIndex"> 当前选中的页面索引 </param>
-        private void GeneratePageButtons(string prefix, int totalPages, RoutedEventHandler clickHandler, Panel panel, int selectedIndex = 0)
+        private void GeneratePageButtons(ActionRegionViewModel region, Panel panel)
         {
-            if (totalPages == 1) return;
-            for (int i = 0; i < totalPages; i++)
+            panel.Children.Clear();
+            if (region.PageCount <= 1) return;
+
+            var style = (Style)FindResource("ActionPageChangeButton");
+            for (int i = 0; i < region.PageCount; i++)
             {
-                Button button = new Button
-                {
-                    Style = (Style)FindResource("ActionPageChangeButton"),
-                    Tag = i
-                };
-                button.Background = (i == selectedIndex) ? SelectedBrush : UnSelectedBrush; // 根据 selectedIndex 设置按钮背景色，保留当前选中状态
-                button.Click += clickHandler;
+                var button = new Button { Style = style, Tag = i };
+                button.Click += region.IsGlobal ? GlobalPageChangeButton_Click : CommonPageChangeButton_Click;
                 panel.Children.Add(button);
             }
         }
 
-        // 全局页面切换按钮点击
-        private void GlobalPageChangeButton_Click(object sender, RoutedEventArgs e)
+        private void GlobalPageChangeButton_Click(object sender, RoutedEventArgs e) => SelectPage(sender, ViewModel?.Global);
+        private void CommonPageChangeButton_Click(object sender, RoutedEventArgs e) => SelectPage(sender, ViewModel?.Common);
+
+        private void SelectPage(object sender, ActionRegionViewModel? region)
         {
-            SwitchToPageGrid(sender, GlobalGrid, GLOBAL_STYLE, GlobalButtonPanel);
-        }
-        // 通用页面切换按钮点击
-        private void CommonPageChangeButton_Click(object sender, RoutedEventArgs e)
-        {
-            SwitchToPageGrid(sender, CommonGrid, CommonStyle, CommonButtonPanel);
+            if (sender is Button { Tag: int index } && region?.SelectPage(index) == true)
+                RenderRegion(region);
         }
 
-        /// <summary>
-        /// 显示目标页面并同步相关状态（单次遍历完成显隐切换）
-        /// </summary>
-        private void ShowTargetPage(Panel parent, string gridType, int targetIndex, Panel buttonPanel)
+        private void GlobalGrid_MouseWheel(object sender, MouseWheelEventArgs e) => MovePage(e.Delta, ViewModel?.Global);
+        private void CommonGrid_MouseWheel(object sender, MouseWheelEventArgs e) => MovePage(e.Delta, ViewModel?.Common);
+
+        private void MovePage(int wheelDelta, ActionRegionViewModel? region)
         {
-            bool isGlobal = gridType == GLOBAL_STYLE;
-            int rows = isGlobal ? 3 : 4;
-            string targetPageName = ControlNameHelper.GetPageName(targetIndex);
-
-            // 单次遍历：切可见性 + 判断目标页是否存在
-            bool exists = false;
-            foreach (UIElement child in parent.Children)
-            {
-                if (child is Grid g && ControlNameHelper.TryParsePageIndex(g.Name, out _))
-                {
-                    bool isTarget = g.Name == targetPageName;
-                    g.Visibility = isTarget ? Visibility.Visible : Visibility.Collapsed;
-                    if (isTarget) exists = true;
-                }
-            }
-
-            // 目标页不存在则生成（GeneratePageGrid 默认 Visible）
-            if (!exists) GeneratePageGrid(parent, gridType, targetIndex, rows, 4);
-
-            // 同步按钮背景色
-            foreach (UIElement child in buttonPanel.Children)
-            {
-                if (child is Button btn)
-                {
-                    bool isTarget = btn.Tag is int idx && idx == targetIndex;
-                    btn.Background = isTarget ? SelectedBrush : UnSelectedBrush;
-                }
-            }
-
-            if (!isGlobal) SetCommonTextBlock(targetIndex);
-            if (isGlobal) GloblePageIndex = targetIndex;
-            else CommonPageIndex = targetIndex;
+            if (region != null && ViewModel?.MovePage(region, -Math.Sign(wheelDelta)) == true)
+                RenderRegion(region);
         }
 
-        /// <summary>
-        /// 切换到指定的页面Grid
-        /// </summary>
-        /// <param name="sender">发送者</param>
-        /// <param name="parent">父容器</param>
-        /// <param name="gridType">Grid类型</param>
-        /// <param name="buttonPanel">按钮面板</param>
-        private void SwitchToPageGrid(object sender, Panel parent, string gridType, Panel buttonPanel)
+        private Grid GeneratePageGrid(ActionRegionViewModel region, ActionPageSnapshot page)
         {
-            if (sender is Button clickedButton && clickedButton.Tag is int pageIndex)
-            {
-                ShowTargetPage(parent, gridType, pageIndex, buttonPanel); // 使用公共方法
-            }
-        }
-
-        /// <summary>
-        /// 处理页面索引边界检查和循环翻页逻辑
-        /// </summary>
-        /// <param name="targetIndex">目标页面索引</param>
-        /// <param name="totalPages">总页数</param>
-        /// <param name="loop">是否循环翻页</param>
-        /// <returns>处理后的页面索引，如果应该退出则返回 null</returns>
-        private int? ValidateAndAdjustPageIndex(int targetIndex, int totalPages, bool loop)
-        {
-            if (targetIndex < 0) // 超出范围
-            {
-                if (loop) // 如果循环翻页
-                    return totalPages - 1; // 循环翻页到最后一页
-                else
-                    return null; // 退出
-            }
-            if (targetIndex >= totalPages) // 超出范围
-            {
-                if (loop) // 如果循环翻页
-                    return 0; // 循环翻页到第一页
-                else
-                    return null; // 退出
-            }
-            return targetIndex; // 索引在有效范围内
-        }
-
-        /// <summary>
-        /// 翻页核心逻辑（根据滚动方向切换到上一页或下一页）
-        /// </summary>
-        /// <param name="parent">父容器</param>
-        /// <param name="gridType">Grid类型</param>
-        /// <param name="buttonPanel">按钮面板</param>
-        /// <param name="delta">滚动变化量（正数向上滚动，负数向下滚动）</param>
-        private void NavigatePage(Panel parent, string gridType, Panel buttonPanel, int delta)
-        {
-            bool isGlobal = gridType == GLOBAL_STYLE;
-            int currentIndex = isGlobal ? GloblePageIndex : CommonPageIndex;
-            int totalPages = isGlobal ? _globalSceneCount : _commonSceneCount;
-
-            int targetIndex = delta > 0 ? currentIndex - 1 : currentIndex + 1;
-
-            int? validated = ValidateAndAdjustPageIndex(targetIndex, totalPages, _loopPageFlipping);
-            if (validated == null) return;
-
-            ShowTargetPage(parent, gridType, validated.Value, buttonPanel);
-        }
-
-        /// <summary>
-        /// 鼠标滚轮切换页面
-        /// </summary>
-        private void Grid_MouseWheel(MouseWheelEventArgs e, Panel parent, string gridType, Panel buttonPanel) => NavigatePage(parent, gridType, buttonPanel, e.Delta);
-
-        // 全局Grid滚轮事件
-        private void GlobalGrid_MouseWheel(object sender, MouseWheelEventArgs e) => Grid_MouseWheel(e, GlobalGrid, GLOBAL_STYLE, GlobalButtonPanel);
-        // 通用Grid滚轮事件
-        private void CommonGrid_MouseWheel(object sender, MouseWheelEventArgs e) => Grid_MouseWheel(e, CommonGrid, CommonStyle, CommonButtonPanel);
-
-        /// <summary>
-        /// 动态生成一页的Grid和按钮
-        /// </summary>
-        /// <param name="parent">父容器（如 CommonGrid/GlobalGrid）</param>
-        /// <param name="gridType">"common" 或 "_global"</param>
-        /// <param name="pageIndex">页码</param>
-        /// <param name="rows">行数</param>
-        /// <param name="cols">列数</param>
-        private Grid GeneratePageGrid(Panel parent, string gridType, int pageIndex, int rows, int cols)
-        {
-            var grid = new Grid { Name = ControlNameHelper.GetPageName(pageIndex) }; // 创建Grid
-            AddGridRows(grid, rows); // 行定义
-            AddGridColumns(grid, cols); // 列定义
-                                        // 添加按钮到Grid
-            AddButtonsToGrid(grid, pageIndex, rows, cols, gridType, (Style)FindResource("Button"));
-            parent.Children.Add(grid); // 添加到父容器
+            var grid = new Grid { Tag = page };
+            AddGridRows(grid, region.Rows);
+            AddGridColumns(grid, ActionRegionViewModel.Columns);
+            AddButtonsToGrid(grid, page);
             return grid;
         }
 
@@ -756,36 +515,18 @@ namespace Shortpad.Windows.MainWindows
             }
         }
 
-        /// <summary>
-        /// 向Grid中批量添加按钮
-        /// </summary>
-        /// <param name="grid">目标Grid</param>
-        /// <param name="pageIndex">页码</param>
-        /// <param name="rows">行数</param>
-        /// <param name="cols">列数</param>
-        /// <param name="gridType">Grid类型</param>
-        /// <param name="style">按钮样式</param>
-        private void AddButtonsToGrid(Grid grid, int pageIndex, int rows, int cols, string gridType, Style style)
+        private void AddButtonsToGrid(Grid grid, ActionPageSnapshot page)
         {
-            var pageData = db2.GetButtonDataByPage(gridType, pageIndex);
-            for (int row = 0; row < rows; row++)
+            var style = (Style)FindResource("Button");
+            foreach (var slot in page.Slots)
             {
-                for (int col = 0; col < cols; col++)
-                {
-                    int buttonIndex = pageIndex * 100 + (row + 1) * 10 + (col + 1);
-                    string buttonName = ControlNameHelper.GetButtonName(buttonIndex);
-                    Button button = CreateButton(buttonName, style);
-
-                    Grid.SetRow(button, row * 2);
-                    Grid.SetColumn(button, col * 2);
-
-                    // 从字典里直接取数据，如果没有则是空按钮
-                    pageData.TryGetValue(buttonIndex, out ButtonData buttonData);
-
-                    // 绑定数据和事件
-                    BindButtonDataAndEvents(button, buttonData, gridType);
-                    grid.Children.Add(button);
-                }
+                var button = CreateButton(ControlNameHelper.GetButtonName(slot.ButtonId), style);
+                SlotByButton.Add(button, slot);
+                Grid.SetRow(button, slot.Row * 2);
+                Grid.SetColumn(button, slot.Column * 2);
+                BindButtonEvents(button);
+                buttonManager.RefreshButtonDisplay(button, slot.Data, ViewModel!.ButtonSize);
+                grid.Children.Add(button);
             }
         }
 
@@ -806,21 +547,6 @@ namespace Shortpad.Windows.MainWindows
             btn.SetBinding(FrameworkElement.HeightProperty, heightBinding);
 
             return btn;
-        }
-
-        /// <summary>
-        /// 绑定按钮的数据和事件，并刷新显示
-        /// </summary>
-        /// <param name="button">目标按钮</param>
-        /// <param name="buttonData">从批量查询中获取的按钮数据</param>
-        /// <param name="gridType">Grid类型</param>
-        private void BindButtonDataAndEvents(Button button, ButtonData buttonData, string gridType)
-        {
-            BindButtonEvents(button); // 绑定事件
-            button.Tag = buttonData; // 为空时 Tag 就是 null
-
-            var vm = DataContext as MainWindowViewModel;
-            buttonManager.RefreshButtonDisplay(button, buttonData, vm.ButtonSize);
         }
 
         #endregion
@@ -878,19 +604,6 @@ namespace Shortpad.Windows.MainWindows
             catch { }
         }
 
-        /// <summary>
-        /// 将全局与通用动作页都切回第一页
-        /// </summary>
-        private void ResetToFirstPage(string gridType)
-        {
-            if (_isShutdown) return;
-            if (DataContext is not MainWindowViewModel) return;
-
-            Panel parent = gridType == GLOBAL_STYLE ? GlobalGrid : CommonGrid;
-            Panel buttonPanel = gridType == GLOBAL_STYLE ? GlobalButtonPanel : CommonButtonPanel;
-            ShowTargetPage(parent, gridType, 0, buttonPanel);
-        }
-
         // 添加关闭标志防止报错
         private void MainWindow_Closing(object sender, EventArgs e) => buttonManager.isClosing = true;
 
@@ -938,13 +651,9 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         private void HandleAutoReturn()
         {
-            foreach (var style in new[] { CommonStyle, GLOBAL_STYLE })
-            {
-                if (db3.GetAutoReturnToFirstPage(style))
-                {
-                    ResetToFirstPage(style); // 重置到第一页
-                }
-            }
+            if (ViewModel is not { } vm) return;
+            if (vm.Global.ReturnToFirstPageOnHide()) RenderRegion(vm.Global);
+            if (vm.Common.ReturnToFirstPageOnHide()) RenderRegion(vm.Common);
         }
 
         /// <summary>
@@ -954,9 +663,8 @@ namespace Shortpad.Windows.MainWindows
         /// <param name="buttonType">按钮类型</param>
         private void HandleEmptyButtonClick(object sender, string buttonType)
         {
-            var Convention = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取配置信息
-            if (Convention.ShowAddImage) // 如果显示添加按钮
-                buttonManager.OpenMenu(sender, "CreatActionMenu", this, buttonType); // 点击打开菜单
+            if (ViewModel?.ShowAddImage == true)
+                buttonManager.OpenMenu(sender, "CreatActionMenu", this, buttonType);
         }
 
         // 右键按钮打开菜单
@@ -987,15 +695,12 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         public void Button_Drop(object sender, DragEventArgs e)
         {
-            if (sender is Button TargetButton)
+            if (sender is Button button && ViewModel is { } vm && SlotByButton.TryGetValue(button, out var slot))
             {
-                string buttonType = GetButtonType(sender);
-                double buttonSize = ((MainWindowViewModel)DataContext).ButtonSize;
-
+                double buttonSize = vm.ButtonSize;
                 double titleMaxWidth = buttonManager.GetTitleMaxWidthForButtonSize(buttonSize);
-
-                buttonManager.Button_Drop(sender, e, buttonSize, titleMaxWidth, buttonType);
-                NotifyActionPageChanged(buttonType);
+                buttonManager.Button_Drop(button, e, buttonSize, titleMaxWidth, slot.Table);
+                UpdateButtonContent(slot.ButtonId, slot.Table);
             }
         }
 
@@ -1071,27 +776,8 @@ namespace Shortpad.Windows.MainWindows
         /// 获取按钮类型
         /// </summary>
         /// <param name="sender"> 按钮对象 </param>
-        private string GetButtonType(object sender)
-        {
-            if (sender is not DependencyObject current)
-                return CommonStyle;
-
-            while (current != null)
-            {
-                if (current is Grid grid && ControlNameHelper.TryParsePageIndex(grid.Name, out _))
-                {
-                    DependencyObject? parent = VisualTreeHelper.GetParent(grid) ?? LogicalTreeHelper.GetParent(grid);
-                    if (ReferenceEquals(parent, GlobalGrid))
-                        return GLOBAL_STYLE;
-                    if (ReferenceEquals(parent, CommonGrid))
-                        return CommonStyle;
-                }
-
-                current = VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
-            }
-
-            return CommonStyle;
-        }
+        private string GetButtonType(object sender) =>
+            sender is Button button && SlotByButton.TryGetValue(button, out var slot) ? slot.Table : CommonStyle;
 
         /// <summary>
         /// 更新按钮内容
@@ -1100,19 +786,17 @@ namespace Shortpad.Windows.MainWindows
         /// <param name="tableName"> 数据库表名 </param>
         public void UpdateButtonContent(int buttonID, string tableName)
         {
-            Grid fatherGrid = tableName == GLOBAL_STYLE ? GlobalGrid : CommonGrid; // 根据表名选择父网格
-            int pageIndex = buttonID / 100; // 计算按钮索引
-            string targetPageName = ControlNameHelper.GetPageName(pageIndex);
-            string buttonName = ControlNameHelper.GetButtonName(buttonID); // 生成按钮名称
-            var button = fatherGrid.Children.OfType<Grid>()
-                .Where(ug => ug.Name == targetPageName)
-                .SelectMany(ug => ug.Children.OfType<Button>())
-                .FirstOrDefault(b => b.Name == buttonName); // 查找按钮
-
-            if (button == null) return; // 如果按钮不存在，直接返回
-            var buttonData = db2.GetButtonDataByID(buttonID, tableName); // 从数据库中获取按钮数据
-            var vm = DataContext as MainWindowViewModel;
-            buttonManager.RefreshButtonDisplay(button, buttonData, vm.ButtonSize);
+            if (ViewModel is not { } vm) return;
+            var region = tableName == GLOBAL_STYLE ? vm.Global : vm.Common;
+            if (region.Table == tableName && region.RefreshSlot(buttonID) is { } slot)
+            {
+                var parent = region.IsGlobal ? GlobalGrid : CommonGrid;
+                var button = parent.Children.OfType<Grid>()
+                    .Where(grid => grid.Tag is ActionPageSnapshot page && page.Index == buttonID / 100)
+                    .SelectMany(grid => grid.Children.OfType<Button>())
+                    .FirstOrDefault(item => SlotByButton.TryGetValue(item, out var mapped) && ReferenceEquals(mapped, slot));
+                if (button != null) buttonManager.RefreshButtonDisplay(button, slot.Data, vm.ButtonSize);
+            }
             NotifyActionPageChanged(tableName);
         }
 
@@ -1153,18 +837,11 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         public void OpenActionPage(ButtonData data)
         {
-            string type = data.Data1;
-            int targetIndex = int.Parse(data.Data2);
-            if (type != GLOBAL_STYLE) OnCommonStyleChanged(type);
+            if (ViewModel is not { } vm || !int.TryParse(data.Data2, out int index)) return;
+            if (!vm.OpenActionPage(data.Data1, index)) return;
 
-            int totalPages = type == GLOBAL_STYLE ? _globalSceneCount : _commonSceneCount;
-            int? validated = ValidateAndAdjustPageIndex(targetIndex, totalPages, _loopPageFlipping);
-            if (validated == null) return;
-
-            Panel parent = type == GLOBAL_STYLE ? GlobalGrid : CommonGrid;
-            Panel buttonPanel = type == GLOBAL_STYLE ? GlobalButtonPanel : CommonButtonPanel;
-
-            ShowTargetPage(parent, type, validated.Value, buttonPanel);
+            bool isGlobal = data.Data1 == GLOBAL_STYLE;
+            RenderRegion(isGlobal ? vm.Global : vm.Common, rebuild: !isGlobal);
         }
 
         // 点击按钮打开搜索窗口
@@ -1312,7 +989,6 @@ namespace Shortpad.Windows.MainWindows
             try { cancellationTokenSource.Dispose(); } catch { }
 
             CleanUpResources();
-            CommonStyle = null;
 
             Task.Run(() =>
             {

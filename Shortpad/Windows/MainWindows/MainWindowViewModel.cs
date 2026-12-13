@@ -1,5 +1,6 @@
+using Shortpad.Database.SettingRepositories;
+using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
-using Shortpad.UI.Converters;
 using Shortpad.Database.Core;
 using System.ComponentModel;
 using System.Windows.Media;
@@ -322,40 +323,53 @@ namespace Shortpad.Windows.MainWindows
             set { _blur = value; OnPropertyChanged(nameof(Blur)); }
         }
 
-        /// <summary>
-        /// 构造函数，初始化视图模型并从数据库加载外观和行为设置。
-        /// </summary>
-        public MainWindowViewModel()
+        internal const string DefaultTable = "common";
+        internal const string GlobalTable = "_global";
+        private readonly IMainWindowDataSource _source;
+
+        public ActionRegionViewModel Global { get; }
+        public ActionRegionViewModel Common { get; }
+        private bool _loopPageFlipping;
+
+        public MainWindowViewModel(IMainWindowDataSource source, bool isDarkMode, bool isPinned, bool isLocked)
         {
-            // 加载数据库数据
-            var appearance = GetCurrentThemeAppearance();
-            if (appearance != null)
-            {
-                BackgroundImagePath = appearance.BackgroundImagePath;
-                BackgroundImageOpacity = appearance.BackgroundImageOpacity;
-                Win11CornerRadius = appearance.Win11CornerRadius;
-                BackgroundColor = appearance.BackgroundColor;
-                ButtonSize = appearance.ButtonSize;
-                ButtonGap = appearance.ButtonGap;
-                ToolbarColor = appearance.ToolbarColor;
-                BorderWidth = appearance.BorderWidth;
-                ButtonCornerRadius = appearance.ButtonCornerRadius;
-                BorderColor = appearance.BorderColor;
-                BlankButtonColor = appearance.BlankButtonColor;
-                BlankButtonMouseOverColor = appearance.BlankButtonMouseOverColor;
-                FontSize = appearance.FontSize;
-                FontWeight = UI.Converters.FontWeightConverter.IndexToFontWeight(appearance.FontWeight); // 调用FontWeightConverter
-                ActionButtonColor = appearance.ActionButtonColor;
-                ActionButtonMouseOverColor = appearance.ActionButtonMouseOverColor;
-                ShowActionButtonMouseOver = appearance.ShowActionButtonMouseOver;
-                ButtonTextColor = appearance.ButtonTextColor;
-                ToolbarIconColor = appearance.ToolbarIconColor;
-                Blur = appearance.Blur;
-            }
-            var convention = SettingDatabase.GetAllConventions()?.FirstOrDefault();
+            _source = source;
+            Global = new ActionRegionViewModel(source, true, GlobalTable);
+            Common = new ActionRegionViewModel(source, false, DefaultTable);
+            ReloadAppearance(isDarkMode);
+            ReloadConventions();
+            IsPinned = isPinned;
+            IsLocked = isLocked;
+        }
+
+        public string ResolveCommonTable(string? table) =>
+            !string.IsNullOrWhiteSpace(table) && table != GlobalTable && _source.TableExists(table) ? table : DefaultTable;
+
+        public void ReloadConventions()
+        {
+            var convention = _source.GetConventions();
             ShowAddImage = convention?.ShowAddImage ?? false;
-            IsPinned = AppStateManager.MainWindowPinned;
-            IsLocked = AppStateManager.Locked;
+            _loopPageFlipping = convention?.LoopPageFlipping ?? true;
+        }
+
+        public bool TrySwitchCommonScene(string? table)
+        {
+            if (IsLocked || string.Equals(Common.Table, table, StringComparison.Ordinal)) return false;
+            var resolved = ResolveCommonTable(table);
+            if (Common.Table == resolved) return false;
+            Common.OpenScene(resolved);
+            return true;
+        }
+
+        public bool MovePage(ActionRegionViewModel region, int direction) => region.MovePage(direction, _loopPageFlipping);
+
+        public bool OpenActionPage(string table, int index)
+        {
+            if (table == GlobalTable)
+                return Global.SelectPage(index, _loopPageFlipping);
+
+            Common.OpenScene(ResolveCommonTable(table), index, _loopPageFlipping);
+            return true;
         }
 
         /// <summary>
@@ -368,19 +382,7 @@ namespace Shortpad.Windows.MainWindows
         /// <param name="name">属性名</param>
         protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-        /// <summary>
-        /// 根据 AppStateManager.IsDarkMode 读取当前主题的外观设置
-        /// </summary>
-        private static Appearance GetCurrentThemeAppearance()
-        {
-            string themeName = AppStateManager.IsDarkMode ? "Dark" : "Light";
-            return SettingDatabase.GetAppearanceSettingsByTheme(themeName).FirstOrDefault();
-        }
-
-        /// <summary>
-        /// 直接应用指定的外观设置（供事件实时刷新）
-        /// </summary>
-        public void ApplyAppearance(Appearance appearance)
+        public void ApplyAppearance(Appearance? appearance)
         {
             if (appearance == null) return;
             BackgroundImagePath = appearance.BackgroundImagePath;
@@ -405,11 +407,21 @@ namespace Shortpad.Windows.MainWindows
             Blur = appearance.Blur;
         }
 
-        // 保留原来的 ReloadAppearance，改成调用 ApplyAppearance
-        public void ReloadAppearance()
-        {
-            var appearance = GetCurrentThemeAppearance();
-            ApplyAppearance(appearance);
-        }
+        public void ReloadAppearance(bool isDarkMode) => ApplyAppearance(_source.GetAppearance(isDarkMode));
+    }
+
+    internal sealed class MainWindowDataSource : IMainWindowDataSource
+    {
+        private readonly ButtonDatabase _buttons = new();
+        private readonly ActionPageDatabase _pages = new();
+
+        public bool TableExists(string table) => _buttons.TableExists(table);
+        public int GetPageCount(string table) => _pages.GetSceneData(table)?.SceneCount ?? 1;
+        public string? GetPageTitle(string table, int pageIndex) => _pages.GetActionPageData(table, pageIndex)?.ActionPageName;
+        public IReadOnlyDictionary<int, ButtonData> GetButtons(string table, int pageIndex) => _buttons.GetButtonDataByPage(table, pageIndex);
+        public ButtonData? GetButton(string table, int buttonId) => _buttons.GetButtonDataByID(buttonId, table);
+        public bool ShouldReturnToFirstPage(string table) => _pages.GetAutoReturnToFirstPage(table);
+        public Appearance? GetAppearance(bool isDarkMode) => AppearanceRepository.GetAppearanceSettingsByTheme(isDarkMode ? "Dark" : "Light").FirstOrDefault();
+        public Convention? GetConventions() => ConventionRepository.GetAllConventions().FirstOrDefault();
     }
 }
