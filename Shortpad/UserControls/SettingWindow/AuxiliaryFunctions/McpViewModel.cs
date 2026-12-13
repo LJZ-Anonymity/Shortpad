@@ -530,20 +530,16 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
 
                 var record = BuildSettingsRecord();
 
-                // 局域网 + 无令牌：每次启动都警告一次（开关打开即启动，语义正确）
-                if (record.AllowLanAccess && string.IsNullOrWhiteSpace(record.AccessToken))
+                // 局域网 + 无令牌：服务端会拒绝启动，这里提前拦截并给出可操作提示
+                if (McpServerManager.RequiresAccessToken(record.AllowLanAccess, record.AccessToken))
                 {
-                    var res = MessageBox.Show(
-                        "已开启「允许局域网访问」但未设置访问令牌，同网络设备可无认证调用 Shortpad。\n\n是否仍要启用？",
-                        "局域网无令牌安全警告",
-                        MessageBoxButton.YesNo,
+                    RollbackEnabled();
+                    MessageBox.Show(
+                        "开启「允许局域网访问」前必须先设置访问令牌，否则同一网络内的设备可以无需认证调用 Shortpad。\n\n请先点击「生成令牌」，再启用服务。",
+                        "需要访问令牌",
+                        MessageBoxButton.OK,
                         MessageBoxImage.Warning);
-
-                    if (res != MessageBoxResult.Yes)
-                    {
-                        RollbackEnabled();
-                        return;
-                    }
+                    return;
                 }
 
                 var options = new McpServerOptions(

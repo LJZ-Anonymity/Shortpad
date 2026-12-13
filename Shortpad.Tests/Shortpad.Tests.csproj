@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Shortpad\Shortpad.csproj" />
+    <ProjectReference Include="..\Shortpad.Mcp\Shortpad.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

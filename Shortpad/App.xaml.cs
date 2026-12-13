@@ -99,7 +99,6 @@ namespace Shortpad
             try
             {
                 var settings = McpSettingsRepository.GetSettings();
-                AppStateManager.IsMcpServerRunning = settings.IsEnabled;
 
                 // 从数据库读取后，立即初始化运行时权限快照
                 Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.SetAllowed(
@@ -111,17 +110,26 @@ namespace Shortpad
                     onCallLogged: Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.AddLog);
 
                 McpServerManager.Instance.ConfigureActionService(service);
-                if (!settings.IsEnabled) return;
 
+                if (!settings.IsEnabled)
+                {
+                    AppStateManager.IsMcpServerRunning = false;
+                    return;
+                }
+
+                // 先启动成功再标记运行中，避免启动失败后界面仍显示"运行中"
                 await McpServerManager.Instance.StartAsync(new McpServerOptions(
                     Port: settings.Port,
                     AllowLanAccess: settings.AllowLanAccess,
                     AccessToken: settings.AccessToken,
                     RateLimitPerMinute: settings.RateLimitPerMinute));
+
+                AppStateManager.IsMcpServerRunning = McpServerManager.Instance.IsRunning;
             }
             catch (Exception ex)
             {
                 AppStateManager.IsMcpServerRunning = false;
+                await McpServerManager.Instance.StopAsync();
                 System.Diagnostics.Debug.WriteLine($"MCP 启动失败: {ex}");
             }
         }
