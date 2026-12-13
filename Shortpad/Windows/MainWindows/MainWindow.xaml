@@ -45,21 +45,40 @@
         <conv:GridWidthConverter x:Key="GridWidthConverter"/>
         <conv:ThicknessConverter x:Key="ThicknessConverter"/>
 
-        <!-- 分页圆点：复用 Shortpad.UI 中已有的 ActionPageChangeButton（6×6、圆角 3、带悬停高亮）。
-             选中态由 IsSelected 驱动，初始渲染即可正确显示，无需等容器生成。 -->
+        <!-- 分页圆点：尺寸与圆角对齐 Shortpad.UI 的 ActionPageChangeButton（6×6、圆角 3）。
+             这里自定义模板而不直接复用原样式：原样式的悬停触发器要绑定 ToolbarIconColor，
+             而 ItemsControl 的项 DataContext 是格位数据，该路径解析失败会让悬停颜色来回抖动。 -->
+        <Style x:Key="ActionPageDotStyle" TargetType="Button">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Margin" Value="2.5,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="dot" Background="{TemplateBinding Background}" BorderThickness="0" CornerRadius="3"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="dot" Property="Background"
+                                        Value="{Binding DataContext.SelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.SelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="False">
+                    <Setter Property="Background" Value="{Binding DataContext.UnSelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate x:Key="ActionPageDotTemplate">
-            <Button Tag="{Binding Index}" Click="ActionPageDot_Click">
-                <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource ActionPageChangeButton}">
-                        <Setter Property="Background" Value="{Binding DataContext.UnSelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter Property="Background" Value="{Binding DataContext.SelectedBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Button.Style>
-            </Button>
+            <Button Style="{StaticResource ActionPageDotStyle}" Tag="{Binding Index}" Click="ActionPageDot_Click"/>
         </DataTemplate>
 
         <!-- 动作格位容器：只负责按 ButtonSize 设置尺寸，控件身份由数据项承担 -->
@@ -68,12 +87,13 @@
             <Setter Property="Height" Value="{Binding DataContext.ButtonSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </Style>
 
-        <!-- 动作按钮模板 -->
+        <!-- 动作按钮模板。样式里要访问窗口级设置（字号、字重、边框），
+             而 ItemsControl 的项把 DataContext 换成了格位数据，因此统一显式指向 Window。 -->
         <Style x:Key="Button" TargetType="Button">
             <Setter Property="Foreground" Value="{Binding DataContext.ButtonTextColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            <Setter Property="BorderBrush" Value="{Binding BorderColor}"/>
-            <Setter Property="FontWeight" Value="{Binding FontWeight}"/>
-            <Setter Property="FontSize" Value="{Binding FontSize}"/>
+            <Setter Property="BorderBrush" Value="{Binding DataContext.BorderColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="FontWeight" Value="{Binding DataContext.FontWeight, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="FontSize" Value="{Binding DataContext.FontSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
             <Setter Property="AllowDrop" Value="True"/>
             <Setter Property="Background">
                 <Setter.Value>
@@ -91,7 +111,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border x:Name="border" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{Binding BorderWidth, Converter={StaticResource ThicknessConverter}}" Background="{TemplateBinding Background}" CornerRadius="{Binding ButtonCornerRadius}">
+                            <Border x:Name="border" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{Binding DataContext.BorderWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ThicknessConverter}}" Background="{TemplateBinding Background}" CornerRadius="{Binding DataContext.ButtonCornerRadius, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
                             </Border>
                         </Grid>
@@ -239,47 +259,49 @@
                 <Image x:Name="BackgroundImage" Stretch="Fill" Opacity="{Binding BackgroundImageOpacity}" Width="{Binding ActualWidth, ElementName=ViewBorder}" Height="{Binding ActualHeight, ElementName=ViewBorder}" HorizontalAlignment="Left" VerticalAlignment="Top" Grid.Row="0" Grid.RowSpan="4"/>
                 <!-- 标题栏 -->
                 <Grid x:Name="TitleBarGrid" Grid.RowSpan="1" Background="{Binding ToolbarColor}">
-                    <TextBlock Text="Shortpad" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="13"/>
-                    <Button Style="{StaticResource Task}" Click="OpenSettingWindow" ToolTip="打开设置窗口" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="58,0,0,0">
-                        <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
-                            <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="/Resources/Images/Windows/window_settings.png"/>
-                            </Rectangle.OpacityMask>
-                        </Rectangle>
-                    </Button>
-                    <Button x:Name="ActionPageManager" Style="{StaticResource Task}" Click="OpenTitleMenu" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="82,0,0,0">
-                        <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
-                            <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="/Resources/Images/Buttons/button_more.png"/>
-                            </Rectangle.OpacityMask>
-                        </Rectangle>
-                    </Button>
-                    <Popup x:Name="TitlePop" PopupAnimation="Fade" Width="180" Height="70" PlacementTarget="{Binding ElementName=ActionPageManager}" AllowsTransparency="True" StaysOpen="False">
-                        <Grid>
-                            <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
-                                <Border.Effect>
-                                    <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="6" RenderingBias="Quality" ShadowDepth="1"/>
-                                </Border.Effect>
-                            </Border>
-                            <Border Background="{DynamicResource PopupSurfaceBrush}" CornerRadius="3" Margin="3" Padding="0,3">
-                                <StackPanel>
-                                    <Button Style="{StaticResource MenuButton}" ToolTip="为应用程序创建场景设置，管理动作页" Click="OpenActionPageManageWindow">
-                                        <Grid>
-                                            <ui:IconImage Source="/Resources/Images/Scenes/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                            <TextBlock Text="场景与动作" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
-                                        </Grid>
-                                    </Button>
-                                    <Rectangle Height="1" Width="176" Fill="{DynamicResource BorderBrush}" Margin="0,3"/>
-                                    <Button Style="{StaticResource MenuButton}" ToolTip="关闭Shortpad软件" Click="QuitShortpad">
-                                        <Grid>
-                                            <ui:IconImage Source="/Resources/Images/Menus/menu_quit_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                            <TextBlock Text="退出" TextAlignment="Left" Margin="26,0,0,0" FontSize="13" VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Popup>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Shortpad" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="13"/>
+                        <Button Style="{StaticResource Task}" Click="OpenSettingWindow" ToolTip="打开设置窗口" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0">
+                            <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="/Resources/Images/Windows/window_settings.png"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                        </Button>
+                        <Button x:Name="ActionPageManager" Style="{StaticResource Task}" Click="OpenTitleMenu" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="/Resources/Images/Buttons/button_more.png"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                        </Button>
+                        <Popup x:Name="TitlePop" PopupAnimation="Fade" Width="180" Height="70" PlacementTarget="{Binding ElementName=ActionPageManager}" AllowsTransparency="True" StaysOpen="False">
+                            <Grid>
+                                <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="6" RenderingBias="Quality" ShadowDepth="1"/>
+                                    </Border.Effect>
+                                </Border>
+                                <Border Background="{DynamicResource PopupSurfaceBrush}" CornerRadius="3" Margin="3" Padding="0,3">
+                                    <StackPanel>
+                                        <Button Style="{StaticResource MenuButton}" ToolTip="为应用程序创建场景设置，管理动作页" Click="OpenActionPageManageWindow">
+                                            <Grid>
+                                                <ui:IconImage Source="/Resources/Images/Scenes/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                                <TextBlock Text="场景与动作" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
+                                            </Grid>
+                                        </Button>
+                                        <Rectangle Height="1" Width="176" Fill="{DynamicResource BorderBrush}" Margin="0,3"/>
+                                        <Button Style="{StaticResource MenuButton}" ToolTip="关闭Shortpad软件" Click="QuitShortpad">
+                                            <Grid>
+                                                <ui:IconImage Source="/Resources/Images/Menus/menu_quit_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                                <TextBlock Text="退出" TextAlignment="Left" Margin="26,0,0,0" FontSize="13" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Popup>
+                    </StackPanel>
                     <Button Style="{StaticResource Task}" Click="PinShortpad" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,0">
                         <Button.ToolTip>
                             <ToolTip>

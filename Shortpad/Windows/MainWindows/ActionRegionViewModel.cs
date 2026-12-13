@@ -1,6 +1,6 @@
+using System.Collections.ObjectModel;
 using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 
 namespace Shortpad.Windows.MainWindows
@@ -19,14 +19,38 @@ namespace Shortpad.Windows.MainWindows
 
     /// <summary>
     /// 单个动作格位。实现属性通知，使模板绑定的内容与背景能随数据变化刷新。
+    /// Table / ButtonId 可变：翻页时按位置复用同一批格位对象，
+    /// 从而让 ItemsControl 复用容器而不是整体重建，避免滚动时卡顿。
     /// </summary>
-    internal sealed class ActionSlotViewModel(string table, int buttonId, int row, int column, ButtonData? data)
+    internal sealed class ActionSlotViewModel(int buttonId, int row, int column, ButtonData? data)
         : INotifyPropertyChanged
     {
         private ButtonData? _data = data;
+        private string _table = string.Empty;
+        private int _buttonId = buttonId;
 
-        public string Table { get; } = table;
-        public int ButtonId { get; } = buttonId;
+        public string Table
+        {
+            get => _table;
+            internal set
+            {
+                if (_table == value) return;
+                _table = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Table)));
+            }
+        }
+
+        public int ButtonId
+        {
+            get => _buttonId;
+            internal set
+            {
+                if (_buttonId == value) return;
+                _buttonId = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ButtonId)));
+            }
+        }
+
         public int Row { get; } = row;
         public int Column { get; } = column;
 
@@ -68,7 +92,9 @@ namespace Shortpad.Windows.MainWindows
         public event PropertyChangedEventHandler? PropertyChanged;
     }
 
-    internal sealed record ActionPageSnapshot(int Index, string Title, IReadOnlyList<ActionSlotViewModel> Slots);
+    internal sealed record ActionSlotData(int ButtonId, ButtonData? Data);
+
+    internal sealed record ActionPageSnapshot(int Index, string Title, IReadOnlyList<ActionSlotData> Slots);
 
     internal sealed class ActionRegionViewModel(IMainWindowDataSource source, bool isGlobal, string initialTable)
         : INotifyPropertyChanged
@@ -126,7 +152,10 @@ namespace Shortpad.Windows.MainWindows
         {
             if (!_pages.TryGetValue(buttonId / 100, out var page)) return null;
 
-            var slot = page.Slots.FirstOrDefault(item => item.ButtonId == buttonId);
+            // 快照是历史数据，实时对象在 Slots 里；按当前页决定是否命中
+            if (page.Index != PageIndex) return null;
+
+            var slot = Slots.FirstOrDefault(item => item.ButtonId == buttonId);
             if (slot != null)
                 slot.Data = source.GetButton(Table, buttonId);
 
@@ -151,14 +180,33 @@ namespace Shortpad.Windows.MainWindows
 
         /// <summary>
         /// 切换当前页并把格位同步到绑定集合。
-        /// 只更新集合内容而不替换集合实例，避免 ItemsControl 整体重建。
+        /// 集合长度固定，按位置原地更新每个格位的字段：
+        /// 容器因此可以复用，翻页不会重建整套控件。
         /// </summary>
         private void SetCurrentPage(ActionPageSnapshot page)
         {
             CurrentPage = page;
 
-            Slots.Clear();
-            foreach (var slot in page.Slots) Slots.Add(slot);
+            if (Slots.Count != page.Slots.Count)
+            {
+                Slots.Clear();
+                for (int i = 0; i < page.Slots.Count; i++)
+                {
+                    var cell = page.Slots[i];
+                    Slots.Add(new ActionSlotViewModel(cell.ButtonId, i / Columns, i % Columns, cell.Data));
+                }
+            }
+            else
+            {
+                for (int i = 0; i < page.Slots.Count; i++)
+                {
+                    var cell = page.Slots[i];
+                    var slot = Slots[i];
+                    slot.Table = Table;
+                    slot.ButtonId = cell.ButtonId;
+                    slot.Data = cell.Data;
+                }
+            }
 
             RaisePropertyChanged(nameof(CurrentPage));
             RaisePropertyChanged(nameof(PageIndex));
@@ -186,14 +234,14 @@ namespace Shortpad.Windows.MainWindows
         private ActionPageSnapshot LoadPage(string table, int index)
         {
             var data = source.GetButtons(table, index);
-            var slots = new ActionSlotViewModel[Rows * Columns];
+            var slots = new ActionSlotData[Rows * Columns];
             for (int row = 0; row < Rows; row++)
             {
                 for (int column = 0; column < Columns; column++)
                 {
                     int id = index * 100 + (row + 1) * 10 + column + 1;
                     data.TryGetValue(id, out var button);
-                    slots[row * Columns + column] = new ActionSlotViewModel(table, id, row, column, button);
+                    slots[row * Columns + column] = new ActionSlotData(id, button);
                 }
             }
 

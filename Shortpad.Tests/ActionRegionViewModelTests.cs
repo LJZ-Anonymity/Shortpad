@@ -201,6 +201,59 @@ public class ActionRegionViewModelTests
     }
 
     [Fact]
+    public void Slots_ReuseSameInstances_WhenPaging()
+    {
+        var data = new FakeDataSource { PageCount = 3 };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "第一页" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        var firstBefore = vm.Common.Slots[0];
+        vm.Common.SelectPage(1);
+
+        // 翻页复用同一批格位对象，容器才能复用，滚动才不会卡顿
+        Assert.Same(firstBefore, vm.Common.Slots[0]);
+        Assert.Equal(111, firstBefore.ButtonId);
+        Assert.Equal("第二页", firstBefore.Data?.Title);
+    }
+
+    [Fact]
+    public void RefreshSlot_UpdatesReusedInstance_AfterPaging()
+    {
+        var data = new FakeDataSource { PageCount = 2 };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "旧" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        var slot = vm.Common.Slots[0];
+        vm.Common.SelectPage(1);
+
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "新" };
+        vm.Common.RefreshSlot(111);
+
+        // 复用的格位对象必须仍然能被刷新到
+        Assert.Equal("新", slot.Data?.Title);
+    }
+
+    [Fact]
+    public void RefreshSlot_IgnoresOtherPage()
+    {
+        var data = new FakeDataSource { PageCount = 2 };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "第一页" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        // 当前页为第 0 页，刷新第 1 页的格位不应命中
+        Assert.Null(vm.Common.RefreshSlot(111));
+    }
+
+    [Fact]
     public void Pages_CollectionMatchesPageCountAndHidesForSinglePage()
     {
         var single = new FakeDataSource { PageCount = 1 };
