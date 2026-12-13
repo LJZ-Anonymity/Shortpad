@@ -16,6 +16,8 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 主工程含 COM 引用，必须使用 Visual Studio 版 MSBuild；
+      # setup-msbuild 会把 msbuild 加入 PATH，与下面的 /t:Restore 共用同一个工具链。
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
@@ -24,14 +26,14 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Restore NuGet packages
-        run: nuget restore Shortpad.sln
+      # 项目均为 SDK 风格，还原与构建用同一套 MSBuild，避免 nuget.exe 与 MSBuild 版本不一致
+      - name: Restore
+        run: msbuild Shortpad.sln /t:Restore /p:Configuration=Release
 
-      # 主工程含 COM 引用，必须用 .NET Framework 版 MSBuild 构建
-      - name: Build with MSBuild
+      - name: Build
         run: msbuild Shortpad.sln /p:Configuration=Release
 
-      # 分页规则与数据库升级的安全网测试（使用临时目录，不接触真实数据）
+      # 测试在临时目录内运行，不接触用户数据
       - name: Run tests
         run: >
           dotnet test Shortpad.Tests\Shortpad.Tests.csproj
