@@ -120,13 +120,33 @@ namespace Shortpad.Managers
             if (SourceButton == null) return;
             int buttonID1 = ControlNameHelper.ParseButtonId(SourceButton);
             int buttonID2 = ControlNameHelper.ParseButtonId(targetButton);
-            db2.ExchangeButtonID(buttonID1, buttonID2, tableName1, tableName2);
+
+            // Ctrl 拖拽 = 复制，普通拖拽 = 移动或交换
+            bool copy = Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl);
+            if (!db2.ExchangeButtonID(buttonID1, tableName1, buttonID2, tableName2, copy))
+            {
+                // 覆盖被拒绝或源格位为空：数据库未改动，界面也不应刷新
+                if (copy)
+                {
+                    var toast = new ToastManager();
+                    toast.Show("目标位置已有动作，不可再添加新动作。", ToastType.Error);
+                }
+
+                SourceButton = null;
+                return;
+            }
+
             var sourceData = SourceButton.Tag as ButtonData;
             var targetData = targetButton.Tag as ButtonData;
 
-            if (!(Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl)))
+            if (copy)
+                RefreshButtonDisplay(targetButton, sourceData, buttonSize, titleMaxWidth); // 源动作保留，只刷新目标
+            else
+            {
                 RefreshButtonDisplay(SourceButton, targetData, buttonSize, titleMaxWidth);
-            RefreshButtonDisplay(targetButton, sourceData, buttonSize, titleMaxWidth);
+                RefreshButtonDisplay(targetButton, sourceData, buttonSize, titleMaxWidth);
+            }
+
             SourceButton = null;
 
             AppStateManager.NotifyActionPageChanged(tableName1);

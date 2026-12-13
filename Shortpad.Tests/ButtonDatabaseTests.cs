@@ -1,0 +1,177 @@
+using Shortpad.Contracts.Models;
+using Shortpad.Database.Core;
+using System.Data.SQLite;
+using System.IO;
+using Xunit;
+
+namespace Shortpad.Tests;
+
+/// <summary>
+/// 动作写入的原子性测试。数据库位于临时目录，不接触用户数据。
+/// </summary>
+public sealed class ButtonDatabaseTests : IDisposable
+{
+    private const string Table = "common";
+    private readonly string _folder = Path.Combine(
+        Path.GetTempPath(), "shortpad-tests", Guid.NewGuid().ToString("N"));
+
+    public ButtonDatabaseTests()
+    {
+        Directory.CreateDirectory(_folder);
+
+        // 兜底保护：路径未指向临时目录时立即失败，避免污染用户数据
+        string root = Shortpad.Helpers.Platform.AppPathHelper.AppDataRoot;
+        if (!root.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"测试数据根目录不在临时目录内，已中止：{root}。请确认测试输出目录下存在指向临时目录的 settings.ini。");
+        }
+    }
+
+    public void Dispose()
+    {
+        SQLiteConnection.ClearAllPools();
+
+        // ButtonDatabase 会把库放到 AppPathHelper 的目录下，用完必须清掉，避免用例间互相影响
+        string dbFolder = Shortpad.Helpers.Platform.AppPathHelper.DatabaseFolder;
+        try { if (Directory.Exists(dbFolder)) Directory.Delete(dbFolder, recursive: true); } catch { }
+        try { Directory.Delete(_folder, recursive: true); } catch { }
+    }
+
+    [Fact]
+    public void ExchangeButtonID_SwapsBothSlots_WhenTargetOccupied()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "源动作");
+        Insert(db, 101, "目标动作");
+
+        Assert.True(db.ExchangeButtonID(100, Table, 101, Table, copy: false));
+
+        Assert.Equal("目标动作", Read("common", 100)?.Title);
+        Assert.Equal("源动作", Read("common", 101)?.Title);
+    }
+
+    [Fact]
+    public void ExchangeButtonID_CopiesAndKeepsSource_WithCtrlDrag()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "源动作");
+
+        Assert.True(db.ExchangeButtonID(100, Table, 105, Table, copy: true));
+
+        Assert.Equal("源动作", Read("common", 100)?.Title); // 源动作保留
+        Assert.Equal("源动作", Read("common", 105)?.Title);
+    }
+
+    [Fact]
+    public void ExchangeButtonID_RefusesToOverwrite_WhenCopying()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "源动作");
+        Insert(db, 101, "目标动作");
+
+        Assert.False(db.ExchangeButtonID(100, Table, 101, Table, copy: true));
+
+        // 拒绝覆盖时两格都必须保持原样
+        Assert.Equal("源动作", Read("common", 100)?.Title);
+        Assert.Equal("目标动作", Read("common", 101)?.Title);
+    }
+
+    [Fact]
+    public void ExchangeButtonID_MovesIntoSeparateTable()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "源动作");
+        Insert(db, 101, "目标动作");
+
+        Assert.True(db.ExchangeButtonID(100, Table, 101, Table, copy: false));
+        Assert.Equal("目标动作", Read("common", 100)?.Title);
+
+        Assert.True(db.ExchangeButtonID(100, Table, 110, Table, copy: false));
+        Assert.Null(Read("common", 100));
+        Assert.Equal("目标动作", Read("common", 110)?.Title);
+    }
+
+    [Fact]
+    public void ExchangeButtonID_FillsEmptySlot()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "源动作");
+
+        Assert.True(db.ExchangeButtonID(100, Table, 105, Table, copy: false));
+
+        Assert.Null(Read("common", 100));
+        Assert.Equal("源动作", Read("common", 105)?.Title);
+    }
+
+    [Fact]
+    public void ExchangeButtonID_ReturnsFalse_WhenSourceIsEmpty()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 101, "目标动作");
+
+        // 以前这里会因空引用抛异常，现在应安静返回 false 且不改动数据
+        Assert.False(db.ExchangeButtonID(100, Table, 101, Table, copy: false));
+        Assert.Equal("目标动作", Read("common", 101)?.Title);
+    }
+
+    [Fact]
+    public void ExchangeButtonID_KeepsIdsStable_AfterSwap()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "A");
+        Insert(db, 101, "B");
+        Insert(db, 102, "C");
+
+        Assert.True(db.ExchangeButtonID(100, Table, 101, Table, copy: false));
+
+        Assert.Equal(new[] { 100, 101, 102 }, ReadAllIds());
+    }
+
+    [Fact]
+    public void DeleteAction_RemovesOnlyRequestedAction()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "保留");
+        Insert(db, 101, "删除");
+
+        db.DeleteAction(101, Table);
+
+        Assert.Equal("保留", Read("common", 100)?.Title);
+        Assert.Null(Read("common", 101));
+    }
+
+    private ButtonDatabase CreateDatabase()
+    {
+        string path = Path.Combine(_folder, "Button.db");
+        SQLiteConnection.CreateFile(path);
+
+        var db = new ButtonDatabase();
+        return db;
+    }
+
+    private static ButtonData Insert(ButtonDatabase db, int buttonId, string title)
+    {
+        var data = new ButtonData
+        {
+            ButtonID = buttonId,
+            Title = title,
+            ActionType = ActionType.OpenFile,
+            CreateTime = DateTime.Now,
+            LatestEditTime = DateTime.Now,
+            UsedTimes = 0
+        };
+        db.UpdateAction(data, Table);
+
+        // 先确认写入真的落到库里，避免后续断言因空库而"假通过"
+        var written = db.GetButtonDataByID(buttonId, Table);
+        Assert.True(written != null, $"写入未生效：{Table}.{buttonId} 读回为空");
+        Assert.Equal(title, written!.Title); // 确认两条数据没有被写进同一行
+        return data;
+    }
+
+    private ButtonData? Read(string tableName, int buttonId) => new ButtonDatabase().GetButtonDataByID(buttonId, tableName);
+
+    private IEnumerable<int> ReadAllIds()
+        => new ButtonDatabase().GetButtonDataByTableName(Table).Select(b => b.ButtonID).OrderBy(id => id);
+}

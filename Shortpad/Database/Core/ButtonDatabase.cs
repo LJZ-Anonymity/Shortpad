@@ -109,25 +109,9 @@ namespace Shortpad.Database.Core
         {
             using var connection = OpenConnection();
             using var transaction = connection.BeginTransaction();
-            string quotedTable = QuoteIdentifier(tableName);
-            string query = $@"INSERT OR REPLACE INTO {quotedTable}
-                (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes)
-                VALUES 
-                (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes)";
-            using var command = new SQLiteCommand(query, connection);
-            command.Parameters.AddWithValue("@ButtonID", buttonData.ButtonID);
-            command.Parameters.AddWithValue("@Title", buttonData.Title);
-            command.Parameters.AddWithValue("@Location", buttonData.Location);
-            command.Parameters.AddWithValue("@ImagePath", buttonData.ImagePath);
-            command.Parameters.AddWithValue("@Data1", buttonData.Data1 ?? "");
-            command.Parameters.AddWithValue("@Data2", buttonData.Data2 ?? "");
-            command.Parameters.AddWithValue("@Data3", buttonData.Data3 ?? "");
-            command.Parameters.AddWithValue("@Description", buttonData.Description);
-            command.Parameters.AddWithValue("@CreateTime", buttonData.CreateTime);
-            command.Parameters.AddWithValue("@LatestEditTime", DateTime.Now);
-            command.Parameters.AddWithValue("@ActionType", buttonData.ActionType);
-            command.Parameters.AddWithValue("@UsedTimes", buttonData.UsedTimes);
-            command.ExecuteNonQuery();
+
+            buttonData.LatestEditTime = DateTime.Now;
+            UtilityInsertOrReplace(connection, transaction, buttonData, tableName);
             transaction.Commit();
 
             ActionPageDatabase db3 = new();
@@ -221,75 +205,113 @@ namespace Shortpad.Database.Core
         /// <param name="buttonID">要删除的动作ID</param>
         public void DeleteAction(int buttonID, string tableName, SQLiteConnection connection = null)
         {
-            if (connection == null) connection = OpenConnection();
+            using var ownedConnection = connection == null ? OpenConnection() : null;
+            connection ??= ownedConnection!;
+
             using var transaction = connection.BeginTransaction();
-            string quotedTable = QuoteIdentifier(tableName);
-            using var command = new SQLiteCommand($@"DELETE FROM {quotedTable} WHERE ButtonID = @ButtonID", connection);
-            command.Parameters.AddWithValue("@ButtonID", buttonID);
-            command.ExecuteNonQuery();
+            DeleteAction(buttonID, tableName, connection, transaction, updatePageTime: false);
             transaction.Commit();
 
-            ActionPageDatabase db3 = new();
+            var db3 = new ActionPageDatabase();
             db3.UpdateActionPageLastEditTime(tableName, buttonID / 100);
         }
 
         /// <summary>
-        /// 根据不同情况更改 Button 数据库
+        /// 在调用方的事务内删除动作，不自行提交，也不刷新动作页时间戳。
         /// </summary>
-        /// <param name="buttonID1"> ButtonID1 </param>
-        /// <param name="buttonID2"> ButtonID2 </param>
-        public void ExchangeButtonID(int buttonID1, int buttonID2, string tableName1, string tableName2)
+        private void DeleteAction(int buttonID, string tableName, SQLiteConnection connection,
+            SQLiteTransaction transaction, bool updatePageTime)
         {
-            bool isCtrlPressed = Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl); // 判断是否按下了 Ctrl 键
-            using var connection = OpenConnection(); // 打开连接
-            var data1 = GetButtonDataByID(buttonID1, tableName1); // 获取 ButtonID1 的数据
-            var data2 = GetButtonDataByID(buttonID2, tableName2); // 获取 ButtonID2 的数据
-            ButtonData newButtonData1 = new ButtonData
-            {
-                ButtonID = buttonID2,
-                Title = data1.Title,
-                Location = data1.Location,
-                ImagePath = data1.ImagePath,
-                Data1 = data1.Data1,
-                Data2 = data1.Data2,
-                Data3 = data1.Data3,
-                Description = data1.Description,
-                CreateTime = data1.CreateTime,
-                LatestEditTime = data1.LatestEditTime,
-                ActionType = data1.ActionType,
-                UsedTimes = data1.UsedTimes
-            }; // 构造新的 ButtonData
-            ButtonData newButtonData2 = new(); // 构造新的 ButtonData
-            if (!isCtrlPressed)
-                DeleteAction(buttonID1, tableName1); // 删除 ButtonID1
-            if (data2 != null)
-            {
-                if (isCtrlPressed)
-                {
-                    var toast = new ToastManager(); // 实例化 ToastManager
-                    toast.Show("目标位置已有动作，不可再添加新动作。", ToastType.Error); // 显示提示
-                    return; // 退出函数
-                }
-                else
-                {
-                    newButtonData2.ButtonID = buttonID1; // 新的 ButtonID
-                    newButtonData2.Title = data2.Title;
-                    newButtonData2.Location = data2.Location;
-                    newButtonData2.ImagePath = data2.ImagePath;
-                    newButtonData2.Data1 = data2.Data1;
-                    newButtonData2.Data2 = data2.Data2;
-                    newButtonData2.Data3 = data2.Data3;
-                    newButtonData2.Description = data2.Description;
-                    newButtonData2.CreateTime = data2.CreateTime;
-                    newButtonData2.LatestEditTime = data2.LatestEditTime;
-                    newButtonData2.ActionType = data2.ActionType;
-                    newButtonData2.UsedTimes = data2.UsedTimes;
+            string quotedTable = QuoteIdentifier(tableName);
+            using var command = new SQLiteCommand(
+                $"DELETE FROM {quotedTable} WHERE ButtonID = @ButtonID", connection, transaction);
+            command.Parameters.AddWithValue("@ButtonID", buttonID);
+            command.ExecuteNonQuery();
 
-                    DeleteAction(buttonID2, tableName2); // 删除 ButtonID2
-                    UpdateAction(newButtonData2, tableName1); // 更新 ButtonID2 到 ButtonID1
-                }
+            if (updatePageTime)
+            {
+                var db3 = new ActionPageDatabase();
+                db3.UpdateActionPageLastEditTime(tableName, buttonID / 100);
             }
-            UpdateAction(newButtonData1, tableName2); // 更新 ButtonID1 到 ButtonID2
+        }
+
+        /// <summary>
+        /// 在动作之间移动、交换或复制。
+        /// <para>普通拖拽：源与目标互换，目标为空则直接移动。</para>
+        /// <para>Ctrl 拖拽（<paramref name="copy"/>=true）：保留源动作；目标已有动作时拒绝并返回 false。</para>
+        /// 所有写入在同一个事务里完成，失败不会留下半交换的状态。
+        /// </summary>
+        /// <param name="buttonID1"> 源动作 ID </param>
+        /// <param name="tableName1"> 源表名 </param>
+        /// <param name="buttonID2"> 目标动作 ID </param>
+        /// <param name="tableName2"> 目标表名 </param>
+        /// <param name="copy"> true 表示复制（Ctrl 拖拽），false 表示移动或交换 </param>
+        /// <returns> 是否发生了改动；拒绝覆盖或源为空时返回 false </returns>
+        public bool ExchangeButtonID(int buttonID1, string tableName1, int buttonID2, string tableName2, bool copy)
+        {
+            var data1 = GetButtonDataByID(buttonID1, tableName1);
+            if (data1 == null) return false; // 源格位为空，没有可移动的内容
+
+            var data2 = GetButtonDataByID(buttonID2, tableName2);
+            bool targetOccupied = data2 != null;
+
+            // 复制不允许覆盖已有动作，保持原样让调用方提示用户
+            if (copy && targetOccupied) return false;
+
+            using var connection = OpenConnection();
+            using var transaction = connection.BeginTransaction();
+
+            // 先删源，避免与目标 ID 冲突（同表交换时两者 ID 会互换）
+            if (!copy)
+                DeleteAction(buttonID1, tableName1, connection, transaction, updatePageTime: false);
+
+            if (targetOccupied && !copy)
+            {
+                DeleteAction(buttonID2, tableName2, connection, transaction, updatePageTime: false);
+                data2!.ButtonID = buttonID1;
+                data2.LatestEditTime = DateTime.Now;
+                UtilityInsertOrReplace(connection, transaction, data2, tableName1);
+            }
+
+            data1.ButtonID = buttonID2;
+            data1.LatestEditTime = DateTime.Now;
+            UtilityInsertOrReplace(connection, transaction, data1, tableName2);
+
+            transaction.Commit();
+
+            // 事务提交后再刷新动作页时间戳，避免把无关的库写进同一事务
+            var db3 = new ActionPageDatabase();
+            db3.UpdateActionPageLastEditTime(tableName2, buttonID2 / 100);
+            if (tableName1 != tableName2 || buttonID1 / 100 != buttonID2 / 100)
+                db3.UpdateActionPageLastEditTime(tableName1, buttonID1 / 100);
+
+            return true;
+        }
+
+        /// <summary>
+        /// 在给定事务内写入动作数据，供交换等需要原子性的流程复用。
+        /// </summary>
+        private static void UtilityInsertOrReplace(SQLiteConnection connection, SQLiteTransaction transaction, ButtonData buttonData, string tableName)
+        {
+            string quotedTable = QuoteIdentifier(tableName);
+            string query = $@"INSERT OR REPLACE INTO {quotedTable}
+                (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes)
+                VALUES
+                (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes)";
+            using var command = new SQLiteCommand(query, connection, transaction);
+            command.Parameters.AddWithValue("@ButtonID", buttonData.ButtonID);
+            command.Parameters.AddWithValue("@Title", buttonData.Title);
+            command.Parameters.AddWithValue("@Location", buttonData.Location);
+            command.Parameters.AddWithValue("@ImagePath", buttonData.ImagePath);
+            command.Parameters.AddWithValue("@Data1", buttonData.Data1 ?? "");
+            command.Parameters.AddWithValue("@Data2", buttonData.Data2 ?? "");
+            command.Parameters.AddWithValue("@Data3", buttonData.Data3 ?? "");
+            command.Parameters.AddWithValue("@Description", buttonData.Description);
+            command.Parameters.AddWithValue("@CreateTime", buttonData.CreateTime);
+            command.Parameters.AddWithValue("@LatestEditTime", buttonData.LatestEditTime);
+            command.Parameters.AddWithValue("@ActionType", buttonData.ActionType);
+            command.Parameters.AddWithValue("@UsedTimes", buttonData.UsedTimes);
+            command.ExecuteNonQuery();
         }
 
         /// <summary>
