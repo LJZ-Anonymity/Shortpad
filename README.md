@@ -10,7 +10,7 @@
 
 ## 项目简介
 
-Shortpad 是一个基于 WPF（.NET 8）开发的 Windows 桌面工具。通过键鼠快捷键呼出一个按钮面板，每个按钮可以绑定一个动作，例如打开程序、文件或文件夹、运行程序，或运行扩展程序。
+Shortpad 是一个基于 WPF（.NET 10）开发的 Windows 桌面工具。通过键鼠快捷键呼出一个按钮面板，每个按钮可以绑定一个动作，例如打开程序、文件或文件夹、运行程序，或运行扩展程序。
 
 本项目是独立开发的学习项目，交互思路参考了 Quicker 这类快捷操作工具。
 
@@ -37,8 +37,16 @@ Shortpad 是一个基于 WPF（.NET 8）开发的 Windows 桌面工具。通过�
 
 ---
 
-## 声明
+## 开发
 
+- 开发环境：.NET 10 SDK + Visual Studio（含 WPF 与 COM 引用支持）。
+- 构建：`msbuild Shortpad.sln /p:Configuration=Release`。主工程含 COM 引用，`dotnet build` 会失败。
+- 测试：`dotnet test Shortpad.Tests\Shortpad.Tests.csproj --configuration Release --no-build`。
+- 跨进程协议与兼容承诺见 [CONTRACTS.md](CONTRACTS.md)。
+
+---
+
+## 声明
 - 本项目与 Quicker 官方及其他第三方无关，未获得其授权，也不是其官方版本或分支。
 - 项目中的图标和界面素材均为自行绘制或来自开源图标库，部分图标来自 [Lucide](https://lucide.dev)（ISC 许可），其余第三方图标来源详见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 - 本项目为个人学习项目，按"现状"提供，不提供任何担保。使用过程中产生的任何问题，作者不承担责任。
