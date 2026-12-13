@@ -9,6 +9,12 @@ namespace Shortpad.Database.Core
     public static class SettingDatabase
     {
         /// <summary>
+        /// 本次进程是否新建了 Setting.db。升级逻辑据此区分首次安装与历史库，
+        /// 避免对刚建好的空库误跑历史迁移。
+        /// </summary>
+        public static bool WasCreatedThisRun { get; private set; }
+
+        /// <summary>
         /// 打开数据库连接
         /// </summary>
         public static SQLiteConnection OpenConnection() => DatabaseHelper.OpenConnection("Setting.db");
@@ -20,6 +26,7 @@ namespace Shortpad.Database.Core
             if (!File.Exists(dbFilePath))
             {
                 SQLiteConnection.CreateFile(dbFilePath); // 创建数据库文件
+                WasCreatedThisRun = true;
                 ConventionRepository.EnsureInitialized(); // 初始化 Convention 表
                 OpenMainWindowRepository.EnsureInitialized(); // 初始化 OpenMainWindow 表
                 BlacklistRepository.EnsureBlacklistInitialized(); // 初始化 Blacklist 表
