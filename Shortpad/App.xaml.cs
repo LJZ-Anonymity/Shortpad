@@ -105,12 +105,15 @@ namespace Shortpad
             {
                 InitializeAppDirectories(); // 初始化应用程序目录
 
-                // 数据库必须先于任何依赖它的初始化完成校验：
-                // MessageWindow 等 UI 会触发 AppStateManager 静态初始化并读取数据库，
-                // 若库已损坏，先弹窗只会得到 TypeInitializationException 而非可读的失败原因。
+                // 单实例检测必须最先执行，且不能用任何依赖主题或数据库的 UI：
+                // 否则第二个实例会在提示"已在运行"之前就去跑数据库升级。
+                if (!EnsureSingleInstance()) return;
+
+                // 数据库校验要早于依赖它的初始化：MessageWindow 等 UI 会触发
+                // AppStateManager 静态初始化并读取数据库，若库已损坏，先弹窗只会
+                // 得到 TypeInitializationException 而非可读的失败原因。
                 CheckAndUpdateDatabase(); // 检查并升级数据库
 
-                EnsureSingleInstance(); // 确保单例运行
                 RestoreGlobalFontFamilyFromDatabase(); // 恢复全局字体设置
                 ApplyDefaultWindowStyle();
                 InitializeMainWindow();
@@ -184,23 +187,27 @@ namespace Shortpad
         private void InitializeAppDirectories() => AppPathHelper.EnsureAllDirectoriesExist();
 
         /// <summary>
-        /// 互斥锁，确保单例运行
+        /// 互斥锁，确保单例运行。
+        /// 仅在当前进程是新实例时返回 true；已有实例时提示并退出，返回 false。
         /// </summary>
-        private void EnsureSingleInstance()
+        private bool EnsureSingleInstance()
         {
             string mutexName = VersionHelper.CurrentVersion; // 互斥锁唯一标识
             bool isNewInstance = SingleInstanceManager.CheckForOtherInstances(mutexName, out _); // 检查是否是新实例
-            if (!isNewInstance)
-            {
-                // 用系统消息框而不是 MessageWindow：后者会触发主题与数据库初始化，
-                // 在数据库异常时反而掩盖真正的问题。
-                MessageBox.Show(
-                    "Shortpad 已经在运行，不能启动多个实例。",
-                    "Shortpad",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-                Environment.Exit(0);
-            }
+            if (isNewInstance) return true;
+
+            AppLog.Warn("检测到已有实例在运行，当前实例退出");
+
+            // 用系统消息框而不是 MessageWindow：后者会触发主题与数据库初始化，
+            // 在数据库异常时反而掩盖真正的问题。
+            MessageBox.Show(
+                "Shortpad 已经在运行，不能启动多个实例。",
+                "Shortpad",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+
+            Environment.Exit(0);
+            return false;
         }
 
         /// <summary>
