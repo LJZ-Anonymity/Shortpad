@@ -302,7 +302,12 @@ namespace Shortpad
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     win.PrewarmFirstShow(); // 付掉首次 Show 的成本
                 }
-                catch { AppStateManager.MainWindowInstance = null; }
+                catch (Exception ex)
+                {
+                    AppStateManager.MainWindowInstance = null;
+                    // 这里静默失败会让主窗存在但不可见，必须记录才能定位
+                    AppLog.Error("主窗口初始化失败", ex);
+                }
 
                 var idle = Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task;
                 await Task.WhenAny(idle, Task.Delay(1500));

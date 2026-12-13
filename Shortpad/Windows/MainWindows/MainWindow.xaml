@@ -44,6 +44,35 @@
         <conv:FontWeightConverter x:Key="FontWeightConverter"/>
         <conv:GridWidthConverter x:Key="GridWidthConverter"/>
         <conv:ThicknessConverter x:Key="ThicknessConverter"/>
+
+        <!-- 分页圆点样式：原先由代码直接创建裸 Button，这里显式定义外观 -->
+        <Style x:Key="ActionPageDotStyle" TargetType="Button">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Ellipse Fill="{TemplateBinding Background}" Width="8" Height="8"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 分页圆点：选中状态由所在区域的 PageIndex 决定 -->
+        <DataTemplate x:Key="ActionPageDotTemplate">
+            <Button Style="{StaticResource ActionPageDotStyle}" Tag="{Binding Index}" Click="ActionPageDot_Click"/>
+        </DataTemplate>
+
+        <!-- 动作格位容器：只负责按 ButtonSize 设置尺寸，控件身份由数据项承担 -->
+        <Style x:Key="ActionSlotContainerStyle" TargetType="ContentPresenter">
+            <Setter Property="Width" Value="{Binding DataContext.ButtonSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="Height" Value="{Binding DataContext.ButtonSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        </Style>
+
         <!-- 动作按钮模板 -->
         <Style x:Key="Button" TargetType="Button">
             <Setter Property="Foreground" Value="{Binding DataContext.ButtonTextColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
@@ -75,6 +104,22 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 动作格位模板：必须定义在 Button 样式之后，StaticResource 按声明顺序解析 -->
+        <DataTemplate x:Key="ActionSlotTemplate">
+            <Button Style="{StaticResource Button}"
+                    Loaded="ActionSlot_Loaded"
+                    Click="DoAction"
+                    Drop="Button_Drop"
+                    PreviewDragOver="Button_PreviewDragOver"
+                    MouseRightButtonDown="OpenCreatActionMenu"
+                    PreviewMouseMove="Button_PreviewMouseMove"
+                    PreviewMouseLeftButtonUp="Button_PreviewMouseLeftButtonUp"
+                    PreviewMouseLeftButtonDown="Button_PreviewMouseLeftButtonDown"
+                    MouseEnter="Button_MouseEnter"
+                    MouseLeave="Button_MouseLeave"/>
+        </DataTemplate>
+
         <!-- 标题栏Button -->
         <Style x:Key="Task" TargetType="Button">
             <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -279,26 +324,45 @@
                         </Rectangle>
                     </Button>
                 </Grid>
-                <!-- 全局动作 -->
-                <Grid x:Name="GlobalGrid" VerticalAlignment="Top" HorizontalAlignment="Center" Grid.Row="1" MouseWheel="GlobalGrid_MouseWheel">
-                    <Grid.Height>
+                <!-- 全局动作：格位内容由模板绑定生成，视图侧不再手动创建控件 -->
+                <ItemsControl x:Name="GlobalGrid" ItemsSource="{Binding Global.Slots}" ItemTemplate="{StaticResource ActionSlotTemplate}"
+                              ItemContainerStyle="{StaticResource ActionSlotContainerStyle}"
+                              VerticalAlignment="Top" HorizontalAlignment="Center" Grid.Row="1" MouseWheel="GlobalGrid_MouseWheel">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="3" Columns="4"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Height>
                         <MultiBinding Converter="{StaticResource GridHeightConverter}" ConverterParameter="3">
                             <Binding Path="ButtonSize"/>
                             <Binding Path="ButtonGap"/>
                         </MultiBinding>
-                    </Grid.Height>
-                    <Grid.Width>
+                    </ItemsControl.Height>
+                    <ItemsControl.Width>
                         <MultiBinding Converter="{StaticResource GridWidthConverter}" ConverterParameter="4">
                             <Binding Path="ButtonSize"/>
                             <Binding Path="ButtonGap"/>
                         </MultiBinding>
-                    </Grid.Width>
-                </Grid>
+                    </ItemsControl.Width>
+                </ItemsControl>
                 <!-- 功能栏 -->
                 <Grid x:Name="FunctionBarGrid" VerticalAlignment="Center" Height="25" Grid.Row="2" Background="{Binding ToolbarColor}">
                     <TextBlock x:Name="CommonTextBlock" Text="默认" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}" TextAlignment="Center" MouseDown="CommonTextBlock_MouseDown" Margin="10,0" Cursor="Hand"/>
-                    <StackPanel x:Name="GlobalButtonPanel" Margin="77.6,0,77.6,13" Orientation="Horizontal" HorizontalAlignment="Center"/>
-                    <StackPanel x:Name="CommonButtonPanel" Margin="0,13,0,0" Orientation="Horizontal" HorizontalAlignment="Center"/>
+                    <ItemsControl x:Name="GlobalButtonPanel" ItemsSource="{Binding Global.Pages}" ItemTemplate="{StaticResource ActionPageDotTemplate}" Margin="77.6,0,77.6,13" HorizontalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <ItemsControl x:Name="CommonButtonPanel" ItemsSource="{Binding Common.Pages}" ItemTemplate="{StaticResource ActionPageDotTemplate}" Margin="0,13,0,0" HorizontalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
                     <Button x:Name="SearchButton" HorizontalAlignment="Right" Margin="0,0,58,0" Style="{StaticResource Task}" Click="SearchButton_Click" ToolTip="搜索">
                         <ui:IconImage Source="/Resources/Images/Buttons/button_search.png" Color="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </Button>
@@ -334,20 +398,27 @@
                     </Button>
                 </Grid>
                 <!-- 通用动作 -->
-                <Grid x:Name="CommonGrid" HorizontalAlignment="Left" VerticalAlignment="Top" Grid.Row="3" MouseWheel="CommonGrid_MouseWheel">
-                    <Grid.Height>
+                <ItemsControl x:Name="CommonGrid" ItemsSource="{Binding Common.Slots}" ItemTemplate="{StaticResource ActionSlotTemplate}"
+                              ItemContainerStyle="{StaticResource ActionSlotContainerStyle}"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" Grid.Row="3" MouseWheel="CommonGrid_MouseWheel">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="4" Columns="4"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Height>
                         <MultiBinding Converter="{StaticResource GridHeightConverter}" ConverterParameter="4">
                             <Binding Path="ButtonSize"/>
                             <Binding Path="ButtonGap"/>
                         </MultiBinding>
-                    </Grid.Height>
-                    <Grid.Width>
+                    </ItemsControl.Height>
+                    <ItemsControl.Width>
                         <MultiBinding Converter="{StaticResource GridWidthConverter}" ConverterParameter="4">
                             <Binding Path="ButtonSize"/>
                             <Binding Path="ButtonGap"/>
                         </MultiBinding>
-                    </Grid.Width>
-                </Grid>
+                    </ItemsControl.Width>
+                </ItemsControl>
             </Grid>
         </Border>
     </Grid>

@@ -148,11 +148,76 @@ public class ActionRegionViewModelTests
         Assert.Null(vm.Common.RefreshSlot(111)); // 属于第 1 页，不在当前页缓存中
     }
 
+    [Fact]
+    public void Slots_CollectionTracksCurrentPageAndContent()
+    {
+        var data = new FakeDataSource { PageCount = 2 };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "第一页首格" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页首格" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        // 绑定集合必须与当前页格位一致，模板依赖它生成控件
+        Assert.Equal(16, vm.Common.Slots.Count);
+        Assert.Equal(11, vm.Common.Slots.First().ButtonId); // 第 0 页首格 = 0*100 + 1*10 + 1
+        Assert.Equal("第一页首格", vm.Common.Slots.First().Data?.Title);
+
+        Assert.True(vm.Common.SelectPage(1));
+        Assert.Equal(111, vm.Common.Slots.First().ButtonId);
+        Assert.Equal("第二页首格", vm.Common.Slots.First().Data?.Title);
+
+        // 集合实例保持稳定，翻页不应触发 ItemsControl 整体重建
+        Assert.Same(vm.Common.Slots, vm.Common.Slots);
+    }
+
+    [Fact]
+    public void Pages_CollectionMatchesPageCountAndHidesForSinglePage()
+    {
+        var single = new FakeDataSource { PageCount = 1 };
+        var vmSingle = new MainWindowViewModel(single, isDarkMode: false, isPinned: false, isLocked: false);
+        vmSingle.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        // 只有一页时不显示分页圆点
+        Assert.Empty(vmSingle.Common.Pages);
+
+        var multi = new FakeDataSource { PageCount = 4 };
+        var vmMulti = new MainWindowViewModel(multi, isDarkMode: false, isPinned: false, isLocked: false);
+        vmMulti.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        Assert.Equal(4, vmMulti.Common.Pages.Count);
+        Assert.Equal(new[] { 0, 1, 2, 3 }, vmMulti.Common.Pages.Select(p => p.Index));
+    }
+
+    [Fact]
+    public void SlotData_RaisesPropertyChanged_SoTemplateRefreshes()
+    {
+        var data = new FakeDataSource();
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "旧标题" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        var slot = vm.Common.Slots.First();
+        string? changed = null;
+        slot.PropertyChanged += (_, args) => changed = args.PropertyName;
+
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "新标题" };
+        vm.Common.RefreshSlot(11);
+
+        // 没有通知，模板绑定的内容就不会更新
+        Assert.Equal(nameof(ActionSlotViewModel.Data), changed);
+        Assert.Equal("新标题", slot.Data?.Title);
+    }
+
     private sealed class FakeDataSource : IMainWindowDataSource
     {
         public int PageCount { get; set; } = 3;
         public bool Loop { get; set; } = true;
         public int PageReads { get; private set; }
+
+        /// <summary>按按钮 ID 提供的测试数据，用于验证格位内容映射</summary>
+        public Dictionary<int, ButtonData> Buttons { get; } = new();
 
         public bool TableExists(string table) => table is "common" or "editor" or "_global";
 
@@ -163,10 +228,13 @@ public class ActionRegionViewModelTests
         public IReadOnlyDictionary<int, ButtonData> GetButtons(string table, int pageIndex)
         {
             PageReads++;
-            return new Dictionary<int, ButtonData>();
+            return Buttons
+                .Where(pair => pair.Key / 100 == pageIndex)
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
         }
 
-        public ButtonData? GetButton(string table, int buttonId) => new() { ButtonID = buttonId };
+        public ButtonData? GetButton(string table, int buttonId) =>
+            Buttons.TryGetValue(buttonId, out var data) ? data : new() { ButtonID = buttonId };
 
         public bool ShouldReturnToFirstPage(string table) => table == MainWindowViewModel.DefaultTable;
 

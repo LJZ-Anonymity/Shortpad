@@ -41,7 +41,21 @@ namespace Shortpad.Helpers.Common
 
         /// <summary>记录异常，保留类型与堆栈便于定位</summary>
         public static void Error(string context, Exception ex)
-            => Write("ERROR", $"{context}: {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            => Write("ERROR", $"{context}: {ex.GetType().Name}: {ex.Message}\n{Describe(ex)}");
+
+        /// <summary>
+        /// 展开异常链。XAML 解析失败的真实原因通常在 InnerException 里。
+        /// </summary>
+        private static string Describe(Exception ex)
+        {
+            var builder = new System.Text.StringBuilder();
+            int depth = 0;
+            for (var current = ex; current != null && depth < 5; current = current.InnerException, depth++)
+            {
+                builder.Append($"--- {current.GetType().Name}: {current.Message}\n{current.StackTrace}\n");
+            }
+            return builder.ToString();
+        }
 
         private static void Write(string level, string message)
         {

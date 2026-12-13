@@ -1,5 +1,7 @@
 using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 
 namespace Shortpad.Windows.MainWindows
 {
@@ -15,18 +17,45 @@ namespace Shortpad.Windows.MainWindows
         Convention? GetConventions();
     }
 
+    /// <summary>
+    /// 单个动作格位。实现属性通知，使模板绑定的内容与背景能随数据变化刷新。
+    /// </summary>
     internal sealed class ActionSlotViewModel(string table, int buttonId, int row, int column, ButtonData? data)
+        : INotifyPropertyChanged
     {
+        private ButtonData? _data = data;
+
         public string Table { get; } = table;
         public int ButtonId { get; } = buttonId;
         public int Row { get; } = row;
         public int Column { get; } = column;
-        public ButtonData? Data { get; internal set; } = data;
+
+        public ButtonData? Data
+        {
+            get => _data;
+            internal set
+            {
+                if (ReferenceEquals(_data, value)) return;
+                _data = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Data)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    /// <summary>
+    /// 分页圆点。只描述"第几页"，选中状态由所在区域的当前页决定。
+    /// </summary>
+    internal sealed class ActionPageItemViewModel(int index)
+    {
+        public int Index { get; } = index;
     }
 
     internal sealed record ActionPageSnapshot(int Index, string Title, IReadOnlyList<ActionSlotViewModel> Slots);
 
     internal sealed class ActionRegionViewModel(IMainWindowDataSource source, bool isGlobal, string initialTable)
+        : INotifyPropertyChanged
     {
         public const int Columns = 4;
 
@@ -38,6 +67,14 @@ namespace Shortpad.Windows.MainWindows
         public int PageCount { get; private set; } = 1;
         public ActionPageSnapshot? CurrentPage { get; private set; }
         public int PageIndex => CurrentPage?.Index ?? 0;
+
+        /// <summary>当前页的格位集合，供 ItemsControl 绑定</summary>
+        public ObservableCollection<ActionSlotViewModel> Slots { get; } = new();
+
+        /// <summary>分页圆点集合，共 0 或 PageCount 个</summary>
+        public ObservableCollection<ActionPageItemViewModel> Pages { get; } = new();
+
+        public event PropertyChangedEventHandler? PropertyChanged;
 
         public void OpenScene(string table, int requestedIndex = 0, bool loop = false)
         {
@@ -56,7 +93,7 @@ namespace Shortpad.Windows.MainWindows
                 _pages.Add(index, page);
             }
 
-            CurrentPage = page;
+            SetCurrentPage(page);
             return true;
         }
 
@@ -90,8 +127,39 @@ namespace Shortpad.Windows.MainWindows
             _pages.Add(index, page);
             Table = table;
             PageCount = count;
-            CurrentPage = page;
+            SetCurrentPage(page);
+            RaisePropertyChanged(nameof(Table));
+            RaisePropertyChanged(nameof(PageCount));
+            SyncPageItems();
         }
+
+        /// <summary>
+        /// 切换当前页并把格位同步到绑定集合。
+        /// 只更新集合内容而不替换集合实例，避免 ItemsControl 整体重建。
+        /// </summary>
+        private void SetCurrentPage(ActionPageSnapshot page)
+        {
+            CurrentPage = page;
+
+            Slots.Clear();
+            foreach (var slot in page.Slots) Slots.Add(slot);
+
+            RaisePropertyChanged(nameof(CurrentPage));
+            RaisePropertyChanged(nameof(PageIndex));
+            SyncPageItems();
+        }
+
+        private void SyncPageItems()
+        {
+            int expected = PageCount <= 1 ? 0 : PageCount;
+            if (Pages.Count == expected) return;
+
+            Pages.Clear();
+            for (int i = 0; i < expected; i++) Pages.Add(new ActionPageItemViewModel(i));
+        }
+
+        private void RaisePropertyChanged(string name) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
         private ActionPageSnapshot LoadPage(string table, int index)
         {
