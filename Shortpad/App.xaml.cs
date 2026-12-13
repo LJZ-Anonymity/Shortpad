@@ -80,18 +80,61 @@ namespace Shortpad
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e); // 调用基类方法
-            InitializeAppDirectories(); // 初始化应用程序目录
-            EnsureSingleInstance(); // 确保单例运行
-            CheckAndUpdateDatabase(); // 检查并升级数据库
-            RestoreGlobalFontFamilyFromDatabase(); // 恢复全局字体设置
-            ApplyDefaultWindowStyle();
-            InitializeMainWindow();
-            InitializeTimer(); // 初始化定时器
-            InitializeTaskbar(); // 初始化托盘图标
-            InitializeHookAsync(); // 初始化钩子
-            InitializeTestButtonHoverTracker(); // 初始化测试按钮悬停状态刷新
-            _ = InitializeMCPAsync(); // 初始化 MCP 服务
-            this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
+
+            AppLog.Init();
+            AppLog.Info($"程序启动，版本 {VersionHelper.CurrentVersion}");
+
+            // UI 线程上的未处理异常默认会直接结束进程且不留痕迹，这里记录后再交回系统处理
+            DispatcherUnhandledException += (_, args) =>
+            {
+                AppLog.Error("UI 线程未处理异常", args.Exception);
+            };
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            {
+                if (args.ExceptionObject is Exception ex)
+                    AppLog.Error("后台线程未处理异常", ex);
+            };
+            TaskScheduler.UnobservedTaskException += (_, args) =>
+            {
+                AppLog.Error("未观察的任务异常", args.Exception);
+            };
+
+            // 启动阶段的失败不能静默：任一初始化抛异常都会让程序无提示退出，
+            // 这里统一记录并告知用户下一步该看哪里。
+            try
+            {
+                InitializeAppDirectories(); // 初始化应用程序目录
+
+                // 数据库必须先于任何依赖它的初始化完成校验：
+                // MessageWindow 等 UI 会触发 AppStateManager 静态初始化并读取数据库，
+                // 若库已损坏，先弹窗只会得到 TypeInitializationException 而非可读的失败原因。
+                CheckAndUpdateDatabase(); // 检查并升级数据库
+
+                EnsureSingleInstance(); // 确保单例运行
+                RestoreGlobalFontFamilyFromDatabase(); // 恢复全局字体设置
+                ApplyDefaultWindowStyle();
+                InitializeMainWindow();
+                InitializeTimer(); // 初始化定时器
+                InitializeTaskbar(); // 初始化托盘图标
+                InitializeHookAsync(); // 初始化钩子
+                InitializeTestButtonHoverTracker(); // 初始化测试按钮悬停状态刷新
+                _ = InitializeMCPAsync(); // 初始化 MCP 服务
+                this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
+
+                AppLog.Info("启动初始化完成");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("启动初始化失败", ex);
+                MessageBox.Show(
+                    $"Shortpad 启动失败：{ex.Message}\n\n日志已写入：\n{AppPathHelper.AppDataRoot}\\logs",
+                    "启动失败",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                // 初始化早期 Shutdown 可能无效，进程会残留；这里直接结束
+                Environment.Exit(1);
+            }
         }
 
         public async Task InitializeMCPAsync()
@@ -130,7 +173,8 @@ namespace Shortpad
             {
                 AppStateManager.IsMcpServerRunning = false;
                 await McpServerManager.Instance.StopAsync();
-                System.Diagnostics.Debug.WriteLine($"MCP 启动失败: {ex}");
+                // 局域网无令牌等配置问题会走到这里，需记录原因而不是静默忽略
+                AppLog.Error("MCP 服务启动失败", ex);
             }
         }
 
@@ -148,9 +192,13 @@ namespace Shortpad
             bool isNewInstance = SingleInstanceManager.CheckForOtherInstances(mutexName, out _); // 检查是否是新实例
             if (!isNewInstance)
             {
-                MessageWindow messageWindow = new("Shortpad", "Shortpad已经在运行，不能启动多个实例！"); // 创建消息窗口
-                messageWindow.ShowInTaskbar = true; // 显示在任务栏
-                messageWindow.ShowDialog(); // 显示消息窗口
+                // 用系统消息框而不是 MessageWindow：后者会触发主题与数据库初始化，
+                // 在数据库异常时反而掩盖真正的问题。
+                MessageBox.Show(
+                    "Shortpad 已经在运行，不能启动多个实例。",
+                    "Shortpad",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
                 Environment.Exit(0);
             }
         }
@@ -161,7 +209,22 @@ namespace Shortpad
         private void CheckAndUpdateDatabase()
         {
             using var databaseUpdater = new DatabaseUpdateManager();
-            databaseUpdater.CheckAndUpgradeDatabase(); // 检查并升级数据库
+
+            if (databaseUpdater.CheckAndUpgradeDatabase()) return;
+
+            // 升级失败时数据已回滚到升级前状态，继续启动可能让新旧结构混用，
+            // 因此明确告知并退出，而不是静默带着未升级的库运行。
+            AppLog.Error("数据库升级失败，已回滚，程序将退出");
+            MessageBox.Show(
+                "数据库升级失败，已自动恢复到升级前状态。\n\n" +
+                "为避免新旧数据结构混用导致数据异常，程序将退出。\n" +
+                "请查看 logs 目录中的日志，或在排除问题后重试。",
+                "数据库升级失败",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+
+            // 此处仍在初始化早期，Shutdown 可能不会真正结束进程
+            Environment.Exit(1);
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 using Shortpad.Database.Upgrade.Versions;
+using Shortpad.Helpers.Common;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
@@ -55,11 +56,16 @@ namespace Shortpad.Database.Upgrade
 
             int currentSchemaVersion = lowest;
             DatabaseSnapshot? snapshot = null;
-            LoadingWindow loadingWindow = new(); // 创建加载窗口
-            loadingWindow.Show(); // 显示加载窗口
+
+            // 加载窗口依赖主题与数据库初始化，库本身损坏时创建它会抛异常并掩盖真实原因。
+            // 因此延后到确认可以安全显示时再创建，失败路径不依赖任何 UI。
+            LoadingWindow? loadingWindow = null;
             try
             {
                 snapshot = DatabaseSnapshot.Create(TrackedDatabaseFiles);
+
+                loadingWindow = new LoadingWindow();
+                loadingWindow.Show();
 
                 while (true)
                 {
@@ -85,26 +91,27 @@ namespace Shortpad.Database.Upgrade
             }
             catch (Exception ex)
             {
-                var toast = new ToastManager();
+                // 失败路径必须能在 UI 尚未就绪时安全执行：ToastManager 依赖主题资源，
+                // 这里改为写日志，由调用方决定如何告知用户。
+                AppLog.Error("数据库升级失败", ex);
 
                 if (snapshot is null)
                 {
                     // 备份阶段就失败了，数据库尚未被修改
-                    toast.Show($"数据库升级未开始：无法创建备份，已保留原库不动。{ex.Message}", ToastType.Error);
                     return false;
                 }
 
                 bool restored = snapshot.Restore();
-                toast.Show(
-                    restored
-                        ? $"数据库升级失败，已自动恢复到升级前状态。备份保留在：{snapshot.Folder}"
-                        : $"数据库升级失败，自动恢复未完成，请用下列目录中的文件手动恢复：{snapshot.Folder}",
-                    ToastType.Error);
+                if (restored)
+                    AppLog.Warn($"已回滚到升级前状态，备份保留在：{snapshot.Folder}");
+                else
+                    AppLog.Error($"自动恢复未完成，请用下列目录中的文件手动恢复：{snapshot.Folder}");
+
                 return false;
             }
             finally
             {
-                loadingWindow.Close(); // 关闭加载窗口
+                loadingWindow?.Close(); // 关闭加载窗口（可能尚未创建）
             }
         }
 
