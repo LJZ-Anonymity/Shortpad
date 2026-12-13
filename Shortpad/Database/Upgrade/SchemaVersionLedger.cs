@@ -16,12 +16,15 @@ namespace Shortpad.Database.Upgrade
             new[] { "Setting.db", "Button.db", "ActionPage.db" };
 
         /// <summary>每个库的版本；缺记录按版本 1 计，缺文件则跳过。</summary>
-        public static IReadOnlyList<int> ReadVersions()
+        public static IReadOnlyList<int> ReadVersions() => ReadVersions(AppPathHelper.DatabaseFolder);
+
+        /// <summary>指定数据库目录读取版本，便于测试隔离到临时目录。</summary>
+        internal static IReadOnlyList<int> ReadVersions(string databaseFolder)
         {
             var found = new List<int>(TrackedFiles.Count);
             foreach (string fileName in TrackedFiles)
             {
-                using var connection = TryOpen(fileName);
+                using var connection = TryOpen(databaseFolder, fileName);
                 if (connection is null) continue;
                 found.Add(SchemaVersionStore.Read(connection) ?? 1);
             }
@@ -31,12 +34,15 @@ namespace Shortpad.Database.Upgrade
 
         /// <summary>把指定版本写入所有受管库，失败时静默跳过以便调用方继续。</summary>
         public static void AlignRecords(int version, string? skipFile = null)
+            => AlignRecords(AppPathHelper.DatabaseFolder, version, skipFile);
+
+        internal static void AlignRecords(string databaseFolder, int version, string? skipFile = null)
         {
             foreach (string fileName in TrackedFiles)
             {
                 if (fileName == skipFile) continue;
 
-                using var connection = TryOpen(fileName);
+                using var connection = TryOpen(databaseFolder, fileName);
                 if (connection is null) continue;
 
                 try
@@ -52,13 +58,16 @@ namespace Shortpad.Database.Upgrade
         }
 
         public static SQLiteConnection? TryOpen(string fileName)
+            => TryOpen(AppPathHelper.DatabaseFolder, fileName);
+
+        internal static SQLiteConnection? TryOpen(string databaseFolder, string fileName)
         {
-            string path = Path.Combine(AppPathHelper.DatabaseFolder, fileName);
+            string path = Path.Combine(databaseFolder, fileName);
             if (!File.Exists(path)) return null;
 
             try
             {
-                return DatabaseHelper.OpenConnection(fileName);
+                return DatabaseHelper.OpenConnection(databaseFolder, fileName);
             }
             catch (SQLiteException)
             {

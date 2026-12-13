@@ -14,8 +14,14 @@ namespace Shortpad.Database.Core
         /// </summary>
         /// <param name="databaseFileName">数据库文件名</param>
         public static string GetConnectionString(string databaseFileName)
+            => GetConnectionString(AppPathHelper.DatabaseFolder, databaseFileName);
+
+        /// <summary>
+        /// 获取指定目录下数据库的连接字符串
+        /// </summary>
+        public static string GetConnectionString(string databaseFolder, string databaseFileName)
         {
-            string dbPath = Path.Combine(AppPathHelper.DatabaseFolder, databaseFileName);
+            string dbPath = Path.Combine(databaseFolder, databaseFileName);
             return $"Data Source={dbPath};Pooling=true;Max Pool Size=100;Journal Mode=Wal;";
         }
 
@@ -29,8 +35,14 @@ namespace Shortpad.Database.Core
         /// </summary>
         /// <param name="databaseFileName">数据库文件名</param>
         public static SQLiteConnection OpenConnection(string databaseFileName)
+            => OpenConnection(AppPathHelper.DatabaseFolder, databaseFileName);
+
+        /// <summary>
+        /// 在指定目录打开数据库连接（供测试隔离到临时目录）
+        /// </summary>
+        public static SQLiteConnection OpenConnection(string databaseFolder, string databaseFileName)
         {
-            var connection = new SQLiteConnection(GetConnectionString(databaseFileName));
+            var connection = new SQLiteConnection(GetConnectionString(databaseFolder, databaseFileName));
             connection.BusyTimeout = 30000; // 设置超时时间为 30 秒
             connection.Open();
             return connection;

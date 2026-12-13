@@ -12,8 +12,11 @@ namespace Shortpad.Database.Upgrade
     {
         private const string BackupFolderName = "Backups";
 
-        private DatabaseSnapshot(string folder, IReadOnlyList<string> files)
+        private readonly string _databaseFolder;
+
+        private DatabaseSnapshot(string databaseFolder, string folder, IReadOnlyList<string> files)
         {
+            _databaseFolder = databaseFolder;
             Folder = folder;
             Files = files;
         }
@@ -25,13 +28,17 @@ namespace Shortpad.Database.Upgrade
         public IReadOnlyList<string> Files { get; }
 
         /// <summary>
-        /// 为指定数据库创建一致性快照。任一文件无法生成一致副本时抛出，
-        /// 让升级流程在动手前中止，避免用可能不一致的备份继续写库。
+        /// 为应用数据目录下的指定数据库创建一致性快照。
+        /// 任一文件无法生成一致副本时抛出，让升级流程在动手前中止。
         /// </summary>
         public static DatabaseSnapshot Create(IEnumerable<string> databaseFiles)
+            => Create(AppPathHelper.DatabaseFolder, databaseFiles, DateTime.Now);
+
+        /// <summary>指定数据库目录与时间戳创建快照，便于测试隔离到临时目录。</summary>
+        internal static DatabaseSnapshot Create(string databaseFolder, IEnumerable<string> databaseFiles, DateTime timestamp)
         {
-            string folder = Path.Combine(AppPathHelper.DatabaseFolder, BackupFolderName,
-                $"snapshot-{DateTime.Now:yyyyMMdd-HHmmss}");
+            string folder = Path.Combine(databaseFolder, BackupFolderName,
+                $"snapshot-{timestamp:yyyyMMdd-HHmmss-fff}");
             Directory.CreateDirectory(folder);
 
             var files = new List<string>();
@@ -39,7 +46,7 @@ namespace Shortpad.Database.Upgrade
             {
                 foreach (string fileName in databaseFiles)
                 {
-                    string source = Path.Combine(AppPathHelper.DatabaseFolder, fileName);
+                    string source = Path.Combine(databaseFolder, fileName);
                     if (!File.Exists(source)) continue;
 
                     CreateConsistentCopy(source, Path.Combine(folder, fileName));
@@ -52,7 +59,7 @@ namespace Shortpad.Database.Upgrade
                 throw;
             }
 
-            return new DatabaseSnapshot(folder, files);
+            return new DatabaseSnapshot(databaseFolder, folder, files);
         }
 
         /// <summary>
@@ -68,7 +75,7 @@ namespace Shortpad.Database.Upgrade
             foreach (string fileName in Files)
             {
                 string backup = Path.Combine(Folder, fileName);
-                string target = Path.Combine(AppPathHelper.DatabaseFolder, fileName);
+                string target = Path.Combine(_databaseFolder, fileName);
                 if (!File.Exists(backup)) continue;
 
                 DeleteSidecarFiles(fileName);
@@ -129,11 +136,11 @@ namespace Shortpad.Database.Upgrade
         /// <summary>
         /// 还原主文件前必须清掉旧的 WAL/SHM，否则它们会覆盖刚恢复的数据。
         /// </summary>
-        private static void DeleteSidecarFiles(string fileName)
+        private void DeleteSidecarFiles(string fileName)
         {
             foreach (string suffix in new[] { "-wal", "-shm" })
             {
-                string path = Path.Combine(AppPathHelper.DatabaseFolder, fileName + suffix);
+                string path = Path.Combine(_databaseFolder, fileName + suffix);
                 try
                 {
                     if (File.Exists(path)) File.Delete(path);

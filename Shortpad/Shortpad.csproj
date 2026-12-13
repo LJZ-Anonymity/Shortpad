@@ -27,6 +27,10 @@
 		<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
 	</PropertyGroup>
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="Shortpad.Tests" />
+	</ItemGroup>
+
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<WarningLevel>0</WarningLevel>
 		<Optimize>False</Optimize>
