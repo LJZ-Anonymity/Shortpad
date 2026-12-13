@@ -45,26 +45,9 @@
         <conv:GridWidthConverter x:Key="GridWidthConverter"/>
         <conv:ThicknessConverter x:Key="ThicknessConverter"/>
 
-        <!-- 分页圆点样式：原先由代码直接创建裸 Button，这里显式定义外观 -->
-        <Style x:Key="ActionPageDotStyle" TargetType="Button">
-            <Setter Property="Width" Value="8"/>
-            <Setter Property="Height" Value="8"/>
-            <Setter Property="Margin" Value="3,0"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Ellipse Fill="{TemplateBinding Background}" Width="8" Height="8"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 分页圆点：选中状态由所在区域的 PageIndex 决定 -->
+        <!-- 分页圆点：复用 Shortpad.UI 中已有的 ActionPageChangeButton（6×6、圆角 3、带悬停高亮） -->
         <DataTemplate x:Key="ActionPageDotTemplate">
-            <Button Style="{StaticResource ActionPageDotStyle}" Tag="{Binding Index}" Click="ActionPageDot_Click"/>
+            <Button Style="{StaticResource ActionPageChangeButton}" Tag="{Binding Index}" Click="ActionPageDot_Click"/>
         </DataTemplate>
 
         <!-- 动作格位容器：只负责按 ButtonSize 设置尺寸，控件身份由数据项承担 -->

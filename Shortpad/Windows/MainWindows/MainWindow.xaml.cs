@@ -413,15 +413,21 @@ namespace Shortpad.Windows.MainWindows
             var selected = SelectedBrush;
             var unselected = UnSelectedBrush;
 
-            foreach (var button in panel.Items.OfType<ActionPageItemViewModel>())
+            foreach (var dot in FindVisualChildren<Button>(panel))
             {
-                // 通过容器定位实际按钮
-                if (panel.ItemContainerGenerator.ContainerFromItem(button) is ContentPresenter presenter &&
-                    VisualTreeHelper.GetChildrenCount(presenter) > 0 &&
-                    VisualTreeHelper.GetChild(presenter, 0) is Button dot)
-                {
-                    dot.Background = button.Index == region.PageIndex ? selected : unselected;
-                }
+                if (dot.DataContext is ActionPageItemViewModel item)
+                    dot.Background = item.Index == region.PageIndex ? selected : unselected;
+            }
+        }
+
+        private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+        {
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T match) yield return match;
+                foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
             }
         }
 
