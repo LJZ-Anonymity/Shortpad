@@ -20,7 +20,7 @@
 - [ ] **UI-01｜补第一阶段的桌面回归。** 先验证 [MainWindow](Shortpad/Windows/MainWindows/MainWindow.xaml.cs) 的首次唤起、快捷键、跨区拖拽、删除、Shift 编辑、扩展右键菜单和主题即时更新。**验收：** 记录 Windows 版本、DPI 和结果，区分已有问题与重构回归。
 - [ ] **UI-02｜推进 MainWindow 的第二阶段 MVVM。** 在 UI-01 通过后，用 `ItemsControl` 和模板绑定动作格位、分页圆点及标题。先适配依赖 `Name` / `Tag` 的 [ButtonManager](Shortpad/Managers/ButtonManager.cs)，再移除动态控件的身份约定；窗口定位、原生拖拽和 GIF 仍留视图侧。**验收：** 保持两区布局、交互和按需加载，比较首次唤起耗时，不做全量重写。
 - [ ] **UI-03｜逐步拆分动作页管理和编辑流程。** 优先从 [ActionPageManageWindow](Shortpad/Windows/MainWindows/ActionPageManageWindow.xaml.cs) 提取新增、删除、交换、移动动作页的用例；再收拢编辑窗口重复的校验与保存逻辑。**验收：** 核心流程可不创建 `Window` 测试，窗口只负责交互和反馈。
-- [ ] **APP-01｜明确启动、窗口和后台任务的所有权。** 从 [App.xaml.cs](Shortpad/App.xaml.cs) 与 [AppStateManager](Shortpad/Managers/AppStateManager.cs) 划分输入监听、主窗唤起和退出清理；分步替代静态窗口引用，不先引入大范围 DI 重写。**验收：** 重复唤起不创建重复主窗，退出后没有残留监听或未回收的后台服务。
+- [x] **APP-01｜明确启动、窗口和后台任务的所有权。** 审计确认主窗已有防重复守卫（[InitializeMainWindow](Shortpad/App.xaml.cs) 在 `MainWindowInstance` 非空时直接返回），真实缺口在退出与启动顺序：退出清理中任一步抛异常会跳过后续清理，导致全局钩子和 MCP 服务残留；`DisposeTaskbarIcon` 直接解引用可能从未创建的 `taskbarIcon`，启动早期失败时抛 `NullReferenceException`；单实例检测曾被排到数据库校验之后，让第二个实例也去跑升级。现已改为逐步骤容错清理（`SafeCleanup`）、托盘释放补上空判断，并把单实例检测提前到最前。**验收：** 74 个测试通过，新增 `AppLifecycleTests` 覆盖互斥锁互斥、释放后可重新获取与重复释放幂等；实测第二个实例只记一条 WARN 即退出，损坏库仍输出 `SQLiteException: file is not a database`。
 - [x] **DATA-01｜检查动作写入的事务边界。** 动作交换/移动改为单事务完成（先删源、再写目标、最后提交），失败不会留下“源已删、目标未写”的中间态；源格位为空时返回 `false` 而非抛出空引用；Ctrl 键判断与提示移出数据层，由调用方传入“复制/移动”意图，写库被拒时界面不再错误刷新。**验收：** 临时库验证交换、复制、复制拒绝覆盖、空源、跨格移动与删除，26 个测试全部通过。
 
 ## P1：扩展宿主、契约与 MCP

@@ -135,6 +135,19 @@ namespace Shortpad
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
+                // Environment.Exit 不会触发 OnExit，失败前已创建的托盘图标和全局钩子
+                // 必须在这里显式释放，否则会留下残留的托盘图标与键盘鼠标监听。
+                SafeCleanup("失败退出：释放托盘图标", DisposeTaskbarIcon);
+                SafeCleanup("失败退出：释放全局钩子", DisposeHook);
+                SafeCleanup("失败退出：停止悬停定时器", () => _testButtonHoverTimer?.Stop());
+                SafeCleanup("失败退出：卸载扩展宿主", () => ActionManager.SharedModuleLoader.UnloadAll());
+                SafeCleanup("失败退出：关闭 MCP 服务", () =>
+                {
+                    var stopTask = Task.Run(async () => await McpServerManager.Instance.StopAsync());
+                    stopTask.Wait(TimeSpan.FromSeconds(3));
+                });
+                SafeCleanup("失败退出：释放单实例互斥锁", SingleInstanceManager.ReleaseMutex);
+
                 // 初始化早期 Shutdown 可能无效，进程会残留；这里直接结束
                 Environment.Exit(1);
             }
@@ -1159,53 +1172,80 @@ namespace Shortpad
         // 退出应用释放资源
         protected override void OnExit(ExitEventArgs e)
         {
-            // 先释放托盘、钩子、定时器这些必须释放且很轻量的资源
-            DisposeTaskbarIcon();
-            DisposeHook();
-            _testButtonHoverTimer?.Stop();
+            // 每一步独立容错：退出阶段任一步抛异常都不应让后续清理被跳过，
+            // 否则会残留全局钩子或后台服务。
+            SafeCleanup("释放托盘图标", DisposeTaskbarIcon);
+            SafeCleanup("释放全局钩子", DisposeHook);
+            SafeCleanup("停止悬停定时器", () => _testButtonHoverTimer?.Stop());
 
             // 再卸载扩展宿主
-            ActionManager.SharedModuleLoader.UnloadAll();
+            SafeCleanup("卸载扩展宿主", () => ActionManager.SharedModuleLoader.UnloadAll());
 
             // 使用统计
-            double currentSessionTime = (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds;
-            if (currentSessionTime > 0)
-            {
-                var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
-                if (convention != null)
-                {
-                    convention.TotalUsageTime += currentSessionTime;
-                    SettingDatabase.SaveTotalUsageTime(convention.TotalUsageTime);
-                }
-            }
+            SafeCleanup("保存使用统计", SaveSessionUsageTime);
 
             // 最后关 MCP
-            try
+            SafeCleanup("关闭 MCP 服务", () =>
             {
-                // 直接使用 Instance，不再依赖无用的 _mcpServer 变量
                 var stopTask = Task.Run(async () => await McpServerManager.Instance.StopAsync());
                 stopTask.Wait(TimeSpan.FromSeconds(3));
+            });
+
+            SafeCleanup("释放应用状态", AppStateManager.Dispose);
+            SafeCleanup("释放单实例互斥锁", SingleInstanceManager.ReleaseMutex);
+
+            AppLog.Info("程序退出");
+            base.OnExit(e);
+        }
+
+        /// <summary>
+        /// 执行单个退出清理步骤，失败时记录日志但不影响其余步骤
+        /// </summary>
+        private static void SafeCleanup(string step, Action action)
+        {
+            try
+            {
+                action();
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"关闭 MCP 服务异常: {ex}");
+                AppLog.Error($"退出清理失败：{step}", ex);
             }
+        }
 
-            AppStateManager.Dispose();
-            SingleInstanceManager.ReleaseMutex();
-            base.OnExit(e);
+        /// <summary>
+        /// 累计本次会话的使用时长
+        /// </summary>
+        private static void SaveSessionUsageTime()
+        {
+            double currentSessionTime = (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds;
+            if (currentSessionTime <= 0) return;
+
+            var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
+            if (convention == null) return;
+
+            convention.TotalUsageTime += currentSessionTime;
+            SettingDatabase.SaveTotalUsageTime(convention.TotalUsageTime);
         }
 
         // 释放托盘图标绑定的事件
         private void DisposeTaskbarIcon()
         {
-            taskbarIcon.TrayLeftMouseDown -= ShowMainWindow; // 移除左键单击弹出功能面板事件
-            taskbarIcon.TrayRightMouseDown -= ShowCustomMenu; // 移除右键单击弹出菜单栏事件
-            taskbarIcon.TrayMouseDoubleClick -= PauseShortpad; // 移除双击暂停Shortpad事件
+            // 启动早期失败时 taskbarIcon 可能从未创建，与 DisposeHook 保持一致做空判断
+            if (taskbarIcon != null)
+            {
+                taskbarIcon.TrayLeftMouseDown -= ShowMainWindow; // 移除左键单击弹出功能面板事件
+                taskbarIcon.TrayRightMouseDown -= ShowCustomMenu; // 移除右键单击弹出菜单栏事件
+                taskbarIcon.TrayMouseDoubleClick -= PauseShortpad; // 移除双击暂停Shortpad事件
+                taskbarIcon.Dispose(); // 释放托盘图标
+                taskbarIcon = null; // 清空托盘图标
+            }
+
             if (_trayIconChangedHandler != null)
+            {
                 AppStateManager.TrayIconChanged -= _trayIconChangedHandler; // 解绑托盘图标事件
-            taskbarIcon?.Dispose(); // 释放托盘图标
-            taskbarIcon = null; // 清空托盘图标
+                _trayIconChangedHandler = null;
+            }
         }
 
         // 释放钩子绑定的事件
