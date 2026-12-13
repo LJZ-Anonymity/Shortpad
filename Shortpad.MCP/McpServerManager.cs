@@ -56,6 +56,12 @@ namespace Shortpad.Mcp
             if (options.Port is < 1024 or > 65535)
                 throw new ArgumentOutOfRangeException(nameof(options.Port), "端口号必须在 1024 到 65535 之间。");
 
+            // 局域网模式下空令牌等同于完全无鉴权，任何人都能调用动作，因此在服务端硬性拒绝，
+            // 不依赖界面提示或用户确认。
+            if (RequiresAccessToken(options.AllowLanAccess, options.AccessToken))
+                throw new InvalidOperationException(
+                    "开启局域网访问前必须设置访问令牌，否则同一网络内的设备可无需认证调用 Shortpad。");
+
             var actionService = _actionService
                 ?? throw new InvalidOperationException("尚未配置 IMcpActionService，请先调用 McpServerManager.Instance.ConfigureActionService(...)。");
 
@@ -209,8 +215,15 @@ namespace Shortpad.Mcp
             }
         }
 
+        /// <summary>
+        /// 局域网访问是否缺少必要的访问令牌。回环监听允许无令牌（只有本机可访问）。
+        /// </summary>
+        public static bool RequiresAccessToken(bool allowLanAccess, string? accessToken)
+            => allowLanAccess && string.IsNullOrWhiteSpace(accessToken);
+
         private static bool IsAuthorized(HttpRequest request, string expectedToken)
         {
+            // 空令牌只可能出现在回环模式，此时本机请求无需认证
             if (string.IsNullOrWhiteSpace(expectedToken))
                 return true;
 
