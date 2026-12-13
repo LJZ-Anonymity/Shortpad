@@ -9,6 +9,7 @@ namespace Shortpad.Tests;
 /// <summary>
 /// 动作写入的原子性测试。数据库位于临时目录，不接触用户数据。
 /// </summary>
+[Collection(SharedDatabaseCollection.Name)]
 public sealed class ButtonDatabaseTests : IDisposable
 {
     private const string Table = "common";

@@ -9,6 +9,7 @@ namespace Shortpad.Tests;
 /// 数据库升级的安全网测试：快照必须包含 WAL 中的数据，回滚必须真正还原。
 /// 全部在临时目录进行，不触碰用户数据。
 /// </summary>
+[Collection(SharedDatabaseCollection.Name)]
 public sealed class DatabaseUpgradeTests : IDisposable
 {
     private readonly string _folder = Path.Combine(

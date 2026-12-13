@@ -29,6 +29,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly ButtonManager buttonManager = new(); // 按钮管理器
         private readonly ActionPageDatabase db3 = new(); // 动作页数据库
         private readonly ButtonDatabase db2 = new(); // 按钮数据库
+        private readonly ActionPageManager actionPageManager = new(); // 动作页用例编排
         private string type; // 场景类型
 
         private static SolidColorBrush actionDarkModleButtonBrush; // 动作按钮暗黑模式背景色
@@ -792,66 +793,26 @@ namespace Shortpad.Windows.MainWindows
         private void AddActionPage(object sender, RoutedEventArgs e)
         {
             int canvasCount = MainListView.Items.Count; // 获取画布索引
-            if (canvasCount == 10) // 如果画布索引等于9
-                ShowToast("当前场景动作页数量已达上限。", ToastType.Error); // 弹出消息提醒
-            else if (canvasCount == 0)
+
+            var result = actionPageManager.AddPage(type, canvasCount);
+            if (result == ActionPageResult.ReachedLimit)
             {
-                db2.CreateButtonTable(type); // 创建按钮数据表
-                db3.CreateActionPageTable(type); // 创建动作页数据表
-                db3.UpdateSceneCount(type, 1); // 更新场景数据表
-                db3.UpdateActionPageTable(type, $"{type}{0}", GetActionPageInfo().ActionPageName); // 更新动作页数据表
-                MainListView.Items.Add(GenerateCanvas(canvasCount, type)); // 如果画布索引为0，则生成画布
-                if (type != "_global")
-                {
-                    MainBorder.Height = 289; // 设置主边框高度
-                    ScrollBar.Margin = new Thickness(239, 315, 10, 0); // 设置滚动条边距
-                    AddActionPageButton.Margin = new Thickness(239, 337, 0, 0); // 设置添加场景按钮边距
-                    AutoReturnToFirstPageCheckBox.Margin = new Thickness(535, 341, 0, 0); // 设置自动返回到第一页复选框边距
-                }
+                ShowToast("当前场景动作页数量已达上限。", ToastType.Error);
+                return;
             }
-            else
+
+            MainListView.Items.Add(GenerateCanvas(canvasCount, type));
+
+            // 从空列表增到第一页时，管理面板需要展开出滚动区
+            if (canvasCount == 0 && type != "_global")
             {
-                db3.UpdateSceneCount(type, canvasCount + 1); // 更新场景数据表
-                db3.UpdateActionPageTable(type, type + canvasCount.ToString(), GetActionPageInfo().ActionPageName); // 更新动作页数据表
-                MainListView.Items.Add(GenerateCanvas(canvasCount, type)); // 生成画布
+                MainBorder.Height = 289;
+                ScrollBar.Margin = new Thickness(239, 315, 10, 0);
+                AddActionPageButton.Margin = new Thickness(239, 337, 0, 0);
+                AutoReturnToFirstPageCheckBox.Margin = new Thickness(535, 341, 0, 0);
             }
 
             NotifySceneListChanged(type);
-        }
-
-        /// <summary>
-        /// 设置动作页信息
-        /// </summary>
-        private ActionPageInfo GetActionPageInfo()
-        {
-            int canvasCount = MainListView.Items.Count; // 获取画布索引
-            var sceneData = db3.GetSceneData(type); // 获取场景信息
-            var actionPageData = db3.GetActionPageData(type, canvasCount); // 获取动作页信息
-            string actionPageName; // 动作页名称
-            switch (type)
-            {
-                case "_global":
-                    actionPageName = "默认全局动作页"; // 设置动作页名称
-                    break;
-                case "common":
-                    actionPageName = "默认"; // 设置动作页名称
-                    break;
-                case "desktop":
-                    actionPageName = $"桌面 #{MainListView.Items.Count}"; // 设置动作页名称
-                    break;
-                case "taskbar":
-                    actionPageName = $"任务栏 #{MainListView.Items.Count}"; // 设置动作页名称
-                    break;
-                default:
-                    actionPageName = $"{sceneData.SceneName} #{canvasCount}";
-                    break;
-            }
-            ActionPageInfo actionPageInfo = new ActionPageInfo
-            {
-                ActionPageProcess = sceneData.SceneProcess,
-                ActionPageName = actionPageName,
-            }; // 创建动作页信息对象
-            return actionPageInfo; // 返回动作页信息对象
         }
 
         // 滚动条滚动事件
@@ -937,10 +898,11 @@ namespace Shortpad.Windows.MainWindows
                     int sourceIndex = ControlNameHelper.ParsePageIndex(sourceButtonName); // 获取源页索引
                     int targetIndex = ControlNameHelper.ParsePageIndex(targetCanvasName); // 获取目标画布索引
 
-                    db2.SwapButtonAValues(type, sourceIndex, targetIndex); // 更新数据库 Button A 值
-                    db3.SwapActionPage(type, sourceIndex, targetIndex); // 更新数据库动作页数据
-                    UpdateCanvasInListView(sourceIndex, type); // 更新 ListView 中的特定 Canvas
-                    UpdateCanvasInListView(targetIndex, type); // 更新 ListView 中的特定 Canvas
+                    if (actionPageManager.SwapPages(type, sourceIndex, targetIndex) == ActionPageResult.Success)
+                    {
+                        UpdateCanvasInListView(sourceIndex, type); // 更新 ListView 中的特定 Canvas
+                        UpdateCanvasInListView(targetIndex, type); // 更新 ListView 中的特定 Canvas
+                    }
 
                     NotifyActionPageChanged(type);
                 }
@@ -1063,15 +1025,10 @@ namespace Shortpad.Windows.MainWindows
             // 移除画布
             Grid targetGrid = bingdingButton.Parent as Grid; // 获取目标画布
             MainListView.Items.Remove(targetGrid.Parent); // 从主列表视图中移除画布
-            // 删除按钮数据页
+            // 删除动作页：索引重排与场景计数由数据层在事务内完成
             int canvadIndex = ControlNameHelper.ParsePageIndex(bingdingButton); // 获取画布索引
-            db2.DeletePageOfButtons(type, canvadIndex); // 删除按钮数据页
-            db3.DeleteActionPage(type, canvadIndex); // 删除动作页数据表
-            if (MainListView.Items.Count == 0)
-            {
-                db2.DeleteButtonTable(type); // 如果没有画布，则删除按钮数据表
-                db3.DeleteActionPageTable(type); // 删除动作页数据表
-            }
+            actionPageManager.DeletePage(type, canvadIndex, MainListView.Items.Count + 1);
+
             LoadCanvas(type); // 刷新界面
 
             NotifyActionPageChanged(type);
@@ -1256,6 +1213,7 @@ namespace Shortpad.Windows.MainWindows
             CleanupMainListView(); // 清理主列表视图
             CleanupActionPagesButtonPanel(); // 清理场景按钮面板
             SceneImage.Source = null; // 清理场景图片
+            actionPageManager.Dispose(); // 释放动作页用例持有的数据库连接
 
             base.OnClosed(e); // 调用基类的 OnClosed 方法
 
