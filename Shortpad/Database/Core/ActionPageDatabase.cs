@@ -105,7 +105,7 @@ namespace Shortpad.Database.Core
                 SceneIconPath = sceneIconPath,
                 SceneCount = 0,
                 SceneTag = sceneTag,
-                AutoReturnToFirstPage = false,
+                AutoReturnToFirstPage = true,
                 SceneProcess = sceneProcess
             };
 
