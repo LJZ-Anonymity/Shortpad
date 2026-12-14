@@ -52,30 +52,34 @@
                     </GroupBox>
                     <!-- 面板窗口 -->
                     <GroupBox Header="面板窗口" Style="{StaticResource SettingGroupBox}" Margin="10,102,0,0">
-                        <Grid>
-                            <CheckBox x:Name="ShowAddImageCheckBox" Content="左键点击空白按钮时显示创建动作菜单" ToolTip="在空白按钮上点击左键也显示右键菜单，可方便快速创建动作。" HorizontalAlignment="Left" VerticalAlignment="Top" Click="CheckBox_Click" Margin="4,0,0,0"/>
-                            <CheckBox x:Name="HideTooltipCheckBox" Content="面板窗口不显示Tooltip提示" ToolTip="当鼠标悬停在动作按钮上时，不显示动作提示信息。" HorizontalAlignment="Left" Margin="4,18,0,0" VerticalAlignment="Top" Click="CheckBox_Click"/>
-                            <CheckBox x:Name="LoopPageFlippingCheckBox" Content="翻页使用循环模式" ToolTip="在末页可以继续向后翻页到第一页，或者在第一页可以向前翻页到最后一页。" HorizontalAlignment="Left" Margin="4,36,0,0" VerticalAlignment="Top" Click="CheckBox_Click"/>
-                            <CheckBox x:Name="UseMenuAnimationCheckBox" Content="启用菜单动画" ToolTip="菜单窗口显示和关闭时使用淡入淡出动画效果。" HorizontalAlignment="Left" Margin="4,54,0,0" VerticalAlignment="Top" Click="CheckBox_Click"/>
-                        </Grid>
+                        <StackPanel Margin="4,0,0,0">
+                            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+                                <Label Content="面板标题"/>
+                                <TextBox x:Name="PanelTitleTextBox" ToolTip="自定义面板左上角标题" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap" VerticalAlignment="Center" Width="115" Height="24" FontSize="13" TextChanged="TextBox_TextChanged" Margin="10,0,0,0"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ShowAddImageCheckBox" Content="左键点击空白按钮时显示创建动作菜单" ToolTip="在空白按钮上点击左键也显示右键菜单，可方便快速创建动作。" HorizontalAlignment="Left" Click="CheckBox_Click"/>
+                            <CheckBox x:Name="HideTooltipCheckBox" Content="面板窗口不显示Tooltip提示" ToolTip="当鼠标悬停在动作按钮上时，不显示动作提示信息。" HorizontalAlignment="Left" Click="CheckBox_Click"/>
+                            <CheckBox x:Name="LoopPageFlippingCheckBox" Content="翻页使用循环模式" ToolTip="在末页可以继续向后翻页到第一页，或者在第一页可以向前翻页到最后一页。" HorizontalAlignment="Left" Click="CheckBox_Click"/>
+                            <CheckBox x:Name="UseMenuAnimationCheckBox" Content="启用菜单动画" ToolTip="菜单窗口显示和关闭时使用淡入淡出动画效果。" HorizontalAlignment="Left" Click="CheckBox_Click"/>
+                        </StackPanel>
                     </GroupBox>
                     <!-- 操作触发参数 -->
-                    <GroupBox Header="操作触发参数" Style="{StaticResource SettingGroupBox}" Margin="10,235,0,0">
-                        <Grid>
-                            <Grid HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,0,0,0">
-                                <Label Content="鼠标滑动触发距离" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                <TextBox x:Name="MouseMovePixelsTextBox" ToolTip="按下鼠标移动超过多远触发滑动操作。" HorizontalAlignment="Left" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap" VerticalAlignment="Center" Width="75" Height="24" FontSize="13" TextChanged="TextBox_TextChanged" Margin="127,0,0,0"/>
-                                <Label Content="像素" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="207,0,0,0"/>
-                            </Grid>
-                            <Grid Margin="4,28,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                <Label Content="鼠标长按触发时间" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                <TextBox x:Name="LongPressThresholdTextBox" ToolTip="鼠标按下并保持不动多长时间后触发操作。" HorizontalAlignment="Left" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap" VerticalAlignment="Center" Width="75" Height="24" FontSize="13" TextChanged="TextBox_TextChanged" Margin="127,0,0,0"/>
-                                <Label Content="毫秒" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="207,0,0,0"/>
-                            </Grid>
-                        </Grid>
+                    <GroupBox Header="操作触发参数" Style="{StaticResource SettingGroupBox}" Margin="10,269,0,0">
+                        <StackPanel Margin="4,0,0,0">
+                            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+                                <Label Content="鼠标滑动触发距离"/>
+                                <TextBox x:Name="MouseMovePixelsTextBox" ToolTip="按下鼠标移动超过多远触发滑动操作。" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap" VerticalAlignment="Center" Width="75" Height="24" FontSize="13" TextChanged="TextBox_TextChanged" Margin="10,0,0,0"/>
+                                <Label Content="像素" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+                                <Label Content="鼠标长按触发时间"/>
+                                <TextBox x:Name="LongPressThresholdTextBox" ToolTip="鼠标按下并保持不动多长时间后触发操作。" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap" VerticalAlignment="Center" Width="75" Height="24" FontSize="13" TextChanged="TextBox_TextChanged" Margin="10,0,0,0"/>
+                                <Label Content="毫秒" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
                     </GroupBox>
                     <!-- 其它 -->
-                    <GroupBox Header="其它" Style="{StaticResource SettingGroupBox}" Margin="10,360,0,0">
+                    <GroupBox Header="其它" Style="{StaticResource SettingGroupBox}" Margin="10,390,0,0">
                         <Grid>
                             <CheckBox Name="RememberLastPageCheckBox" Content="记住设置窗口中最后打开的页面" ToolTip="打开设置窗口时，自动进入上次最后使用的界面" HorizontalAlignment="Left" VerticalAlignment="Top" Click="CheckBox_Click" Margin="4,0,0,0"/>
                             <CheckBox Name="EnableMemoryOptimizationCheckBox" Content="启用内存优化" ToolTip="取消一些数据缓存，以减少资源占用。" HorizontalAlignment="Left" Margin="4,18,0,0" VerticalAlignment="Top" Click="CheckBox_Click"/>
