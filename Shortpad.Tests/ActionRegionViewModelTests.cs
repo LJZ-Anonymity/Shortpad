@@ -250,6 +250,75 @@ public class ActionRegionViewModelTests
     }
 
     [Fact]
+    public void DeletedAction_DoesNotReappearAfterPaging()
+    {
+        // 复现「删除后立刻消失、切页再切回来又出现、重启才真正消失」。
+        // 原因是删除只改了实时格位，_pages 里的分页快照仍是旧数据，
+        // 切回来时 SelectPage 直接复用快照，被删的动作就复活了。
+        var data = new FakeDataSource { PageCount = 2, ReturnNullForMissing = true };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "待删除" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页首格" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+        Assert.Equal("待删除", vm.Common.Slots.First().Data?.Title);
+
+        // 模拟数据库中删除该动作，再走界面的刷新入口
+        data.Buttons.Remove(11);
+        var slot = vm.Common.RefreshSlot(11);
+        Assert.NotNull(slot);
+        Assert.Null(slot!.Data); // 界面上立即消失
+
+        // 切到第 1 页再切回来
+        Assert.True(vm.Common.SelectPage(1));
+        Assert.True(vm.Common.SelectPage(0));
+
+        Assert.Null(vm.Common.Slots.First().Data); // 不应复活
+    }
+
+    [Fact]
+    public void DeletedAction_DoesNotReappearAfterScheduledRefreshAndPaging()
+    {
+        // 更贴近真实时序：删除后界面先走 RefreshSlot 立即清空，
+        // 随后 ActionPageChanged 会在后台调度一次 RefreshPages。
+        // 这里把两步都跑一遍，确认无论哪条先执行，切页回来都不能复活。
+        var data = new FakeDataSource { PageCount = 2, ReturnNullForMissing = true };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "待删除" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页首格" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        data.Buttons.Remove(11);
+        vm.Common.RefreshSlot(11);
+        vm.Common.RefreshPages(pageCountChanged: false);
+
+        Assert.Null(vm.Common.Slots.First().Data);
+
+        Assert.True(vm.Common.SelectPage(1));
+        Assert.True(vm.Common.SelectPage(0));
+        Assert.Null(vm.Common.Slots.First().Data);
+    }
+
+    [Fact]
+    public void SlotUpdate_IsVisibleWithoutPaging()
+    {
+        // 反向确认：更新内容时同样要能读到新数据
+        var data = new FakeDataSource { PageCount = 2 };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "旧标题" };
+
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "新标题" };
+        Assert.Equal("新标题", vm.Common.RefreshSlot(11)?.Data?.Title);
+
+        Assert.True(vm.Common.SelectPage(1));
+        Assert.True(vm.Common.SelectPage(0));
+        Assert.Equal("新标题", vm.Common.Slots.First().Data?.Title);
+    }
+
+    [Fact]
     public void Slots_CollectionTracksCurrentPageAndContent()
     {
         var data = new FakeDataSource { PageCount = 2 };
@@ -437,8 +506,13 @@ public class ActionRegionViewModelTests
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
         }
 
+        /// <summary>置为 true 时模拟真实库：查不到即返回 null（删除后的状态）</summary>
+        public bool ReturnNullForMissing { get; set; }
+
         public ButtonData? GetButton(string table, int buttonId) =>
-            Buttons.TryGetValue(buttonId, out var data) ? data : new() { ButtonID = buttonId };
+            Buttons.TryGetValue(buttonId, out var data) ? data
+            : ReturnNullForMissing ? null
+            : new() { ButtonID = buttonId };
 
         public bool ShouldReturnToFirstPage(string table) => table == MainWindowViewModel.DefaultTable;
 

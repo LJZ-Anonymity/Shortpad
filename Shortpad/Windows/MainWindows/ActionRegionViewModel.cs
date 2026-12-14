@@ -155,11 +155,41 @@ namespace Shortpad.Windows.MainWindows
             // 快照是历史数据，实时对象在 Slots 里；按当前页决定是否命中
             if (page.Index != PageIndex) return null;
 
+            var latest = source.GetButton(Table, buttonId);
+
+            // 只改 Slots 里的对象是不够的：翻走再切回来时 SelectPage 会直接复用
+            // _pages 里的快照，删除过的动作会重新出现。快照必须一起更新。
+            if (UpdateSnapshot(page, buttonId, latest) is { } next)
+            {
+                _pages[page.Index] = next;
+                CurrentPage = next;
+            }
+
             var slot = Slots.FirstOrDefault(item => item.ButtonId == buttonId);
             if (slot != null)
-                slot.Data = source.GetButton(Table, buttonId);
+                slot.Data = latest;
 
             return slot;
+        }
+
+        /// <summary>
+        /// 用新数据替换快照中的单个格位，返回新快照；该格位不在快照里时返回 null。
+        /// 快照按不可变对象设计，这里复制一份而不是就地改写，避免与已发出的通知互相干扰。
+        /// </summary>
+        private static ActionPageSnapshot? UpdateSnapshot(ActionPageSnapshot page, int buttonId, ButtonData? data)
+        {
+            int index = -1;
+            for (int i = 0; i < page.Slots.Count; i++)
+            {
+                if (page.Slots[i].ButtonId != buttonId) continue;
+                index = i;
+                break;
+            }
+            if (index < 0) return null;
+
+            var slots = page.Slots.ToArray();
+            slots[index] = new ActionSlotData(buttonId, data);
+            return page with { Slots = slots };
         }
 
         public bool ReturnToFirstPageOnHide() =>
