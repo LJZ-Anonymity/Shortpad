@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using Shortpad.Helpers.Common;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
+using Shortpad.Database.SettingRepositories;
 using System.ComponentModel;
 using System.Windows.Media;
 using System.Windows.Input;
@@ -95,6 +96,9 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
                 UseMenuAnimationCheckBox.IsChecked = settingManager.conventions.UseMenuAnimation; // 加载启用菜单动画设置
                 RememberLastPageCheckBox.IsChecked = settingManager.conventions.RememberLastPage; // 加载记住设置窗口中最后打开的页面
                 EnableMemoryOptimizationCheckBox.IsChecked = settingManager.conventions.EnableMemoryOptimization; // 加载启用内存优化设置
+                PanelTitleTextBox.Text = string.IsNullOrWhiteSpace(settingManager.conventions.PanelTitle)
+                    ? ConventionRepository.DefaultPanelTitle // 老库可能为空，回退默认标题
+                    : settingManager.conventions.PanelTitle; // 加载面板标题设置
             });
         }
 
@@ -196,6 +200,12 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
                     {
                         settingManager.conventions.MouseMovePixels = Math.Clamp(movePixels, 1, 200);
                     }
+                    break;
+                case "PanelTitleTextBox":
+                    // 只改缓存，点击保存时统一落库；空输入回退默认标题
+                    settingManager.conventions.PanelTitle = string.IsNullOrWhiteSpace(textBox.Text)
+                        ? ConventionRepository.DefaultPanelTitle
+                        : textBox.Text.Trim();
                     break;
                 default:
                     return;

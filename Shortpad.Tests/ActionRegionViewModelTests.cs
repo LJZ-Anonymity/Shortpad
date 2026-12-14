@@ -20,6 +20,40 @@ public class ActionRegionViewModelTests
     }
 
     [Fact]
+    public void ReloadConventions_LoadsPanelTitleFromDatabase()
+    {
+        var (vm, data) = CreateViewModel();
+        data.PanelTitle = "我的面板";
+
+        vm.ReloadConventions();
+
+        Assert.Equal("我的面板", vm.PanelTitle);
+    }
+
+    [Fact]
+    public void ReloadConventions_FallsBackToDefault_WhenTitleMissing()
+    {
+        var (vm, data) = CreateViewModel();
+        data.PanelTitle = null; // 老库升级前没有该值
+
+        vm.ReloadConventions();
+
+        Assert.Equal("Shortpad", vm.PanelTitle);
+    }
+
+    [Fact]
+    public void ReloadConventions_FallsBackToDefault_WhenTitleBlank()
+    {
+        var (vm, data) = CreateViewModel();
+        data.PanelTitle = "   ";
+
+        vm.ReloadConventions();
+
+        // 空白标题会让标题栏看起来像丢内容，必须回退
+        Assert.Equal("Shortpad", vm.PanelTitle);
+    }
+
+    [Fact]
     public void SelectedBrush_ReturnsSameInstance_ForUnchangedColor()
     {
         var (vm, _) = CreateViewModel();
@@ -372,6 +406,9 @@ public class ActionRegionViewModelTests
 
         public Appearance? GetAppearance(bool isDarkMode) => new();
 
-        public Convention? GetConventions() => new() { LoopPageFlipping = Loop };
+        public Convention? GetConventions() => new() { LoopPageFlipping = Loop, PanelTitle = PanelTitle };
+
+        /// <summary>供标题测试指定返回值，null 表示模拟老库没有该配置</summary>
+        public string? PanelTitle { get; set; }
     }
 }

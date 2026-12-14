@@ -1,5 +1,5 @@
-using Shortpad.Database.Core;
 using Shortpad.Models.Settings;
+using Shortpad.Database.Core;
 using System.Data.SQLite;
 
 namespace Shortpad.Database.SettingRepositories
@@ -9,6 +9,9 @@ namespace Shortpad.Database.SettingRepositories
     /// </summary>
     public static class ConventionRepository
     {
+        /// <summary>面板窗口标题的默认值</summary>
+        public const string DefaultPanelTitle = "Shortpad";
+
         /// <summary>
         /// 打开数据库连接
         /// </summary>
@@ -29,7 +32,7 @@ namespace Shortpad.Database.SettingRepositories
         private static void InsertDefaultConventionData()
         {
             using var connection = OpenConnection(); // 打开数据库连接
-            var defaults = (false, true, true, 0.0, false, 300, 50, true, false, 111, true, "pack://application:,,,/Resources/Images/States/app_enabled.png", "pack://application:,,,/Resources/Images/States/app_disabled.png", true, false); // 使用参数元组封装默认值
+            var defaults = (false, true, true, 0.0, false, 300, 50, true, false, 111, true, "pack://application:,,,/Resources/Images/States/app_enabled.png", "pack://application:,,,/Resources/Images/States/app_disabled.png", true, false, DefaultPanelTitle); // 使用参数元组封装默认值
             var parameters = new Dictionary<string, object>
             {
                 ["@AutoStart"] = defaults.Item1,
@@ -46,7 +49,8 @@ namespace Shortpad.Database.SettingRepositories
                 ["@TrayIconPathRunning"] = defaults.Item12,
                 ["@TrayIconPathPaused"] = defaults.Item13,
                 ["@UseMenuAnimation"] = defaults.Item14,
-                ["@IsDarkTheme"] = defaults.Item15
+                ["@IsDarkTheme"] = defaults.Item15,
+                ["@PanelTitle"] = defaults.Item16
             }; // 使用字典批量绑定参数
             using var command = new SQLiteCommand(SQLStatements.InsertConvention, connection); // 创建 SQLiteCommand 对象
             foreach (var param in parameters)
@@ -75,6 +79,21 @@ namespace Shortpad.Database.SettingRepositories
             command.Parameters.AddWithValue("@TrayIconPathPaused", trayIconPathPaused); // 暂停时托盘图标路径
             command.Parameters.AddWithValue("@UseMenuAnimation", useMenuAnimation); // 是否启用菜单动画
             command.Parameters.AddWithValue("@IsDarkTheme", isDarkTheme); // 是否启用暗黑主题
+            command.ExecuteNonQuery(); // 执行更新命令
+            transaction.Commit(); // 提交事务
+        }
+
+        /// <summary>
+        /// 更新面板窗口标题
+        /// </summary>
+        public static void UpdatePanelTitle(string panelTitle)
+        {
+            using var connection = OpenConnection(); // 打开数据库连接
+            using var transaction = connection.BeginTransaction(); // 开启事务
+            using var command = new SQLiteCommand(SQLStatements.UpdatePanelTitle, connection); // 创建 SQLiteCommand 对象
+            // 空标题回退到默认值，避免标题栏出现空白
+            command.Parameters.AddWithValue("@PanelTitle",
+                string.IsNullOrWhiteSpace(panelTitle) ? DefaultPanelTitle : panelTitle.Trim());
             command.ExecuteNonQuery(); // 执行更新命令
             transaction.Commit(); // 提交事务
         }
@@ -133,7 +152,11 @@ namespace Shortpad.Database.SettingRepositories
                     TrayIconPathRunning = reader.GetString(12), // 运行时托盘图标路径
                     TrayIconPathPaused = reader.GetString(13), // 暂停时托盘图标路径
                     UseMenuAnimation = reader.GetBoolean(14), // 是否启用菜单动画
-                    IsDarkTheme = reader.GetBoolean(15)
+                    IsDarkTheme = reader.GetBoolean(15),
+                    // 老库迁移后该列可能为 NULL，回退到默认标题
+                    PanelTitle = reader.IsDBNull(16) || string.IsNullOrWhiteSpace(reader.GetString(16))
+                        ? DefaultPanelTitle
+                        : reader.GetString(16)
                 }); // 将读取到的数据添加到列表中
             }
             transaction.Commit(); // 提交事务
@@ -174,7 +197,8 @@ namespace Shortpad.Database.SettingRepositories
                 TrayIconPathRunning TEXT,
                 TrayIconPathPaused TEXT,
                 UseMenuAnimation BOOLEAN,
-                IsDarkTheme BOOLEAN
+                IsDarkTheme BOOLEAN,
+                PanelTitle TEXT
             );";
             public const string InsertConvention = @"
             INSERT INTO Convention
@@ -186,7 +210,7 @@ namespace Shortpad.Database.SettingRepositories
                 LoopPageFlipping,   RememberLastPage,
                 LastPage,           EnableMemoryOptimization,
                 TrayIconPathRunning, TrayIconPathPaused,
-                UseMenuAnimation,   IsDarkTheme
+                UseMenuAnimation,   IsDarkTheme, PanelTitle
             )
             VALUES
             (
@@ -197,7 +221,7 @@ namespace Shortpad.Database.SettingRepositories
                 @LoopPageFlipping,  @RememberLastPage,
                 @LastPage,          @EnableMemoryOptimization,
                 @TrayIconPathRunning, @TrayIconPathPaused,
-                @UseMenuAnimation,   @IsDarkTheme
+                @UseMenuAnimation,   @IsDarkTheme, @PanelTitle
             );";
             public const string UpdateConvention = @"
             UPDATE Convention SET
@@ -223,6 +247,10 @@ namespace Shortpad.Database.SettingRepositories
             public const string UpdateLastPage = @"
             UPDATE Convention SET
                 LastPage = @LastPage
+            WHERE ID = 1;";
+            public const string UpdatePanelTitle = @"
+            UPDATE Convention SET
+                PanelTitle = @PanelTitle
             WHERE ID = 1;";
             public const string UpdateAutoStart = @"
             UPDATE Convention SET

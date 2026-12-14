@@ -21,5 +21,6 @@
         public string TrayIconPathPaused { get; set; } // 暂停时托盘图标路径
         public bool UseMenuAnimation { get; set; } // 是否启用菜单动画
         public bool IsDarkTheme { get; set; } // 是否使用暗色主题
+        public string PanelTitle { get; set; } // 面板窗口标题
     }
 }

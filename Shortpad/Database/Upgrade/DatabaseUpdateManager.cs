@@ -1,7 +1,7 @@
 using Shortpad.Database.Upgrade.Versions;
-using Shortpad.Helpers.Common;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Contracts.Models;
+using Shortpad.Helpers.Common;
 using Shortpad.Database.Core;
 using System.Data.SQLite;
 using Shortpad.Managers;
@@ -27,7 +27,8 @@ namespace Shortpad.Database.Upgrade
             _upgradeSteps = new List<IDatabaseUpgradeStep>
             {
                 // 初始化所有从低到高的结构升级步骤
-                new UpgradeSchema_1_to_2()
+                new UpgradeSchema_1_to_2(),
+                new UpgradeSchema_2_to_3()
             }; // 升级步骤列表
 
             // 计算当前最新结构版本号

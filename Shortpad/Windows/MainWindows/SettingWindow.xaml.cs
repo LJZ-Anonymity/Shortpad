@@ -86,6 +86,7 @@ namespace Shortpad.Windows.MainWindows
             RefreshCurrentSettingsDisplay(); // 刷新当前显示的界面
             await SaveSettingsAsync(); // 只保存设置，不显示信息
             CancelSettingsButton.Visibility = Visibility.Hidden; // 设置已恢复，隐藏撤销按钮
+            AppStateManager.NotifyConventionsChanged(); // 恢复后同样要让主窗重新加载常规设置
             RefreshTrayIconForBothStates(); // 保存设置后刷新托盘图标
         }
 
@@ -100,6 +101,9 @@ namespace Shortpad.Windows.MainWindows
 
             var result = await SaveSettingsAsync(); // 保存设置并获取结果
             ShowSaveResultMessage(result); // 显示保存结果信息
+
+            // 通知主窗常规设置已变，使其打脏位并重新加载（面板标题依赖这条链路）
+            AppStateManager.NotifyConventionsChanged();
 
             RefreshTrayIconForBothStates(); // 保存设置后刷新托盘图标
         }
@@ -142,6 +146,9 @@ namespace Shortpad.Windows.MainWindows
                         _settingManager.conventions.UseMenuAnimation,
                         convention?.IsDarkTheme ?? false
                     ); // 更新常规设置
+
+                    // 标题单独更新：它不参与 ApplyConventionSettings 的参数列表
+                    ConventionRepository.UpdatePanelTitle(_settingManager.conventions.PanelTitle);
                 }
 
                 if (_settingManager.openMainWindowConditions != null)

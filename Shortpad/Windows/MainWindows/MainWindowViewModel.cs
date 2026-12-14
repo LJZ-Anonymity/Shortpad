@@ -53,6 +53,8 @@ namespace Shortpad.Windows.MainWindows
         private bool _showActionButtonMouseOver; // 鼠标悬浮在动作按钮上时，放大显示按钮
         private bool _showAddImage; // 是否显示添加图片按钮
 
+        private string _panelTitle = "Shortpad"; // 面板窗口标题，默认与新建库一致
+
         private bool _isPinned; // 是否固定窗口
         private bool _isLocked; // 是否锁定窗口
 
@@ -307,6 +309,15 @@ namespace Shortpad.Windows.MainWindows
         }
 
         /// <summary>
+        /// 面板窗口标题：显示在标题栏，可在设置中修改
+        /// </summary>
+        public string PanelTitle
+        {
+            get => _panelTitle;
+            set { _panelTitle = value; OnPropertyChanged(nameof(PanelTitle)); }
+        }
+
+        /// <summary>
         /// 是否固定窗口
         /// </summary>
         public bool IsPinned
@@ -360,6 +371,8 @@ namespace Shortpad.Windows.MainWindows
             var convention = _source.GetConventions();
             ShowAddImage = convention?.ShowAddImage ?? false;
             _loopPageFlipping = convention?.LoopPageFlipping ?? true;
+            // 空值回退到默认标题，避免标题栏显示空白
+            PanelTitle = string.IsNullOrWhiteSpace(convention?.PanelTitle) ? "Shortpad" : convention.PanelTitle;
         }
 
         public bool TrySwitchCommonScene(string? table)
