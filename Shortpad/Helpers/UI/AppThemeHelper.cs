@@ -86,6 +86,14 @@ namespace Shortpad.Helpers.UI
             return string.Equals(editingThemeName.Trim(), active, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// 当前生效主题的名称。
+        /// 主题只在内存中切换（菜单的 IsDarkMode），数据库的 IsDarkTheme 不会随之更新，
+        /// 因此凡是要按「当前主题」取数据的地方都应使用本方法，而不是读数据库标记，
+        /// 否则会取到切换前的主题。
+        /// </summary>
+        public static string GetActiveThemeName(bool isDarkMode) => isDarkMode ? "Dark" : "Light";
+
         #endregion
 
         #region 窗口非客户区（标题栏）暗色模式

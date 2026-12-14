@@ -406,7 +406,7 @@ public class ActionRegionViewModelTests
 
         public Appearance? GetAppearance(bool isDarkMode) => new();
 
-        public Convention? GetConventions() => new() { LoopPageFlipping = Loop, PanelTitle = PanelTitle };
+        public Convention? GetConventions() => new() { LoopPageFlipping = Loop, PanelTitle = PanelTitle! };
 
         /// <summary>供标题测试指定返回值，null 表示模拟老库没有该配置</summary>
         public string? PanelTitle { get; set; }

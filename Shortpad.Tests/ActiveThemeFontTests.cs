@@ -44,4 +44,14 @@ public sealed class ActiveThemeFontTests
         Assert.True(AppThemeHelper.IsActiveTheme("DARK", true));
         Assert.True(AppThemeHelper.IsActiveTheme(" light ", false));
     }
+
+    [Theory]
+    [InlineData(true, "Dark")]
+    [InlineData(false, "Light")]
+    public void ActiveThemeName_FollowsInMemoryFlag(bool isDarkMode, string expected)
+    {
+        // 主题只在内存中切换，数据库的 IsDarkTheme 不跟着变。
+        // 按当前主题取字体必须走这里，否则菜单切主题后字体会停在原主题。
+        Assert.Equal(expected, AppThemeHelper.GetActiveThemeName(isDarkMode));
+    }
 }

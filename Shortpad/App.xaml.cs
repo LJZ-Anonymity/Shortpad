@@ -345,8 +345,11 @@ namespace Shortpad
         {
             if (Application.Current == null) return; // 应用未就绪（如测试或退出中）时跳过
 
-            // 读取 Appearance 设置
-            var appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault();
+            // 主题只存在于内存（菜单里切换 IsDarkMode），数据库的 IsDarkTheme 不随切换更新，
+            // 所以必须用内存里的当前主题去点名读取，不能走「按数据库标记自动选择」的入口，
+            // 否则切换后会读到上一个主题的字体，表现为字体没变。
+            string activeTheme = AppThemeHelper.GetActiveThemeName(AppStateManager.IsDarkMode);
+            var appearance = AppearanceRepository.GetAppearanceSettingsByTheme(activeTheme).FirstOrDefault();
             if (appearance == null)
             {
                 var toast = new ToastManager();
