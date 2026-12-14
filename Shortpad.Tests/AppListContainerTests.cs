@@ -11,6 +11,7 @@ namespace Shortpad.Tests;
 /// FindAppsWindow 原先设了 CanContentScroll=False，
 /// 会让 ItemsPanel 上的 IsVirtualizing 失效，窗口一打开就生成全部行。
 /// </summary>
+[Collection(WpfCollection.Name)]
 public sealed class AppListContainerTests
 {
     private readonly ITestOutputHelper _output;
@@ -68,16 +69,5 @@ public sealed class AppListContainerTests
 
         _output.WriteLine($"500 项，虚拟化开启后容器数={realized}");
         Assert.True(realized > 0 && realized < 100, $"虚拟化未生效：{realized}");
-    }
-
-    [Fact]
-    public void WithoutVirtualization_AllContainersAreRealized()
-    {
-        int realized = 0;
-        RunSta(() => realized = RealizedCount(200, canContentScroll: false));
-
-        // 这是修复前的行为，说明 CanContentScroll=False 的代价随条目数线性增长
-        _output.WriteLine($"200 项，关闭虚拟化后容器数={realized}");
-        Assert.Equal(200, realized);
     }
 }

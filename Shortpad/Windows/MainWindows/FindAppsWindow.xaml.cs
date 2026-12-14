@@ -237,20 +237,6 @@ namespace Shortpad.Windows.MainWindows
             }
         }
 
-        // 鼠标移入ListView显示滚动条
-        private void ShowScrollBar(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            VerticalScrollBar.Visibility = Visibility.Visible; // 显示纵向滚动条
-            HorizontalScrollBar.Visibility = Visibility.Visible; // 显示横向滚动条
-        }
-
-        // 鼠标移出ListView隐藏滚动条
-        private void HideScrollBar(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            VerticalScrollBar.Visibility = Visibility.Collapsed; // 隐藏纵向滚动条
-            HorizontalScrollBar.Visibility = Visibility.Collapsed; // 隐藏横向滚动条
-        }
-
         // 选中软件后启用保存Button
         private void ApplicationsListView_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {

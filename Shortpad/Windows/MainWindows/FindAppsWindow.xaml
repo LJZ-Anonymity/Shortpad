@@ -32,7 +32,7 @@
                 <Image Source="/Resources/Images/Windows/pick_window.png" Margin="5,0,56,0" Width="15" Height="15"/>
             </Grid>
         </Button>
-        <Grid Margin="13,49,11,42" MouseEnter="ShowScrollBar" MouseLeave="HideScrollBar">
+        <Grid x:Name="ListAreaGrid" Margin="13,49,11,42">
             <ListView x:Name="ApplicationsListView" SelectionMode="Single" BorderBrush="{DynamicResource BorderBrush}" SelectionChanged="ApplicationsListView_SelectionChanged" Background="{x:Null}" ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="SaveApplication" PreviewMouseRightButtonDown="CopyLocation" d:ItemsSource="{d:SampleData ItemCount=5}" Margin="0,0,4,4" ScrollViewer.ScrollChanged="ListViewScrollViewer_ScrollChanged" ItemContainerStyle="{StaticResource GridViewItemStyle}">
                 <ListView.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -63,10 +63,32 @@
                     </GridView>
                 </ListView.View>
             </ListView>
-            <!-- 垂直滚动条 -->
-            <ScrollBar Name="VerticalScrollBar" Orientation="Vertical" Visibility="Visible" HorizontalAlignment="Right" Margin="0,22,0,5" ValueChanged="VerticalScrollBar_ValueChanged"/>
-            <!-- 水平滚动条 -->
-            <ScrollBar Name="HorizontalScrollBar" Orientation="Horizontal" Visibility="Visible" VerticalAlignment="Bottom" Margin="1,0,12,1" ValueChanged="HorizontalScrollBar_ValueChanged"/>
+            <!-- 垂直滚动条：鼠标进入列表区域时显示 -->
+            <ScrollBar Name="VerticalScrollBar" Orientation="Vertical" HorizontalAlignment="Right" Margin="0,22,0,5" ValueChanged="VerticalScrollBar_ValueChanged">
+                <ScrollBar.Style>
+                    <Style TargetType="ScrollBar">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMouseOver, ElementName=ListAreaGrid}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollBar.Style>
+            </ScrollBar>
+            <!-- 水平滚动条：鼠标进入列表区域时显示 -->
+            <ScrollBar Name="HorizontalScrollBar" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="1,0,12,1" ValueChanged="HorizontalScrollBar_ValueChanged">
+                <ScrollBar.Style>
+                    <Style TargetType="ScrollBar">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMouseOver, ElementName=ListAreaGrid}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollBar.Style>
+            </ScrollBar>
         </Grid>
         <Button x:Name="SaveButton" Content="保存(S)" Style="{StaticResource BlueButton}" HorizontalAlignment="Right" Margin="0,0,70,14" VerticalAlignment="Bottom" Width="60" IsEnabled="False" Height="28" Click="SaveApp"/>
         <Button Content="取消" Style="{StaticResource WhiteButton}" HorizontalAlignment="Right" Margin="0,0,15,14" VerticalAlignment="Bottom" Width="45" Click="CloseThisWindow" Height="27.5"/>

@@ -10,6 +10,7 @@ namespace Shortpad.Tests;
 /// UIKIT-01 要求合并重复样式时"无新增绑定错误"，
 /// 这里实际加载主题字典并解析资源键，能捕获 XAML 层面的失效。
 /// </summary>
+[Collection(WpfCollection.Name)]
 public sealed class StyleResourcesTests
 {
     private readonly ITestOutputHelper _output;
