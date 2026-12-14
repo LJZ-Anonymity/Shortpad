@@ -130,6 +130,10 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
                     await InitializeAsync();
                     InitializeSettingsChangeTimer();
                     await InitializeFontComboBoxes();
+
+                    // 设置项已按当前生效主题加载完毕，这里仅修正标签高亮。
+                    // 必须在初始化之后做：在此之前控件还没填值，切换动作也没有可写的目标。
+                    SyncThemeTabWithActiveTheme();
                 }
                 catch (Exception ex)
                 {
@@ -1432,16 +1436,32 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
 
         private void DefaultAppearanceSettingButton_Click(object sender, RoutedEventArgs e)
         {
-            DarkThemeSettingButton.BorderThickness = new Thickness(0);
-            DefaultAppearanceSettingButton.BorderThickness = new Thickness(0, 0, 0, 2);
+            ApplyThemeTabSelection(isDark: false);
             SwitchThemeTab("Light");
         }
 
         private void DarkThemeSettingButton_Click(object sender, RoutedEventArgs e)
         {
-            DefaultAppearanceSettingButton.BorderThickness = new Thickness(0);
-            DarkThemeSettingButton.BorderThickness = new Thickness(0, 0, 0, 2);
+            ApplyThemeTabSelection(isDark: true);
             SwitchThemeTab("Dark");
+        }
+
+        /// <summary>
+        /// 把主题标签的高亮状态同步到当前生效主题。
+        /// 设置数据已按当前生效主题加载，但 XAML 里浅色标签默认带上了选中样式与下划线，
+        /// 暗色主题下会出现「数据是暗色、标签却指向浅色」的错位。
+        /// 只改外观，不触发切换，避免重复读库和覆盖刚加载的数据。
+        /// </summary>
+        public void SyncThemeTabWithActiveTheme() => ApplyThemeTabSelection(AppStateManager.IsDarkMode);
+
+        /// <summary>仅设置两个主题标签的选中状态与下划线，不读库、不刷新设置项</summary>
+        private void ApplyThemeTabSelection(bool isDark)
+        {
+            bool lightSelected = AppThemeHelper.IsLightTabSelected(isDark);
+            DefaultAppearanceSettingButton.IsChecked = lightSelected;
+            DarkThemeSettingButton.IsChecked = !lightSelected;
+            DefaultAppearanceSettingButton.BorderThickness = lightSelected ? new Thickness(0, 0, 0, 2) : new Thickness(0);
+            DarkThemeSettingButton.BorderThickness = lightSelected ? new Thickness(0) : new Thickness(0, 0, 0, 2);
         }
 
         private void SwitchThemeTab(string themeName)

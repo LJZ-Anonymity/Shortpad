@@ -54,4 +54,14 @@ public sealed class ActiveThemeFontTests
         // 按当前主题取字体必须走这里，否则菜单切主题后字体会停在原主题。
         Assert.Equal(expected, AppThemeHelper.GetActiveThemeName(isDarkMode));
     }
+
+    [Theory]
+    [InlineData(true, false)]  // 暗色主题：浅色标签不得选中
+    [InlineData(false, true)]  // 亮色主题：浅色标签选中
+    public void ThemeTab_SelectsTabMatchingActiveTheme(bool isDarkMode, bool lightSelected)
+    {
+        // XAML 里浅色标签默认 IsChecked=True，暗色主题下必须纠正，
+        // 否则会出现「编辑暗色数据、标签却指向浅色」的错位。
+        Assert.Equal(lightSelected, AppThemeHelper.IsLightTabSelected(isDarkMode));
+    }
 }

@@ -490,7 +490,10 @@ namespace Shortpad.Windows.MainWindows
         // 基础设置-外观
         private void Appearance_Click(object sender, RoutedEventArgs e)
         {
-            OpenCustomGrid(Appearance,  new AppearanceControl(this), ResultGrid);
+            // 主题标签的高亮由 AppearanceControl 在初始化完成后自行同步（见 SyncThemeTabWithActiveTheme）。
+            // 这里不要再调用切换方法：控件此刻才刚构造，初始化被推迟到 DispatcherPriority.Loaded，
+            // 提前切换既没有可写的控件，也会被随后的初始化按当前主题重新加载覆盖掉。
+            OpenCustomGrid(Appearance, new AppearanceControl(this), ResultGrid);
         }
 
         // 基础设置-关于Shortpad

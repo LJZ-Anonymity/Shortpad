@@ -94,6 +94,13 @@ namespace Shortpad.Helpers.UI
         /// </summary>
         public static string GetActiveThemeName(bool isDarkMode) => isDarkMode ? "Dark" : "Light";
 
+        /// <summary>
+        /// 设置界面两个主题标签中，哪一个是选中态。
+        /// 浅色标签在 XAML 里默认带选中样式，必须显式纠正，否则暗色主题下会出现
+        /// 「编辑的是暗色数据、标签却指向浅色」的错位。
+        /// </summary>
+        public static bool IsLightTabSelected(bool isDarkMode) => !isDarkMode;
+
         #endregion
 
         #region 窗口非客户区（标题栏）暗色模式
