@@ -83,8 +83,8 @@ namespace Shortpad.Managers
         // 异步加载常规设置信息
         public async Task LoadConventionsAsync()
         {
-            if (conventions != null) return; // 如果已经初始化了数据，直接返回
-
+            // 每次都按库重新加载：设置窗口会被反复打开，而标题等字段可能在别处改过，
+            // 若沿用旧缓存，界面上会一直显示上次加载时的值。
             var dbConventions = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取设置信息
             if (dbConventions == null) return;
 
@@ -111,7 +111,9 @@ namespace Shortpad.Managers
                 EnableMemoryOptimization = dbConventions.EnableMemoryOptimization, // 是否启用内存优化
                 TrayIconPathRunning = dbConventions.TrayIconPathRunning, // 运行时托盘图标路径
                 TrayIconPathPaused = dbConventions.TrayIconPathPaused, // 暂停时托盘图标路径
-                UseMenuAnimation = dbConventions.UseMenuAnimation // 是否启用菜单动画
+                UseMenuAnimation = dbConventions.UseMenuAnimation, // 是否启用菜单动画
+                IsDarkTheme = dbConventions.IsDarkTheme, // 是否使用暗色主题
+                PanelTitle = dbConventions.PanelTitle // 面板窗口标题
             }; // 加载设置数据到缓存
         }
 
@@ -152,17 +154,18 @@ namespace Shortpad.Managers
             return true;
         }
 
-        // 异步加载外观设置信息
-        public async Task LoadAppearanceAsync()
+        // 加载外观设置信息
+        public Task LoadAppearanceAsync()
         {
             var appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault(); // 按当前主题获取外观设置
-            if (appearance == null) return;
+            if (appearance == null) return Task.CompletedTask;
 
             // 设置窗口可能被反复打开，期间用户可能切换过主题。
             // 若沿用上次缓存的对象，改动会写到错误的主题行，表现为主窗不跟随变化。
             // 因此每次都按当前主题重新加载。
             appearanceConditions = CloneSettingsCache(appearance);
             _originalAppearanceConditions = CloneSettingsCache(appearance); // 重置基准与当前主题一致
+            return Task.CompletedTask;
         }
 
         // 设置Grid可见性

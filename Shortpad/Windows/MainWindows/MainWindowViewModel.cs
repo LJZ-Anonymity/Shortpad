@@ -408,7 +408,6 @@ namespace Shortpad.Windows.MainWindows
         public void ApplyAppearance(Appearance? appearance)
         {
             if (appearance == null) return;
-            Shortpad.Helpers.Common.AppLog.Info($"[diag] ApplyAppearance theme={appearance.ThemeName} size={appearance.ButtonSize} gap={appearance.ButtonGap}");
             BackgroundImagePath = appearance.BackgroundImagePath;
             BackgroundImageOpacity = appearance.BackgroundImageOpacity;
             Win11CornerRadius = appearance.Win11CornerRadius;
