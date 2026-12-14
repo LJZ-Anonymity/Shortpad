@@ -124,7 +124,7 @@ namespace Shortpad.Managers
             if (string.IsNullOrEmpty(text)) return;
             if (Uri.TryCreate(text, UriKind.Absolute, out Uri url))
             {
-                int buttonId = ControlNameHelper.ParseButtonId(targetButton);
+                int buttonId = GetButtonId(targetButton);
                 _ = ProcessUrlDrop(url.ToString(), buttonId, tableName);
             }
         }
@@ -135,8 +135,8 @@ namespace Shortpad.Managers
         private void ProcessButtonDrop(Button targetButton, string tableName1, string tableName2, double buttonSize, double titleMaxWidth)
         {
             if (SourceButton == null) return;
-            int buttonID1 = ControlNameHelper.ParseButtonId(SourceButton);
-            int buttonID2 = ControlNameHelper.ParseButtonId(targetButton);
+            int buttonID1 = GetButtonId(SourceButton);
+            int buttonID2 = GetButtonId(targetButton);
 
             // Ctrl 拖拽 = 复制，普通拖拽 = 移动或交换
             bool copy = Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl);
@@ -191,7 +191,7 @@ namespace Shortpad.Managers
         /// </summary>
         private void UpdateButtonDisplay(Button button, string tableName, double buttonSize, double titleMaxWidth)
         {
-            int buttonId = ControlNameHelper.ParseButtonId(button);
+            int buttonId = GetButtonId(button);
             var buttonData = db2.GetButtonDataByID(buttonId, tableName);
             RefreshButtonDisplay(button, buttonData, buttonSize, titleMaxWidth);
         }
@@ -201,7 +201,7 @@ namespace Shortpad.Managers
         /// </summary>
         private void ProcessSingleFileDrop(Button button, string filePath, double buttonSize, double titleMaxWidth, string tableName)
         {
-            int buttonId = ControlNameHelper.ParseButtonId(button);
+            int buttonId = GetButtonId(button);
 
             if (IsImage(filePath))
             {
@@ -313,7 +313,7 @@ namespace Shortpad.Managers
             }
 
             string fileName = Path.GetFileNameWithoutExtension(filePaths[0]);
-            int buttonId = ControlNameHelper.ParseButtonId(button);
+            int buttonId = GetButtonId(button);
             ButtonData buttonData = new ButtonData
             {
                 ButtonID = buttonId,
@@ -717,6 +717,32 @@ namespace Shortpad.Managers
         }
 
         /// <summary>
+        /// 取按钮对应的格位 ID。
+        /// 动作格位已改为模板生成（见 MainWindow 的 ActionSlotTemplate），控件不再有 Name，
+        /// 因此优先读格位数据，再退回旧的控件名解析以兼容设置窗口等处手动创建的按钮。
+        /// </summary>
+        public static bool TryGetButtonId(Button? button, out int buttonId)
+        {
+            buttonId = -1;
+
+            if (button?.DataContext is ActionSlotViewModel slot)
+            {
+                buttonId = slot.ButtonId;
+                return true;
+            }
+
+            return ControlNameHelper.TryParseButtonId(button?.Name, out buttonId);
+        }
+
+        /// <summary>
+        /// 取按钮对应的格位 ID，取不到时抛异常
+        /// </summary>
+        private static int GetButtonId(Button button) =>
+            TryGetButtonId(button, out int buttonId)
+                ? buttonId
+                : throw new InvalidOperationException($"无法确定按钮的格位 ID: '{button?.Name}'");
+
+        /// <summary>
         /// 打开指定菜单（统一管理所有菜单的打开）
         /// </summary>
         public void OpenMenu(object sender, string targetMenu, Window sourceWindow, string tableName)
@@ -730,8 +756,11 @@ namespace Shortpad.Managers
             {
                 menuWindow = CreateMenuInstance(targetMenu, button, tableName, sourceWindow);
             }
-            catch
+            catch (Exception ex)
             {
+                // 菜单创建失败时窗口不应异常退出，但也不能完全静默，
+                // 否则按钮右键没反应时无从定位（曾因取不到格位 ID 静默失败）。
+                System.Diagnostics.Debug.WriteLine($"[OpenMenu] 创建菜单 {targetMenu} 失败: {ex}");
                 return;
             }
 
@@ -814,7 +843,7 @@ namespace Shortpad.Managers
 
                 if (menuType == null) return;
 
-                int buttonId = ControlNameHelper.ParseButtonId(button);
+                int buttonId = GetButtonId(button);
                 var menuInstance = (Window)Activator.CreateInstance(menuType,
                     buttonId, tableName, sourceWindow);
 
@@ -850,8 +879,8 @@ namespace Shortpad.Managers
         {
             return menuType switch
             {
-                "OperationMenu" => new OperationMenu(ControlNameHelper.ParseButtonId(button), tableName, sourceWindow),
-                "CreatActionMenu" => new CreateActionMenu(ControlNameHelper.ParseButtonId(button), tableName),
+                "OperationMenu" => new OperationMenu(GetButtonId(button), tableName, sourceWindow),
+                "CreatActionMenu" => new CreateActionMenu(GetButtonId(button), tableName),
                 "SelectActionPageMenu" => new SelectActionPageMenu(),
                 "CustomMenu" => new CustomMenu(),
                 "EditSceneMenu" => new EditSceneMenu(tableName),
@@ -877,7 +906,7 @@ namespace Shortpad.Managers
         {
             if (SourceButton == null) return;
             string tableName = SourceTableName.StartsWith("_global") ? "_global" : commonStyle;
-            int buttonID = ControlNameHelper.ParseButtonId(SourceButton);
+            int buttonID = GetButtonId(SourceButton);
             db2.DeleteAction(buttonID, tableName);
             mainWindow.UpdateButtonContent(buttonID, tableName);
         }
