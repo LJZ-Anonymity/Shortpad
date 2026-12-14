@@ -193,7 +193,13 @@ namespace Shortpad.Windows.MainWindows
                 for (int i = 0; i < page.Slots.Count; i++)
                 {
                     var cell = page.Slots[i];
-                    Slots.Add(new ActionSlotViewModel(cell.ButtonId, i / Columns, i % Columns, cell.Data));
+                    // Table 必须在这里一并设置：这是首次渲染的必经路径（容器尚未生成），
+                    // 漏掉会让格位的 Table 一直是空串，右键菜单拿到的表名因此丢失，
+                    // 删除动作时又因表名为空直接失败。
+                    Slots.Add(new ActionSlotViewModel(cell.ButtonId, i / Columns, i % Columns, cell.Data)
+                    {
+                        Table = Table
+                    });
                 }
             }
             else

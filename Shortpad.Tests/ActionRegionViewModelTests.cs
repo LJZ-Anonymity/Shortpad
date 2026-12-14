@@ -163,6 +163,44 @@ public class ActionRegionViewModelTests
     }
 
     [Fact]
+    public void Slots_CarryTableOnFirstRender()
+    {
+        // 格位首次渲染时容器尚未生成，走的是 SetCurrentPage 里新建格位的分支。
+        // 那里若漏设 Table，格位会一直保持空串，右键菜单取到的表名为空，
+        // 删除动作时又会因表名为空直接抛异常，表现为「删除不掉动作」。
+        var (vm, _) = CreateViewModel();
+
+        Assert.NotEmpty(vm.Common.Slots);
+        Assert.All(vm.Common.Slots, slot =>
+            Assert.Equal(MainWindowViewModel.DefaultTable, slot.Table));
+
+        Assert.NotEmpty(vm.Global.Slots);
+        Assert.All(vm.Global.Slots, slot =>
+            Assert.Equal(MainWindowViewModel.GlobalTable, slot.Table));
+    }
+
+    [Fact]
+    public void Slots_CarryTableAfterPageSwitch()
+    {
+        // 翻页走的是复用分支，Table 也要跟着区域走
+        var (vm, _) = CreateViewModel();
+        Assert.True(vm.Common.SelectPage(1));
+
+        Assert.All(vm.Common.Slots, slot =>
+            Assert.Equal(MainWindowViewModel.DefaultTable, slot.Table));
+    }
+
+    [Fact]
+    public void Slots_CarryNewTableAfterSceneSwitch()
+    {
+        // 切换场景后格位集合可能整体重建，新格位同样要带正确的表名
+        var (vm, _) = CreateViewModel();
+        Assert.True(vm.TrySwitchCommonScene("editor"));
+
+        Assert.All(vm.Common.Slots, slot => Assert.Equal("editor", slot.Table));
+    }
+
+    [Fact]
     public void GlobalJump_DoesNotChangeCommonScene()
     {
         var (vm, _) = CreateViewModel();

@@ -622,7 +622,10 @@ namespace Shortpad.Windows.MainWindows
             if (sender is not Button button || button.DataContext is not ActionSlotViewModel slot) return;
             if (ViewModel is not { } vm) return;
 
-            SlotByButton.Add(button, slot);
+            // Loaded 在容器复用/重新挂载时可能对同一按钮重复触发，
+            // ConditionalWeakTable.Add 遇到已存在的键会抛异常，这里必须用可覆盖的写法，
+            // 并同步最新的格位对象（翻页后同一按钮会指向新的格位）。
+            SlotByButton.AddOrUpdate(button, slot);
             buttonManager.RefreshButtonDisplay(button, slot.Data, vm.ButtonSize);
 
             // 容器被复用时 Loaded 只触发一次，翻页改的是格位对象的 Data。
@@ -662,11 +665,18 @@ namespace Shortpad.Windows.MainWindows
         private void OpenSelectActionPageMenu(object sender, MouseButtonEventArgs e) => buttonManager.OpenMenu(sender, "SelectActionPageMenu", this, GetButtonType(sender)); // 打开菜单
 
         /// <summary>
-        /// 获取按钮类型
+        /// 获取按钮类型。格位上的表名理应由区域在创建格位时设好；
+        /// 这里再挡一次空表名，避免它一路传到数据库，变成「删除动作无反应」这种无从定位的故障。
         /// </summary>
         /// <param name="sender"> 按钮对象 </param>
-        private string GetButtonType(object sender) =>
-            sender is Button button && SlotByButton.TryGetValue(button, out var slot) ? slot.Table : CommonStyle;
+        private string GetButtonType(object sender)
+        {
+            if (sender is Button button && SlotByButton.TryGetValue(button, out var slot)
+                && !string.IsNullOrWhiteSpace(slot.Table))
+                return slot.Table;
+
+            return CommonStyle;
+        }
 
         /// <summary>
         /// 更新按钮内容
