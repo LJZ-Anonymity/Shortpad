@@ -21,11 +21,9 @@ namespace Shortpad.Windows.MainWindows
     {
         public delegate void ApplicationSelectedEventHandler(object sender, ApplicationSelectedEventArgs e); // 选中应用事件
         private static WeakReference<FindAppsWindow> _findAppsWindowRef = new(null); // 避免内存泄漏
-        private CancellationTokenSource _cancellationTokenSource = new(); // 取消令牌源,管理异步任务
         public event ApplicationSelectedEventHandler ApplicationSelected; // 选中应用事件
         private ObservableCollection<AppInfo> _allApplications = new(); // 所有应用
         private WindowSelectWindow windowSelectWindow;
-        private List<AppInfo> _searchResults = new(); // 搜索结果
         private ICollectionView _applicationView; // ICollectionView接口
         private ScrollViewer scrollViewer; // 滚动条
 
@@ -67,6 +65,15 @@ namespace Shortpad.Windows.MainWindows
         // UI加载完成后加载应用
         private void LoadApplications(object sender, EventArgs e) => LoadApplications();
 
+        /// <summary>
+        /// 构造按名称匹配的过滤器；关键字为空时返回 null，表示不过滤。
+        /// </summary>
+        private static Predicate<object>? BuildFilter(string searchText) =>
+            string.IsNullOrEmpty(searchText)
+                ? null
+                : item => item is AppInfo app
+                          && app.Name.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
+
         // 加载应用
         private async void LoadApplications()
         {
@@ -79,12 +86,16 @@ namespace Shortpad.Windows.MainWindows
                 // 使用AppManager加载应用
                 AppManager appManager = new();
                 var apps = await appManager.LoadAllApplicationsAsync(); // 加载所有应用并排序
-                foreach (var app in apps) // 将排序后的应用添加到集合中
-                {
-                    _allApplications.Add(app);
-                }
-                // 刷新视图
-                _applicationView.Refresh();
+                string searchText = SearchTextBox.Text.Trim();
+
+                // 整体替换而不是逐个 Add，避免每项都触发一次集合变更通知
+                _allApplications = new ObservableCollection<AppInfo>(apps);
+                foreach (var app in _allApplications)
+                    app.SearchText = searchText;
+
+                _applicationView = CollectionViewSource.GetDefaultView(_allApplications);
+                _applicationView.Filter = BuildFilter(searchText);
+                ApplicationsListView.ItemsSource = _applicationView;
             }
             catch { }
             finally
@@ -98,6 +109,7 @@ namespace Shortpad.Windows.MainWindows
         private void InitializeScrollBar()
         {
             scrollViewer = GetScrollViewer(ApplicationsListView); // 获取ListView的ScrollViewer
+            if (scrollViewer == null) return;
 
             // 初始化纵向滚动条
             VerticalScrollBar.Maximum = scrollViewer.ScrollableHeight; // 设置最大值
@@ -134,15 +146,10 @@ namespace Shortpad.Windows.MainWindows
 
         // 文本框内容改变时，进行查找
         private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            SearchApps(); // 调用搜索方法
-        }
-
+           => SearchApps(); // 调用搜索方法
         // 通过应用名称在ListView中查找应用
         private void SearchButton_Click(object sender, RoutedEventArgs e)
-        {
-            SearchApps(); // 调用搜索方法
-        }
+           => SearchApps();
 
         /// <summary>
         /// 根据搜索框输入内容，过滤应用列表，并同步高亮关键字。
@@ -150,23 +157,13 @@ namespace Shortpad.Windows.MainWindows
         private void SearchApps()
         {
             string searchText = SearchTextBox.Text.Trim(); // 获取搜索框输入的文本，并去除首尾空格
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                // 遍历所有应用，将当前搜索关键字同步到每个AppInfo（用于高亮显示）
-                foreach (var app in _allApplications)
-                {
-                    app.SearchText = searchText;
-                }
-                // 设置集合视图的过滤器，只显示名称中包含搜索关键字的应用
-                _applicationView.Filter = item =>
-                {
-                    if (string.IsNullOrEmpty(searchText))
-                        return true; // 搜索内容为空时显示全部
-                    AppInfo app = item as AppInfo;
-                    // 仅当应用名称包含关键字时显示
-                    return app != null && app.Name.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) >= 0;
-                };
-            }); // 在UI线程中执行过滤和高亮同步
+
+            // 遍历所有应用，将当前搜索关键字同步到每个AppInfo（用于高亮显示）。
+            // SearchText 的 setter 在关键字未变时直接返回，因此逐项赋值不会产生多余通知。
+            foreach (var app in _allApplications)
+                app.SearchText = searchText;
+
+            _applicationView.Filter = BuildFilter(searchText);
         }
 
         // 刷新ListView
@@ -254,26 +251,6 @@ namespace Shortpad.Windows.MainWindows
             HorizontalScrollBar.Visibility = Visibility.Collapsed; // 隐藏横向滚动条
         }
 
-        // 递归查找VisualChild
-        private T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            {
-                DependencyObject child = VisualTreeHelper.GetChild(parent, i); // 获取子元素
-                if (child is T t)
-                {
-                    return t; // 返回匹配的子元素
-                }
-
-                T foundChild = FindVisualChild<T>(child); // 递归查找
-                if (foundChild != null)
-                {
-                    return foundChild; // 返回匹配的子元素
-                }
-            }
-            return null; // 未找到返回空
-        }
-
         // 选中软件后启用保存Button
         private void ApplicationsListView_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
@@ -355,15 +332,6 @@ namespace Shortpad.Windows.MainWindows
             // 清理应用列表
             _allApplications?.Clear(); // 清空应用列表
             _allApplications = null; // 清理应用列表
-
-            // 清理搜索结果
-            _searchResults?.Clear(); // 清空搜索结果
-            _searchResults = null; // 清理搜索结果
-
-            // 取消所有异步操作
-            _cancellationTokenSource?.Cancel(); // 取消所有异步操作
-            _cancellationTokenSource?.Dispose(); // 释放取消令牌源
-            _cancellationTokenSource = null; // 清理取消令牌源
 
             // 清理静态引用
             findAppsWindow = null; // 清理静态引用

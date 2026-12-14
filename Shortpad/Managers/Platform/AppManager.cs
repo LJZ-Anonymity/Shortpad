@@ -49,6 +49,11 @@ namespace Shortpad.Managers.Platform
         private readonly ConcurrentDictionary<string, byte> _addedKeys =
             new(StringComparer.OrdinalIgnoreCase);
 
+        // 应用索引结果缓存。枚举注册表与 UWP 包并解析图标约需十余秒，
+        // 而窗口每次打开都新建 AppManager，没有这层缓存就会反复付这个代价。
+        private static volatile List<AppInfo> _indexCache;
+        private static readonly object _indexLock = new();
+
         static AppManager()
         {
             _cleanupTimer = new Timer(
@@ -66,6 +71,9 @@ namespace Shortpad.Managers.Platform
             _linkTargetCache.Clear();
             _fileHashCache.Clear();
             _addedKeys.Clear();
+
+            // 清掉索引结果，下次加载重新枚举（“刷新”按钮依赖这一行为）
+            _indexCache = null;
         }
 
         private static void CleanupIconCache(object state)
@@ -82,6 +90,10 @@ namespace Shortpad.Managers.Platform
 
         public async Task<List<AppInfo>> LoadAllApplicationsAsync()
         {
+            // 命中缓存时直接返回副本，避免调用方改动缓存内的列表
+            var cached = _indexCache;
+            if (cached != null) return new List<AppInfo>(cached);
+
             _addedKeys.Clear();
 
             var allApps = new ConcurrentBag<AppInfo>();
@@ -90,9 +102,16 @@ namespace Shortpad.Managers.Platform
                 LoadUWPAppsAsync(allApps)
             );
 
-            return allApps
+            var result = allApps
                 .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
+
+            // 并发加载时可能有多个请求同时到达，保留先写入的那份即可
+            lock (_indexLock)
+            {
+                _indexCache ??= result;
+                return new List<AppInfo>(_indexCache);
+            }
         }
 
         // 注册表应用
@@ -318,6 +337,9 @@ namespace Shortpad.Managers.Platform
                     icon = Imaging.CreateBitmapSourceFromHIcon(
                         iconEx.Handle, Int32Rect.Empty,
                         BitmapSizeOptions.FromEmptyOptions());
+                    // 冻结后可跨线程与跨窗口复用；索引结果会进静态缓存，
+                    // 未冻结的 BitmapSource 在其他线程访问时会抛异常。
+                    icon.Freeze();
                 }
             }
             catch { }
@@ -355,8 +377,6 @@ namespace Shortpad.Managers.Platform
         /// <summary>
         /// 生成缓存键
         /// </summary>
-        /// <param name="filePath"></param>
-        /// <returns></returns>
         private string GetCacheKey(string filePath)
         {
             if (_fileHashCache.TryGetValue(filePath, out var entry)
@@ -386,8 +406,6 @@ namespace Shortpad.Managers.Platform
         /// <summary>
         /// 从磁盘路径提取图标
         /// </summary>
-        /// <param name="filePath"></param>
-        /// <returns></returns>
         private ImageSource ExtractIconFromPath(string filePath)
         {
             try
@@ -407,8 +425,6 @@ namespace Shortpad.Managers.Platform
         /// <summary>
         /// 从磁盘路径加载图标
         /// </summary>
-        /// <param name="filePath"></param>
-        /// <returns></returns>
         private ImageSource LoadIconFromPath(string filePath)
         {
             try

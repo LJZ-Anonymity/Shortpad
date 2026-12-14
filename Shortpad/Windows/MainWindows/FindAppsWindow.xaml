@@ -32,8 +32,8 @@
                 <Image Source="/Resources/Images/Windows/pick_window.png" Margin="5,0,56,0" Width="15" Height="15"/>
             </Grid>
         </Button>
-        <Grid  Margin="13,49,11,42" MouseEnter="ShowScrollBar" MouseLeave="HideScrollBar">
-            <ListView x:Name="ApplicationsListView" SelectionMode="Single" BorderBrush="{DynamicResource BorderBrush}" SelectionChanged="ApplicationsListView_SelectionChanged" Background="{x:Null}" ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.CanContentScroll="False" MouseDoubleClick="SaveApplication" PreviewMouseRightButtonDown="CopyLocation" d:ItemsSource="{d:SampleData ItemCount=5}" Margin="0,0,4,4" ScrollViewer.ScrollChanged="ListViewScrollViewer_ScrollChanged" ItemContainerStyle="{StaticResource GridViewItemStyle}">
+        <Grid Margin="13,49,11,42" MouseEnter="ShowScrollBar" MouseLeave="HideScrollBar">
+            <ListView x:Name="ApplicationsListView" SelectionMode="Single" BorderBrush="{DynamicResource BorderBrush}" SelectionChanged="ApplicationsListView_SelectionChanged" Background="{x:Null}" ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="SaveApplication" PreviewMouseRightButtonDown="CopyLocation" d:ItemsSource="{d:SampleData ItemCount=5}" Margin="0,0,4,4" ScrollViewer.ScrollChanged="ListViewScrollViewer_ScrollChanged" ItemContainerStyle="{StaticResource GridViewItemStyle}">
                 <ListView.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel IsVirtualizing="True" VirtualizationMode="Recycling"/>
