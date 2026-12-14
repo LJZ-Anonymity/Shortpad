@@ -82,8 +82,26 @@ public sealed class GlobalFontApplyTests
             EnsureApplication();
             EnsureDatabaseReady();
 
-            WriteTheme("Light", font1: "Arial");
-            WriteTheme("Dark", font1: "SimHei");
+            // 从系统里实际存在的字体中挑两个不同的，避免依赖某个字体在 runner 上是否安装。
+            // ApplyGlobalFontFromDatabase 会把不在系统列表里的字体回退成 (系统默认)，
+            // 若这里写死 SimHei 之类的中文字体，在没装该字体的 CI runner 上断言必然失败。
+            // 系统字体列表的语言/名称随 runner 镜像变化，只能动态取。
+            var installed = Fonts.SystemFontFamilies
+                .Select(f => f.Source)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            Assert.True(installed.Count >= 2, "系统字体不足两个，无法验证主题切换");
+            string lightFontName = installed[0];
+            string darkFontName = installed[1];
+
+            // 两个名字必须真的不同，否则切换主题时字体不会变化，断言也就没有判别力
+            Assert.NotEqual(lightFontName, darkFontName, StringComparer.OrdinalIgnoreCase);
+
+            WriteTheme("Light", font1: lightFontName);
+            WriteTheme("Dark", font1: darkFontName);
+            _output.WriteLine($"使用字体 light={lightFontName} dark={darkFontName}");
 
             // 数据库标记停在亮色，模拟「菜单刚切到暗色、还没同步数据库」的状态
             SetConventionDarkTheme(false);
@@ -96,8 +114,8 @@ public sealed class GlobalFontApplyTests
 
                 var darkFont = Application.Current!.Resources["GlobalFontFamily"] as FontFamily;
                 Assert.NotNull(darkFont);
-                _output.WriteLine($"dark -> {darkFont!.Source}");
-                Assert.Contains("SimHei", darkFont.Source);
+                _output.WriteLine($"dark -> {darkFont!.Source} (expect {darkFontName})");
+                Assert.Contains(darkFontName, darkFont.Source, StringComparison.OrdinalIgnoreCase);
 
                 // 内存主题切到亮色，字体应换成亮色那一套
                 AppStateManager.IsDarkMode = false;
@@ -105,8 +123,8 @@ public sealed class GlobalFontApplyTests
 
                 var lightFont = Application.Current.Resources["GlobalFontFamily"] as FontFamily;
                 Assert.NotNull(lightFont);
-                _output.WriteLine($"light -> {lightFont!.Source}");
-                Assert.Contains("Arial", lightFont.Source);
+                _output.WriteLine($"light -> {lightFont!.Source} (expect {lightFontName})");
+                Assert.Contains(lightFontName, lightFont.Source, StringComparison.OrdinalIgnoreCase);
             }
             finally
             {
