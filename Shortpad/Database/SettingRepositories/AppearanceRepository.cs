@@ -35,7 +35,6 @@ namespace Shortpad.Database.SettingRepositories
             InsertSingleAppearance(connection, lightDefaults); // 插入浅色主题
             InsertSingleAppearance(connection, darkDefaults); // 插入深色主题
         }
-
         // 辅助方法，简化插入逻辑
         private static void InsertSingleAppearance(SQLiteConnection connection, (string, double, double, double, double, string, string, string, string, string, string, string, string, string, string, string, string, string, string, int, int, string, double, int, int, bool, bool, bool, bool, bool) defaults)
         {
@@ -243,7 +242,7 @@ namespace Shortpad.Database.SettingRepositories
                 EnablePreview BOOLEAN
             );";
             public const string InsertAppearance = @"
-            INSERT INTO Appearance
+            INSERT OR IGNORE INTO Appearance
             (
                 ThemeName,
                 ButtonSize,

@@ -33,10 +33,18 @@ public sealed class ButtonDatabaseTests : IDisposable
     {
         SQLiteConnection.ClearAllPools();
 
-        // ButtonDatabase 会把库放到 AppPathHelper 的目录下，用完必须清掉，避免用例间互相影响
-        string dbFolder = Shortpad.Helpers.Platform.AppPathHelper.DatabaseFolder;
-        try { if (Directory.Exists(dbFolder)) Directory.Delete(dbFolder, recursive: true); } catch { }
+        // ButtonDatabase 把库放在 AppPathHelper 的共享目录下，用完要清理。
+        // 注意：这里只删本用例自己产生的库，不能删整个目录，
+        // 否则会连带清掉 Setting.db 等共享库，让已持有静态缓存的用例（如 AppStateManager）
+        // 在下次访问时报 "no such table"。
+        TryDelete(Path.Combine(Shortpad.Helpers.Platform.AppPathHelper.DatabaseFolder, "Button.db"));
         try { Directory.Delete(_folder, recursive: true); } catch { }
+    }
+
+    /// <summary>删除单个库文件，文件不存在或仍被占用时忽略</summary>
+    private static void TryDelete(string filePath)
+    {
+        try { if (File.Exists(filePath)) File.Delete(filePath); } catch { }
     }
 
     [Fact]

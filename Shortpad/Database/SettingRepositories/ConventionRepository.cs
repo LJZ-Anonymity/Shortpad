@@ -25,7 +25,18 @@ namespace Shortpad.Database.SettingRepositories
             using var connection = OpenConnection(); // 打开数据库连接
             using var createConventionCommand = new SQLiteCommand(SQLStatements.CreateConventionTable, connection); // 创建 SQLiteCommand 对象
             createConventionCommand.ExecuteNonQuery(); // 执行创建表的命令
-            InsertDefaultConventionData(); // 插入默认数据
+
+            // 只在没有数据时插入默认行。该方法可能被重复调用（例如数据目录被清空后重建），
+            // 无条件插入会产生重复行，导致后续 FirstOrDefault 取到的不是预期那条。
+            if (!HasAnyConvention(connection))
+                InsertDefaultConventionData(); // 插入默认数据
+        }
+
+        /// <summary>Convention 表是否已有数据</summary>
+        private static bool HasAnyConvention(SQLiteConnection connection)
+        {
+            using var command = new SQLiteCommand("SELECT COUNT(1) FROM Convention;", connection);
+            return Convert.ToInt64(command.ExecuteScalar()) > 0;
         }
 
         // 插入默认数据

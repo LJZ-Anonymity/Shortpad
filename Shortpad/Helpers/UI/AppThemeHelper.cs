@@ -72,6 +72,22 @@ namespace Shortpad.Helpers.UI
 
         #endregion
 
+        #region 编辑主题判定
+
+        /// <summary>
+        /// 判断正在编辑的外观主题是否就是当前生效的主题。
+        /// 全局字体等资源作用于整个程序，只有编辑当前生效主题时才应改动，
+        /// 否则在暗色主题下编辑亮色主题的外观，会立刻污染暗色界面。
+        /// </summary>
+        public static bool IsActiveTheme(string? editingThemeName, bool isDarkMode)
+        {
+            if (string.IsNullOrWhiteSpace(editingThemeName)) return false;
+            string active = isDarkMode ? "Dark" : "Light";
+            return string.Equals(editingThemeName.Trim(), active, StringComparison.OrdinalIgnoreCase);
+        }
+
+        #endregion
+
         #region 窗口非客户区（标题栏）暗色模式
 
         /// <summary>

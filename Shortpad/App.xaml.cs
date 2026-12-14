@@ -334,6 +334,17 @@ namespace Shortpad
         /// </summary>
         private void RestoreGlobalFontFamilyFromDatabase()
         {
+            ApplyGlobalFontFromDatabase();
+        }
+
+        /// <summary>
+        /// 按当前生效主题读取字体并刷新全局字体资源。
+        /// 主题切换后必须调用，否则会沿用另一主题的字体。
+        /// </summary>
+        internal static void ApplyGlobalFontFromDatabase()
+        {
+            if (Application.Current == null) return; // 应用未就绪（如测试或退出中）时跳过
+
             // 读取 Appearance 设置
             var appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault();
             if (appearance == null)
@@ -366,8 +377,14 @@ namespace Shortpad
                 (true, false) => new FontFamily(font2),
                 _ => new FontFamily("微软雅黑, Segoe UI, sans-serif")
             };
-            Current.Resources["GlobalFontFamily"] = fontFamily; // 设置全局资源
+            Application.Current.Resources["GlobalFontFamily"] = fontFamily; // 设置全局资源
         }
+
+        /// <summary>
+        /// 主题切换后按新主题重设全局字体。
+        /// 字体资源是程序级共享的，不随主题自动切换，需显式刷新。
+        /// </summary>
+        internal static void RefreshGlobalFontForActiveTheme() => ApplyGlobalFontFromDatabase();
 
 
         /// <summary>

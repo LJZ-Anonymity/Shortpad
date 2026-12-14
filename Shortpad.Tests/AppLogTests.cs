@@ -8,7 +8,9 @@ namespace Shortpad.Tests;
 /// <summary>
 /// 主程序日志的行为回归：会写入、能区分级别、记录异常堆栈。
 /// 数据根目录由 TestEnvironment 指向临时目录。
+/// 这些用例读写共享的日志文件，必须与会清理该目录的用例串行，否则会互相踩。
 /// </summary>
+[Collection(SharedDatabaseCollection.Name)]
 public class AppLogTests
 {
     private static string LogFile => Path.Combine(AppPathHelper.AppDataRoot, "logs", "Shortpad.log");

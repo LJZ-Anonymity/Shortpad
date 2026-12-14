@@ -1541,6 +1541,11 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
             FontSizeComboBox1.SelectedItem = fontFamilies.Contains(font1) ? font1 : defaultFont;
             FontSizeComboBox2.SelectedItem = fontFamilies.Contains(font2) ? font2 : defaultFont;
 
+            // 全局字体资源作用于整个程序界面，只应在编辑“当前生效主题”时改动。
+            // 否则在暗色主题下编辑亮色主题字体，会把亮色字体套到暗色界面上，
+            // 表现为设置未变但显示字体已变。
+            if (!IsEditingActiveTheme()) return;
+
             bool isDefault1 = string.IsNullOrEmpty(font1) || font1 == defaultFont;
             bool isDefault2 = string.IsNullOrEmpty(font2) || font2 == defaultFont;
             FontFamily fontFamily;
@@ -1564,6 +1569,15 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
 
             Application.Current.Resources["GlobalFontFamily"] = fontFamily;
         }
+
+        /// <summary>
+        /// 正在编辑的外观是否属于当前生效的主题。
+        /// 判定逻辑集中在 AppThemeHelper，此处只做委托，避免两处实现走偏。
+        /// </summary>
+        private bool IsEditingActiveTheme()
+            => AppThemeHelper.IsActiveTheme(
+                settingManager?.appearanceConditions?.ThemeName,
+                AppStateManager.IsDarkMode);
 
         private void ResetAppearanceButton_Click(object sender, RoutedEventArgs e)
         {

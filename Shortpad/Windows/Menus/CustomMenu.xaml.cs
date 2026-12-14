@@ -62,6 +62,10 @@ namespace Shortpad.Windows.Menus
         private void SwitchTheme(object sender, RoutedEventArgs e)
         {
             AppStateManager.IsDarkMode = !AppStateManager.IsDarkMode;
+
+            // 主题变了，字体也要跟着换成该主题自己的；否则会沿用另一主题的字体
+            try { Shortpad.App.RefreshGlobalFontForActiveTheme(); } catch { }
+
             base.Visibility = Visibility.Hidden; // 隐藏当前窗口
         }
 

@@ -29,7 +29,12 @@ public sealed class PanelTitleRepositoryTests : IDisposable
         EnsureConventionTable();
     }
 
-    /// <summary>确保 Setting.db 与 Convention 表存在，缺失时按当前结构创建</summary>
+    /// <summary>
+    /// 确保 Setting.db 与 Convention 表存在。
+    /// 注意：这里必须写入完整的一行。只填部分列会留下 NULL，
+    /// 而 ConventionRepository 读取时用 GetBoolean 强转，遇到 NULL 会直接抛异常，
+    /// 从而让其他依赖该共享库的用例随机失败。
+    /// </summary>
     private static void EnsureConventionTable()
     {
         using var connection = ConventionRepository.OpenConnection();
@@ -43,8 +48,13 @@ public sealed class PanelTitleRepositoryTests : IDisposable
         command.ExecuteNonQuery();
 
         using var seed = new SQLiteCommand(
-            "INSERT INTO Convention (ID, LongPressThreshold, LoopPageFlipping, LastPage, PanelTitle) " +
-            "SELECT 1, 300, 1, 111, 'Shortpad' WHERE NOT EXISTS (SELECT 1 FROM Convention WHERE ID = 1);",
+            "INSERT INTO Convention " +
+            "(ID, AutoStart, ShowNotification, ShowAddImage, TotalUsageTime, HideTooltip, " +
+            " LongPressThreshold, MouseMovePixels, LoopPageFlipping, RememberLastPage, LastPage, " +
+            " EnableMemoryOptimization, TrayIconPathRunning, TrayIconPathPaused, UseMenuAnimation, " +
+            " IsDarkTheme, PanelTitle) " +
+            "SELECT 1, 0, 1, 1, 0, 0, 300, 50, 1, 0, 111, 0, 'run.png', 'pause.png', 1, 0, 'Shortpad' " +
+            "WHERE NOT EXISTS (SELECT 1 FROM Convention WHERE ID = 1);",
             connection);
         seed.ExecuteNonQuery();
     }

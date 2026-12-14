@@ -155,51 +155,14 @@ namespace Shortpad.Managers
         // 异步加载外观设置信息
         public async Task LoadAppearanceAsync()
         {
-            if (appearanceConditions != null) return; // 如果已经初始化了数据，直接返回
-            var Appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault(); // 获取外观设置信息
-            appearanceConditions = new Appearance // 外观设置
-            {
-                ThemeName = Appearance.ThemeName, // 主题名称
+            var appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault(); // 按当前主题获取外观设置
+            if (appearance == null) return;
 
-                // 按钮
-                ButtonSize = Appearance.ButtonSize, // 按钮大小
-                ButtonGap = Appearance.ButtonGap, // 按钮间距
-                BorderWidth = Appearance.BorderWidth, // 边框宽度
-                ButtonCornerRadius = Appearance.ButtonCornerRadius, // 按钮圆角半径
-
-                // 颜色
-                BackgroundColor = Appearance.BackgroundColor, // 背景颜色
-                BorderColor = Appearance.BorderColor, // 边框颜色
-                ToolbarColor = Appearance.ToolbarColor, // 工具栏颜色
-                ToolbarIconColor = Appearance.ToolbarIconColor, // 工具栏图标颜色
-                ActionButtonColor = Appearance.ActionButtonColor, // 动作按钮颜色
-                ActionButtonMouseOverColor = Appearance.ActionButtonMouseOverColor, // 动作按钮鼠标悬停颜色
-                BlankButtonColor = Appearance.BlankButtonColor, // 空白按钮颜色
-                BlankButtonMouseOverColor = Appearance.BlankButtonMouseOverColor, // 空白按钮鼠标悬停颜色
-                ButtonTextColor = Appearance.ButtonTextColor, // 按钮文字颜色
-
-                // 字体
-                Font1 = Appearance.Font1, // 字体1
-                Font2 = Appearance.Font2, // 字体2
-                FontSize = Appearance.FontSize, // 字体大小
-                FontWeight = Appearance.FontWeight, // 字体粗细
-
-                // 背景图片
-                BackgroundImagePath = Appearance.BackgroundImagePath, // 背景图片路径
-                BackgroundImageOpacity = Appearance.BackgroundImageOpacity, // 背景图片不透明度
-
-                // 模糊与圆角
-                Blur = Appearance.Blur, // 模糊模式
-                Win11CornerRadius = Appearance.Win11CornerRadius, // Win11圆角模式
-
-                // 选项
-                AutoHideTitleBar = Appearance.AutoHideTitleBar, // 自动隐藏标题栏
-                ShowActionButtonMouseOver = Appearance.ShowActionButtonMouseOver, // 鼠标悬停显示动作按钮
-                HideActionNameAfterIcon = Appearance.HideActionNameAfterIcon, // 隐藏动作名称
-                ShowActionIconShadow = Appearance.ShowActionIconShadow, // 显示动作图标阴影
-
-                EnablePreview = Appearance.EnablePreview // 显示设置应用效果
-            }; // 加载设置数据到缓存
+            // 设置窗口可能被反复打开，期间用户可能切换过主题。
+            // 若沿用上次缓存的对象，改动会写到错误的主题行，表现为主窗不跟随变化。
+            // 因此每次都按当前主题重新加载。
+            appearanceConditions = CloneSettingsCache(appearance);
+            _originalAppearanceConditions = CloneSettingsCache(appearance); // 重置基准与当前主题一致
         }
 
         // 设置Grid可见性
