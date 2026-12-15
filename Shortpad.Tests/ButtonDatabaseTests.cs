@@ -150,6 +150,67 @@ public sealed class ButtonDatabaseTests : IDisposable
         Assert.Null(Read("common", 101));
     }
 
+    [Fact]
+    public void GetButtonsByTitle_IgnoresNonButtonTables()
+    {
+        // 同库里还放着 SchemaVersion 这类结构管理表（数据库升级时写入），
+        // 它没有 Title 列。若把它当成动作表去查，SearchWindow 搜索会直接抛
+        // "no such column: Title"。
+        using var db = CreateDatabase();
+        Insert(db, 100, "记事本");
+
+        using (var connection = db.OpenConnection())
+        using (var command = new SQLiteCommand(
+            "CREATE TABLE SchemaVersion (Id INTEGER PRIMARY KEY CHECK (Id = 1), Version INTEGER NOT NULL);", connection))
+        {
+            command.ExecuteNonQuery();
+        }
+
+        var results = db.GetButtonsByTitle("记事本");
+
+        Assert.Single(results);
+        Assert.Equal(100, results[0].Data.ButtonID);
+        Assert.Equal(Table, results[0].TableName);
+    }
+
+    [Fact]
+    public void GetAllTableNames_ExcludesNonButtonTables()
+    {
+        using var db = CreateDatabase();
+
+        using (var connection = db.OpenConnection())
+        using (var command = new SQLiteCommand(
+            "CREATE TABLE SchemaVersion (Id INTEGER PRIMARY KEY CHECK (Id = 1), Version INTEGER NOT NULL);", connection))
+        {
+            command.ExecuteNonQuery();
+        }
+
+        var names = db.GetAllTableNames();
+
+        Assert.DoesNotContain("SchemaVersion", names);
+        Assert.Contains("common", names);
+        Assert.Contains("_global", names);
+    }
+
+    [Fact]
+    public void GetAllButtons_IgnoresNonButtonTables()
+    {
+        // GetAllButtons 供 MCP 搜索使用，走的是同一套表遍历，同样会被结构表绊倒
+        using var db = CreateDatabase();
+        Insert(db, 100, "记事本");
+
+        using (var connection = db.OpenConnection())
+        using (var command = new SQLiteCommand(
+            "CREATE TABLE SchemaVersion (Id INTEGER PRIMARY KEY CHECK (Id = 1), Version INTEGER NOT NULL);", connection))
+        {
+            command.ExecuteNonQuery();
+        }
+
+        var all = db.GetAllButtons();
+
+        Assert.Contains(all, item => item.TableName == Table && item.Data.ButtonID == 100);
+    }
+
     private ButtonDatabase CreateDatabase()
     {
         string path = Path.Combine(_folder, "Button.db");

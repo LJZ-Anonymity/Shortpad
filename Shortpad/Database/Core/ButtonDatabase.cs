@@ -68,19 +68,52 @@ namespace Shortpad.Database.Core
         }
 
         /// <summary>
-        /// 获取数据库中所有表名
+        /// 获取数据库中所有“按钮表”的表名。
+        /// 不能直接取 sqlite_master 里的全部表：同一个库里还放着 SchemaVersion 这类
+        /// 结构管理表（数据库升级时写入），它们的列结构与按钮表完全不同，
+        /// 拿去做 SELECT ... WHERE Title LIKE 会直接抛 "no such column: Title"。
+        /// 这里按按钮表的必需列来筛选，避免把非按钮表当成动作表使用。
         /// </summary>
         public List<string> GetAllTableNames()
         {
-            var tableNames = new List<string>(); // 初始化表名列表
+            var candidates = new List<string>();
             using var connection = OpenConnection(); // 打开数据库连接
-            using var command = new SQLiteCommand("SELECT name FROM sqlite_master WHERE type='table';", connection); // 创建命令对象
-            using var reader = command.ExecuteReader(); // 执行查询语句
-            while (reader.Read())
+            using (var command = new SQLiteCommand("SELECT name FROM sqlite_master WHERE type='table';", connection)) // 创建命令对象
+            using (var reader = command.ExecuteReader())
             {
-                tableNames.Add(reader.GetString(0)); // 添加表名到列表
+                while (reader.Read())
+                {
+                    candidates.Add(reader.GetString(0)); // 收集候选表名
+                }
+            }
+
+            // 先取完表名再逐个筛选，避免在同一个连接上同时挂着两个 reader
+            var tableNames = new List<string>();
+            foreach (string tableName in candidates)
+            {
+                if (!HasButtonColumns(connection, tableName)) continue; // 跳过结构管理表等非按钮表
+                tableNames.Add(tableName); // 添加按钮表名到列表
             }
             return tableNames; // 返回表名列表
+        }
+
+        /// <summary>
+        /// 判断指定表是否为按钮表：要求存在按钮表的核心列。
+        /// SQLite 不支持在 sqlite_master 查询里返回列信息，因此用 PRAGMA 逐个确认。
+        /// 这样即便以后新增别的结构管理表也不会受影响。
+        /// </summary>
+        private static bool HasButtonColumns(SQLiteConnection connection, string tableName)
+        {
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using var command = new SQLiteCommand($"PRAGMA table_info({QuoteIdentifier(tableName)});", connection);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                columns.Add(reader.GetString(1)); // 列名位于第 2 列
+            }
+
+            // Title / ButtonID / ActionType 是按钮表读取时必用的列，缺一即不是按钮表
+            return columns.Contains("ButtonID") && columns.Contains("Title") && columns.Contains("ActionType");
         }
 
         /// <summary>
