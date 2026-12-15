@@ -66,7 +66,8 @@
             <!-- 垂直滚动条：鼠标进入列表区域时显示 -->
             <ScrollBar Name="VerticalScrollBar" Orientation="Vertical" HorizontalAlignment="Right" Margin="0,22,0,5" ValueChanged="VerticalScrollBar_ValueChanged">
                 <ScrollBar.Style>
-                    <Style TargetType="ScrollBar">
+                    <!-- 内联样式会覆盖应用级隐式样式，必须 BasedOn 继承 Shortpad.UI 的滚动条模板 -->
+                    <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsMouseOver, ElementName=ListAreaGrid}" Value="True">
@@ -79,7 +80,7 @@
             <!-- 水平滚动条：鼠标进入列表区域时显示 -->
             <ScrollBar Name="HorizontalScrollBar" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="1,0,12,1" ValueChanged="HorizontalScrollBar_ValueChanged">
                 <ScrollBar.Style>
-                    <Style TargetType="ScrollBar">
+                    <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsMouseOver, ElementName=ListAreaGrid}" Value="True">

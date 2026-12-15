@@ -18,20 +18,6 @@ public sealed class AppListContainerTests
 
     public AppListContainerTests(ITestOutputHelper output) => _output = output;
 
-    private static void RunSta(Action action)
-    {
-        Exception? captured = null;
-        var thread = new Thread(() =>
-        {
-            try { action(); }
-            catch (Exception ex) { captured = ex; }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (captured != null) throw new InvalidOperationException("STA 线程失败", captured);
-    }
-
     private static int RealizedCount(int itemCount, bool canContentScroll)
     {
         var items = Enumerable.Range(0, itemCount)
@@ -65,7 +51,7 @@ public sealed class AppListContainerTests
     public void Virtualization_KeepsContainerCountSmall()
     {
         int realized = 0;
-        RunSta(() => realized = RealizedCount(500, canContentScroll: true));
+        WpfTestHost.Run(() => realized = RealizedCount(500, canContentScroll: true));
 
         _output.WriteLine($"500 项，虚拟化开启后容器数={realized}");
         Assert.True(realized > 0 && realized < 100, $"虚拟化未生效：{realized}");

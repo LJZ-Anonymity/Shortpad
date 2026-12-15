@@ -4,7 +4,6 @@ using Shortpad.Helpers.Platform;
 using Shortpad.Managers;
 using System.Data.SQLite;
 using System.IO;
-using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using Xunit;
@@ -24,62 +23,11 @@ public sealed class GlobalFontApplyTests
 
     public GlobalFontApplyTests(ITestOutputHelper output) => _output = output;
 
-    private static void RunSta(Action action)
-    {
-        Exception? captured = null;
-        var thread = new Thread(() =>
-        {
-            try { action(); }
-            catch (Exception ex) { captured = ex; }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (captured != null) throw new InvalidOperationException("STA 线程失败", captured);
-    }
-
-    private static void EnsureApplication()
-    {
-        if (Application.Current != null) return;
-
-        // 测试进程内的 Application 是共享的：其他 WPF 用例看到 Application.Current 非空
-        // 就会跳过自己的资源初始化，因此这里必须加载与 App.xaml 一致的样式字典，
-        // 否则那些用例的窗口 XAML 解析会失败。
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        string[] dictionaries =
-        {
-            "BaseStyles.xaml",
-            "CustomContextMenuStyle.xaml",
-            "ComboBox/ComboBoxStyle.xaml",
-            "ToggleButton/ToggleButton.xaml",
-            "TextBlock/TextBlockStyles.xaml",
-            "ScrollBar/ScrollBarStyle.xaml",
-            "PasswordBox/PasswordBox.xaml",
-            "ListView/ListViewStyles.xaml",
-            "CheckBox/CheckBoxStyle.xaml",
-            "GroupBox/GroupBoxStyle.xaml",
-            "TextBox/TextBoxStyles.xaml",
-            "ToolTip/TooltipStyle.xaml",
-            "Canvas/CanvasStyles.xaml",
-            "Button/ButtonStyles.xaml",
-            "Slider/SliderStyle.xaml",
-            "Image/ImageStyles.xaml"
-        };
-        foreach (string relative in dictionaries)
-        {
-            app.Resources.MergedDictionaries.Add(
-                (ResourceDictionary)Application.LoadComponent(
-                    new Uri($"/Shortpad.UI;component/Styles/{relative}", UriKind.Relative)));
-        }
-        app.Resources["GlobalFontFamily"] = new FontFamily("微软雅黑");
-    }
-
     [Fact]
     public void ApplyingFont_FollowsInMemoryTheme_NotDatabaseFlag()
     {
-        RunSta(() =>
+        WpfTestHost.Run(() =>
         {
-            EnsureApplication();
             EnsureDatabaseReady();
 
             // 从系统里实际存在的字体中挑两个不同的，避免依赖某个字体在 runner 上是否安装。

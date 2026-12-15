@@ -20,24 +20,10 @@ public sealed class ButtonIdResolutionTests
 
     public ButtonIdResolutionTests(ITestOutputHelper output) => _output = output;
 
-    private static void RunSta(Action action)
-    {
-        Exception? captured = null;
-        var thread = new Thread(() =>
-        {
-            try { action(); }
-            catch (Exception ex) { captured = ex; }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (captured != null) throw new InvalidOperationException("STA 线程失败", captured);
-    }
-
     [Fact]
     public void TemplatedButton_ResolvesIdFromSlotDataContext()
     {
-        RunSta(() =>
+        WpfTestHost.Run(() =>
         {
             int resolved = -1;
             var button = new Button
@@ -55,7 +41,7 @@ public sealed class ButtonIdResolutionTests
     [Fact]
     public void TemplatedButton_ResolvesIdEvenWhenSlotIsOccupied()
     {
-        RunSta(() =>
+        WpfTestHost.Run(() =>
         {
             // 有动作的格位 Tag 非空，但 Tag 里的 ButtonID 与格位 ID 是两回事，
             // 这里确保解析走的是格位数据而不是 Tag。
@@ -74,7 +60,7 @@ public sealed class ButtonIdResolutionTests
     [Fact]
     public void NamedButton_StillResolvesForLegacyControls()
     {
-        RunSta(() =>
+        WpfTestHost.Run(() =>
         {
             // 设置窗口等位置仍手写 Name="Btn12" 的按钮，要保持兼容
             var button = new Button { Name = "Btn12" };
@@ -87,7 +73,7 @@ public sealed class ButtonIdResolutionTests
     [Fact]
     public void ButtonWithoutIdentity_ReportsFailure()
     {
-        RunSta(() =>
+        WpfTestHost.Run(() =>
         {
             var button = new Button();
             Assert.False(ButtonManager.TryGetButtonId(button, out int resolved));
