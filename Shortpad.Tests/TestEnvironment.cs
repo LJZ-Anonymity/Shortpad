@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Windows;
 using System.IO;
 using System.Runtime.CompilerServices;
 
@@ -34,5 +36,22 @@ internal static class TestEnvironment
             "# 由测试自动生成：应用数据根目录指向临时目录",
             string.Concat("path=", root)
         });
+
+        ConfigureResourceAssembly();
+    }
+
+    private static void ConfigureResourceAssembly()
+    {
+        var entryAssembly = Assembly.GetEntryAssembly();
+        try
+        {
+            // 必须早于任何 WPF 资源查找；测试宿主不是图标资源所在的应用程序集。
+            Assembly.SetEntryAssembly(null);
+            Application.ResourceAssembly = typeof(App).Assembly;
+        }
+        finally
+        {
+            Assembly.SetEntryAssembly(entryAssembly);
+        }
     }
 }

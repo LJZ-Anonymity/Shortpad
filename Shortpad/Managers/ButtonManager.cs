@@ -63,12 +63,16 @@ namespace Shortpad.Managers
         private const int IconCacheLimit = 512;
 
         private static readonly ConcurrentQueue<(string, int)> _iconCacheOrder = new();
+        private static readonly object _iconCacheGate = new();
 
         private static void TrimIconCache()
         {
             // 只裁到上限为止，正常情况下命中缓存不会进入这里
-            while (_iconCache.Count > IconCacheLimit && _iconCacheOrder.TryDequeue(out var oldest))
-                _iconCache.TryRemove(oldest, out _);
+            lock (_iconCacheGate)
+            {
+                while (_iconCache.Count > IconCacheLimit && _iconCacheOrder.TryDequeue(out var oldest))
+                    _iconCache.TryRemove(oldest, out _);
+            }
         }
 
         public ButtonManager()
@@ -540,8 +544,12 @@ namespace Shortpad.Managers
             var actual = _iconCache.GetOrAdd(key, bmp);
             if (ReferenceEquals(actual, bmp))
             {
-                _iconCacheOrder.Enqueue(key);
-                TrimIconCache();
+                lock (_iconCacheGate)
+                {
+                    _iconCacheOrder.Enqueue(key);
+                    while (_iconCache.Count > IconCacheLimit && _iconCacheOrder.TryDequeue(out var oldest))
+                        _iconCache.TryRemove(oldest, out _);
+                }
             }
 
             return actual;
@@ -553,16 +561,24 @@ namespace Shortpad.Managers
             try
             {
                 using var db = new ButtonDatabase();
-                foreach (var style in new[] { "_global", commonStyle })
+                var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var style in new[] { "_global", commonStyle }.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     var pageData = db.GetButtonDataByPage(style, 0);
                     if (pageData == null) continue;
                     foreach (var data in pageData.Values)
                     {
                         if (!string.IsNullOrEmpty(data?.ImagePath))
-                            try { LoadIconSource(data.ImagePath, buttonSize / 2.0); } catch { }
+                            paths.Add(data.ImagePath);
                     }
                 }
+
+                if (paths.Count == 0) return;
+
+                // 图标解码互相独立，并发预热可减小首次呼出前的等待
+                Parallel.ForEach(paths,
+                    new ParallelOptions { MaxDegreeOfParallelism = Math.Min(4, Math.Max(1, Environment.ProcessorCount)) },
+                    path => { try { LoadIconSource(path, buttonSize / 2.0); } catch { } });
             }
             catch { }
         });

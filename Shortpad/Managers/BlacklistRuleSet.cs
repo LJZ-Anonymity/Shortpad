@@ -45,6 +45,12 @@ namespace Shortpad.Managers
             _whiteFolders = whiteFolders.ToArray();
         }
 
+        public bool HasBlacklistRules =>
+            _blackProcesses.Count > 0 || _blackFolders.Length > 0 || _blackUnknown;
+
+        public bool HasWhitelistRules =>
+            _whiteProcesses.Count > 0 || _whiteFolders.Length > 0 || _whiteUnknown;
+
         /// <summary>
         /// 是否在黑名单中（始终禁用 Shortpad）
         /// </summary>

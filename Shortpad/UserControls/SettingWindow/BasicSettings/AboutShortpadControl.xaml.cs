@@ -169,6 +169,99 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
             }
         }
 
+        // 导出带版本与校验的配置备份
+        private async void ExportConfigButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "导出配置",
+                Filter = "Shortpad 配置备份 (*.spbackup)|*.spbackup",
+                DefaultExt = ".spbackup",
+                AddExtension = true,
+                FileName = $"Shortpad-config-{DateTime.Now:yyyyMMdd-HHmmss}.spbackup"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            SetConfigButtonsEnabled(false);
+            try
+            {
+                string archivePath = dialog.FileName;
+                var manifest = await Task.Run(() =>
+                    ConfigArchiveService.Export(archivePath, AppPathHelper.AppDataRoot, VersionHelper.CurrentVersion));
+                new ToastManager().Show($"配置已导出（{manifest.Files.Count} 个文件）", ToastType.Success);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("导出配置失败", ex);
+                new ToastManager().Show("导出配置失败！", ToastType.Error);
+                MessageBox.Show($"导出配置失败：\n{ex.Message}", "导出配置", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                SetConfigButtonsEnabled(true);
+            }
+        }
+
+        // 导入配置备份：先校验并暂存，确认后下次启动替换数据目录
+        private async void ImportConfigButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "导入配置",
+                Filter = "Shortpad 配置备份 (*.spbackup)|*.spbackup|所有文件 (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            ConfigArchiveService.PendingConfigImport? pending = null;
+            SetConfigButtonsEnabled(false);
+            try
+            {
+                string archivePath = dialog.FileName;
+                pending = await Task.Run(() => ConfigArchiveService.PrepareImport(archivePath, AppPathHelper.AppDataRoot));
+                var manifest = pending.Manifest;
+                var answer = MessageBox.Show(
+                    $"备份格式版本：{manifest.FormatVersion}\n" +
+                    $"应用版本：{(string.IsNullOrWhiteSpace(manifest.AppVersion) ? "未知" : manifest.AppVersion)}\n" +
+                    $"备份时间：{manifest.CreatedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}\n" +
+                    $"包含文件：{manifest.Files.Count} 个\n\n" +
+                    "导入后将在下次启动 Shortpad 时生效；替换失败会自动恢复当前数据。\n是否继续？",
+                    "导入配置", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (answer != MessageBoxResult.Yes)
+                {
+                    ConfigArchiveService.DiscardPendingImport(pending);
+                    pending = null;
+                    return;
+                }
+
+                ConfigArchiveService.PersistPendingImport(pending);
+                pending = null;
+                new ToastManager().Show("导入准备完成，重启 Shortpad 后生效", ToastType.Success);
+                MessageBox.Show(
+                    "导入准备完成。\n请关闭并重新打开 Shortpad，配置将在启动时校验并应用。",
+                    "导入配置", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                if (pending != null) ConfigArchiveService.DiscardPendingImport(pending);
+                AppLog.Error("导入配置失败", ex);
+                new ToastManager().Show("导入配置失败！", ToastType.Error);
+                MessageBox.Show($"导入配置失败：\n{ex.Message}", "导入配置", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                SetConfigButtonsEnabled(true);
+            }
+        }
+
+        private void SetConfigButtonsEnabled(bool enabled)
+        {
+            BackupDataButton.IsEnabled = enabled;
+            ExportConfigButton.IsEnabled = enabled;
+            ImportConfigButton.IsEnabled = enabled;
+        }
+
         /// <summary>
         /// 复制文件夹内容到目标路径
         /// </summary>

@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="Shortpad.UserControls.SettingWindow.BasicSettings.OpenMainWindowControl"
     xmlns:local="clr-namespace:Shortpad.UserControls.SettingWindow.BasicSettings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -70,7 +70,7 @@
                 </Grid>
             </GroupBox>
             <!-- 按键测试区 -->
-            <Button x:Name="TestButton" Content="按键测试区" ToolTip="在此处点击鼠标按键以显示按键名称。" Style="{StaticResource WhiteButton}" HorizontalAlignment="Stretch" Margin="0,33,17,0" VerticalAlignment="Top" Width="NaN" Height="83" PreviewMouseDown="TestMouseKey" FontSize="16" Grid.Column="1"/>
+            <Button x:Name="TestButton" Content="按键测试区" ToolTip="在此处点击鼠标按键以显示按键名称。" Style="{StaticResource WhiteButton}" HorizontalAlignment="Stretch" Margin="0,33,17,0" VerticalAlignment="Top" Width="NaN" Height="83" PreviewMouseDown="TestMouseKey" MouseEnter="TestButton_MouseEnter" MouseLeave="TestButton_MouseLeave" FontSize="16" Grid.Column="1"/>
         </Grid>
     </Grid>
 </UserControl>

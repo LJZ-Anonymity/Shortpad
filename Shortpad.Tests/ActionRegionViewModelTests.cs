@@ -276,6 +276,36 @@ public class ActionRegionViewModelTests
         Assert.Null(vm.Common.Slots.First().Data); // 不应复活
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshSlot_UpdatesCachedOtherPage_WithoutChangingCurrentPage(bool deleted)
+    {
+        var data = new FakeDataSource { PageCount = 2, ReturnNullForMissing = true };
+        data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "源动作" };
+        data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "当前页" };
+        var vm = new MainWindowViewModel(data, isDarkMode: false, isPinned: false, isLocked: false);
+        vm.Common.OpenScene(MainWindowViewModel.DefaultTable);
+        Assert.True(vm.Common.SelectPage(1));
+        var currentPage = vm.Common.CurrentPage;
+        var currentSlot = vm.Common.Slots[0];
+        var currentData = currentSlot.Data;
+        int reads = data.PageReads;
+
+        if (deleted) data.Buttons.Remove(11);
+        else data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "更新后的源动作" };
+
+        Assert.Null(vm.Common.RefreshSlot(11));
+        Assert.Same(currentPage, vm.Common.CurrentPage);
+        Assert.Same(currentSlot, vm.Common.Slots[0]);
+        Assert.Same(currentData, currentSlot.Data);
+        Assert.Equal(1, vm.Common.PageIndex);
+
+        Assert.True(vm.Common.SelectPage(0));
+        Assert.Equal(reads, data.PageReads);
+        Assert.Equal(deleted ? null : "更新后的源动作", vm.Common.Slots[0].Data?.Title);
+    }
+
     [Fact]
     public void DeletedAction_DoesNotReappearAfterScheduledRefreshAndPaging()
     {

@@ -5,9 +5,8 @@ using Xunit.Abstractions;
 namespace Shortpad.Tests;
 
 /// <summary>
-/// 关闭时显式 GC 的成本测量。
-/// 主窗、设置窗等关闭后都会在后台线程跑一次全代回收，
-/// 这里量化它究竟花了多少时间，以及能否真正释放托管内存。
+/// 显式 GC 的成本测量。产品代码的关闭路径已不再主动调用，
+/// 这里保留用例量化全代回收本身的耗时与托管内存变化。
 /// </summary>
 public sealed class ShutdownGcTests(ITestOutputHelper output)
 {

@@ -319,36 +319,40 @@ namespace Shortpad.Windows.Menus
         private void PasteActionButton_Click(object sender, RoutedEventArgs e)
         {
             base.Visibility = Visibility.Hidden; // 隐藏窗口
-            PasteAction(); // 粘贴动作
-            UpdateUIAfterActionChange(); // 更新UI
+            var command = currentInternalCommand;
+            if (PasteAction(command))
+            {
+                if (command?.CommandType == InternalCommandType.CutAction)
+                    UpdateUIAfterActionChange((command.ButtonId, command.TableName), (ButtonID, TableName));
+                else
+                    UpdateUIAfterActionChange();
+            }
             base.Close(); // 关闭窗口
         }
 
-        // 粘贴动作
-        private void PasteAction()
+        private bool PasteAction(InternalCommand? command)
         {
-            if (currentInternalCommand == null)
-                return;
+            if (command == null) return false;
 
-            switch (currentInternalCommand.CommandType)
+            return command.CommandType switch
             {
-                case InternalCommandType.CopyAction:
-                case InternalCommandType.CutAction:
-                    HandleCopyOrCutAction(currentInternalCommand);
-                    break;
-                case InternalCommandType.OpenActionPage:
-                    HandleOpenActionPage(currentInternalCommand);
-                    break;
-            }
+                InternalCommandType.CopyAction or InternalCommandType.CutAction => HandleCopyOrCutAction(command),
+                InternalCommandType.OpenActionPage => HandleOpenActionPage(command),
+                _ => false
+            };
         }
 
         // 处理复制或剪切动作
-        private void HandleCopyOrCutAction(InternalCommand command)
+        private bool HandleCopyOrCutAction(InternalCommand command)
         {
             if (command == null || string.IsNullOrWhiteSpace(command.TableName))
-                return;
+                return false;
 
             var buttonData = db2.GetButtonDataByID(command.ButtonId, command.TableName); // 获取按钮数据
+            if (buttonData == null || (command.CommandType == InternalCommandType.CutAction
+                && command.ButtonId == ButtonID && command.TableName == TableName))
+                return false;
+
             ButtonData buttonData1 = new()
             {
                 ButtonID = ButtonID,
@@ -364,18 +368,17 @@ namespace Shortpad.Windows.Menus
                 UsedTimes = buttonData.UsedTimes
             }; // 创建按钮数据
             db2.UpdateAction(buttonData1, TableName); // 保存按钮数据
-            if(command.CommandType == InternalCommandType.CutAction)
-            {
+            if (command.CommandType == InternalCommandType.CutAction)
                 db2.DeleteAction(command.ButtonId, command.TableName); // 删除动作
-                UpdateMainWindowButton(command.ButtonId, command.TableName); // 更新主窗口按钮
-            }
+
+            return true;
         }
 
         // 处理打开动作页
-        private void HandleOpenActionPage(InternalCommand command)
+        private bool HandleOpenActionPage(InternalCommand command)
         {
             if (command == null || string.IsNullOrWhiteSpace(command.ActionPageType) || string.IsNullOrWhiteSpace(command.ActionPageIndex))
-                return;
+                return false;
 
             ButtonData buttonData3 = new()
             {
@@ -391,28 +394,25 @@ namespace Shortpad.Windows.Menus
                 UsedTimes = 0
             }; // 创建按钮数据
             db2.UpdateAction(buttonData3, TableName); // 保存按钮数据
+            return true;
         }
 
-        // 更新UI（动作改变后）
-        private void UpdateUIAfterActionChange()
-        {
-            ActionPageManageWindow actionPageManageWindow = Application.Current.Windows.OfType<ActionPageManageWindow>().FirstOrDefault(); // 尝试查找现有的菜单栏
-            if (actionPageManageWindow != null)
-                actionPageManageWindow.UpdateButton(ButtonID); // 更新菜单栏按钮
-            UpdateMainWindowButton(ButtonID, TableName); // 更新主窗口按钮
-        }
+        private void UpdateUIAfterActionChange() => UpdateUIAfterActionChange((ButtonID, TableName));
 
-        // 更新主窗口按钮
-        private void UpdateMainWindowButton(int buttonID, string tableName)
+        private void UpdateUIAfterActionChange(params (int ButtonId, string TableName)[] slots)
         {
-            var mainWindowList = Application.Current.Windows.OfType<MainWindow>(); // 尝试查找主窗口
-            if (mainWindowList != null)
+            var windows = Application.Current.Windows.Cast<Window>().ToArray();
+            foreach (var slot in slots.Distinct())
             {
-                foreach (MainWindow mainWindow in mainWindowList) // 遍历主窗口列表
-                {
-                    mainWindow.UpdateButtonContent(buttonID, tableName); // 更新主窗口按钮
-                }
+                foreach (var window in windows.OfType<ActionPageManageWindow>())
+                    window.UpdateButton(slot.ButtonId, slot.TableName, notifyChange: false);
+
+                foreach (var window in windows.OfType<MainWindow>())
+                    window.UpdateButtonContent(slot.ButtonId, slot.TableName, notifyChange: false);
             }
+
+            foreach (string table in slots.Select(slot => slot.TableName).Distinct(StringComparer.Ordinal))
+                AppStateManager.NotifyActionPageChanged(table);
         }
         #endregion
 

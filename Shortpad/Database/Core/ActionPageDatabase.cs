@@ -4,6 +4,7 @@ using Shortpad.Helpers.Common;
 using System.Data.SQLite;
 using Shortpad.Models;
 using System.IO;
+using Shortpad.Managers;
 
 namespace Shortpad.Database.Core
 {
@@ -198,6 +199,7 @@ namespace Shortpad.Database.Core
             command.Parameters.AddWithValue("@SceneProcess", sceneData.SceneProcess); // 动作页所属应用程序名称
             command.ExecuteNonQuery(); // 执行更新表的SQL语句
             transaction.Commit(); // 提交事务
+            ProcessSceneIndex.Refresh();
         }
 
         /// <summary>
@@ -252,6 +254,7 @@ namespace Shortpad.Database.Core
             command.Parameters.AddWithValue("@SceneTag", sceneTag); // 设置场景类型
             command.ExecuteNonQuery(); // 执行更新表的SQL语句
             transaction.Commit(); // 提交事务
+            ProcessSceneIndex.Refresh();
         }
 
         /// <summary>
@@ -267,6 +270,7 @@ namespace Shortpad.Database.Core
             command1.Parameters.AddWithValue("@SceneTag", sceneTag); // 设置参数
             command1.ExecuteNonQuery(); // 执行删除表的SQL语句
             transaction.Commit(); // 提交事务
+            ProcessSceneIndex.Refresh();
         }
 
         /// <summary>
@@ -298,12 +302,12 @@ namespace Shortpad.Database.Core
             {
                 return new SceneData
                 {
-                    SceneName = reader.GetString(0), // 场景类型
-                    SceneIconPath = reader.GetString(1), // 场景图标路径
-                    SceneCount = reader.GetInt32(2), // 场景数量
-                    SceneTag = reader.GetString(3), // 场景标签
-                    AutoReturnToFirstPage = reader.GetBoolean(4), // 是否自动返回第一个页面
-                    SceneProcess = reader.GetString(5), // 动作页所属应用程序名称
+                    SceneName = reader.IsDBNull(0) ? string.Empty : reader.GetString(0), // 场景类型
+                    SceneIconPath = reader.IsDBNull(1) ? string.Empty : reader.GetString(1), // 场景图标路径
+                    SceneCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2), // 场景数量
+                    SceneTag = reader.IsDBNull(3) ? string.Empty : reader.GetString(3), // 场景标签
+                    AutoReturnToFirstPage = !reader.IsDBNull(4) && reader.GetBoolean(4), // 是否自动返回第一个页面
+                    SceneProcess = reader.IsDBNull(5) ? string.Empty : reader.GetString(5), // 动作页所属应用程序名称
                 }; // 添加场景数据
             }
             return null;
@@ -323,12 +327,12 @@ namespace Shortpad.Database.Core
             {
                 conditions.Add(new SceneData
                 {
-                    SceneName = reader.GetString(0), // 场景类型
-                    SceneIconPath = reader.GetString(1), // 场景图标路径
-                    SceneCount = reader.GetInt32(2), // 场景数量
-                    SceneTag = reader.GetString(3), // 场景标签
-                    AutoReturnToFirstPage = reader.GetBoolean(4), // 是否自动返回第一个页面
-                    SceneProcess = reader.GetString(5), // 动作页所属应用程序名称
+                    SceneName = reader.IsDBNull(0) ? string.Empty : reader.GetString(0), // 场景类型
+                    SceneIconPath = reader.IsDBNull(1) ? string.Empty : reader.GetString(1), // 场景图标路径
+                    SceneCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2), // 场景数量
+                    SceneTag = reader.IsDBNull(3) ? string.Empty : reader.GetString(3), // 场景标签
+                    AutoReturnToFirstPage = !reader.IsDBNull(4) && reader.GetBoolean(4), // 是否自动返回第一个页面
+                    SceneProcess = reader.IsDBNull(5) ? string.Empty : reader.GetString(5), // 动作页所属应用程序名称
                 }); // 添加场景数据
             }
             return conditions; // 返回所有场景数据

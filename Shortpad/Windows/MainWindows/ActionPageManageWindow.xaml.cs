@@ -846,26 +846,30 @@ namespace Shortpad.Windows.MainWindows
         /// <summary>
         /// 编辑动作后刷新按钮显示
         /// </summary>
-        public void UpdateButton(int button)
-        {
-            int index = button / 100; // 获取按钮所在动作页索引
-            var oldCanvas = MainListView.Items[index] as Canvas; // 获取旧的 Canvas
-            UniformGrid targetGrid = oldCanvas.Children.Cast<UIElement>().Where(c => c is UniformGrid).First() as UniformGrid; // 获取目标网格
-            foreach (var childs in targetGrid.Children)
-            {
-                if (childs is Button targetButton)
-                {
-                    int targetButtonId = ControlNameHelper.ParseButtonId(targetButton);
-                    if (targetButtonId == button)
-                    {
-                        ButtonData data = db2.GetButtonDataByID(targetButtonId, type); // 获取按钮数据
-                        buttonManager.RefreshButtonDisplay(targetButton, data, ButtonManager.ManageWindowButtonSize, ButtonManager.ManageWindowTitleMaxWidth);
-                        break;
-                    }
-                }
-            }
+        public void UpdateButton(int button) => UpdateButton(button, type);
 
-            NotifyActionPageChanged(type);
+        public void UpdateButton(int button, string tableName) => UpdateButton(button, tableName, notifyChange: true);
+
+        internal void UpdateButton(int button, string tableName, bool notifyChange)
+        {
+            if (!string.Equals(type, tableName, StringComparison.Ordinal)) return;
+
+            int index = button / 100;
+            if (index < 0 || index >= MainListView.Items.Count
+                || MainListView.Items[index] is not Canvas canvas) return;
+
+            var grid = canvas.Children.OfType<UniformGrid>().FirstOrDefault();
+            var targetButton = grid?.Children.OfType<Button>()
+                .FirstOrDefault(item => ControlNameHelper.ParseButtonId(item) == button);
+            if (targetButton == null) return;
+
+            var data = db2.GetButtonDataByID(button, tableName);
+            buttonManager.RefreshButtonDisplay(targetButton, data, ButtonManager.ManageWindowButtonSize, ButtonManager.ManageWindowTitleMaxWidth);
+            targetButton.Background = isDarkModle
+                ? (data != null ? actionDarkModleButtonBrush : blankButtonBrush)
+                : (data != null ? actionButtonBrush : blankButtonBrush);
+
+            if (notifyChange) NotifyActionPageChanged(tableName);
         }
 
         // 鼠标移动时检查是否满足拖拽条件
@@ -1216,11 +1220,6 @@ namespace Shortpad.Windows.MainWindows
             actionPageManager.Dispose(); // 释放动作页用例持有的数据库连接
 
             base.OnClosed(e); // 调用基类的 OnClosed 方法
-
-            Task.Run(() =>
-            {
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized);
-            }); // 在后台线程异步执行垃圾回收
         }
 
         // 清理主列表视图

@@ -297,7 +297,6 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
             LoopPageFlippingCheckBox = null;
             CurrentUsingTimeTextBlock = null;
             TotalUsageTimeTextBlock = null;
-            GC.Collect(); // 垃圾回收
         }
     }
 }

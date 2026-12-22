@@ -56,8 +56,12 @@
             <!-- 备份数据 -->
             <GroupBox Header="备份数据" Style="{StaticResource SettingGroupBox}" Margin="10,583,0,0">
                 <Grid>
-                    <Button x:Name="BackupDataButton" Style="{StaticResource WhiteButton}" Content="备份全部数据" HorizontalAlignment="Left" VerticalAlignment="Top" Click="BackupDataButton_Click" Width="88" FontSize="12"/>
-                    <Label Content="仅作为备份用途，不支持导入。" HorizontalAlignment="Center" Margin="0,24,0,0" VerticalAlignment="Top" FontSize="10" Foreground="#FFB4B4B4"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BackupDataButton" Style="{StaticResource WhiteButton}" Content="备份全部数据" VerticalAlignment="Top" Click="BackupDataButton_Click" Width="88" FontSize="12"/>
+                        <Button x:Name="ExportConfigButton" Style="{StaticResource WhiteButton}" Content="导出配置" Margin="8,0,0,0" VerticalAlignment="Top" Click="ExportConfigButton_Click" Width="76" FontSize="12" ToolTip="生成带版本和校验的 .spbackup 配置备份"/>
+                        <Button x:Name="ImportConfigButton" Style="{StaticResource WhiteButton}" Content="导入配置" Margin="8,0,0,0" VerticalAlignment="Top" Click="ImportConfigButton_Click" Width="76" FontSize="12" ToolTip="导入 .spbackup 配置备份，重启 Shortpad 后生效"/>
+                    </StackPanel>
+                    <Label Content="备份全部数据复制整个数据目录；导出配置生成可校验、可迁移的备份文件。" HorizontalAlignment="Left" Margin="0,30,0,0" VerticalAlignment="Top" FontSize="10" Foreground="#FFB4B4B4"/>
                 </Grid>
             </GroupBox>
             <!-- 临时文件 -->

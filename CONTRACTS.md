@@ -92,6 +92,41 @@
 
 ---
 
+## MCP 对外接口
+
+`Shortpad.Mcp` 通过 HTTP 向 MCP 客户端暴露两个工具，服务端实现位于 `Shortpad.Mcp/McpServerManager.cs` 与 `Shortpad.Mcp/Tools/ShortpadActionTools.cs`。
+
+### 服务端约束
+
+- 默认端口 `37125`；有效端口范围 `1024`–`65535`。默认只监听 `127.0.0.1`，开启局域网访问时监听 `0.0.0.0`。
+- 开启局域网访问必须同时提供非空访问令牌；这项检查在服务端执行，不依赖界面提示。
+- 端点为 `/mcp`，使用无状态 HTTP 会话；非本地访问必须带 `Authorization: Bearer <token>`。令牌无效或缺失返回 HTTP 401，正文为 `{"error":"Unauthorized","message":"无效或缺失 Bearer 访问令牌。"}`。
+- 默认每分钟最多 `60` 次请求（`RateLimitPerMinute`）；超限返回 HTTP 429，正文为 `{"error":"Too Many Requests","message":"已达到每分钟最大执行次数限制。"}`。
+- 令牌不得写入日志或错误信息。
+
+### 工具契约
+
+工具返回 JSON，字段使用 camelCase，枚举以字符串形式输出（`JsonStringEnumConverter`）。
+
+`shortpad_search_action(keyword)`：
+
+- 只查询动作，不执行动作，也不修改数据。
+- 返回 `{ success, count?, message, items }`，其中每个 item 是 `ActionInfo`：`buttonId`、`name`、`tableName`、`actionType`。
+- 空关键词返回 `success=false` 与空 `items`；搜索异常同样返回 `success=false`。
+
+`shortpad_run_action(buttonId, tableName)`：
+
+- 返回 `{ success, actionName, tableName, message }`；`success=true` 表示动作已实际触发，不是排队状态。
+- 允许的动作类型：`OpenFile`、`OpenWebsite`、`OpenFiles`、`OpenUwpApp`、`OpenUri`。
+- 禁止 `LoadExtension`、`OpenActionPage` 以及所有未知类型；禁止原因在 `message` 中说明。
+- 无效的 `buttonId`（小于等于 0）、空 `tableName`、动作不存在和执行异常均返回 `success=false`，不抛出到传输层。
+
+工具名、JSON 字段名与类型、枚举字符串值、鉴权状态码与速率限制语义属于对外稳定面。新增可选字段可以保持兼容；若改动这些语义，必须同步更新本文件与 `McpServerSecurityTests` / `HostProtocolTests`。
+
+主程序与 `Shortpad.Mcp` 之间的进程内接口为 `Shortpad.Contracts.Mcp.IMcpActionService`（`SearchByName`、`GetById`、`RunAsync`）。`ActionInfo` 是只读摘要，不代表数据库行模型；该项依赖保持窄面，避免把 `ButtonData` 暴露给 MCP 服务。
+
+---
+
 ## 扩展 Id 与数据目录
 
 - 扩展 Id 只允许字母数字与 `.` / `-` 分隔，且不能是 `.` 或 `..`。
@@ -99,3 +134,22 @@
 - 路径约定：`Local` 用于数据库/缓存，`Roaming` 用于配置 JSON，两端都通过 `HostProtocol.GetExtensionDataDirectory` 计算，避免各写一份。
 
 上述规则均有测试覆盖，修改前请先看 `HostProtocolTests`。
+
+---
+
+## 版本演进规则
+
+- 扩展宿主协议版本以 `HostProtocol.Version` 为唯一来源，当前为 **4**；`HostProtocolTests` 固定该值。
+- 字段类型、字段语义、必填字段新增、枚举成员顺序变化、信封或流水号结构变化必须提升版本；新增可选字段、新增错误码、内部重构无需提升。
+- 信封中的 `MessageKind` 按数字序列化（0=Request，1=Response，2=Event），不能直接改为字符串；确需改变时视为协议版本变更。
+- MCP 工具契约目前没有独立版本号，采用向后兼容演进：只追加可选字段，不改变已有字段含义、工具名称或成功/失败判定。破坏性改动必须记录在本文件并增加对应测试。
+
+---
+
+## 平台依赖
+
+当前实现是 Windows 专用：
+
+- 主程序目标框架为 `net10.0-windows10.0.17763.0`，使用 WPF、Win32 全局鼠标/键盘钩子与托盘、`ShellExecute`、COM（`IWshRuntimeLibrary`）以及 `System.Data.SQLite` 的原生库。动作执行还依赖 `.lnk` / `.url` 的 Windows 快捷方式解析和 `explorer.exe shell:AppsFolder\…` 启动 UWP 应用。
+- 扩展宿主通过 Windows 命名管道通信；`Shortpad.Mcp` 的 HTTP/MCP 层本身可移植，但动作执行由主程序提供，仍依赖上述 Windows 能力。
+- 数据层（SQLite 表结构、WAL 快照与迁移台账）以及协议 JSON/契约类型是跨平台可复用的部分；跨平台实现需要替换全局输入、窗口识别、托盘、UWP 启动与命名管道的平台适配层，不能假设这些接口在 macOS/Linux 上同名可用。

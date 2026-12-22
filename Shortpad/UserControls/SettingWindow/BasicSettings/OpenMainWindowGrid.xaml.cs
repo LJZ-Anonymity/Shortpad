@@ -1,6 +1,7 @@
 using MouseButton = System.Windows.Input.MouseButton;
 using Shortpad.Windows.MainWindows;
 using Shortpad.Helpers.Common;
+using Shortpad.Helpers.UI;
 using System.Windows.Controls;
 using Shortpad.UserControls;
 using System.Windows.Input;
@@ -135,6 +136,13 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
             }
         }
 
+        // 鼠标悬停在测试按钮上时，全局钩子不应触发呼出/隐藏逻辑
+        private void TestButton_MouseEnter(object sender, MouseEventArgs e) =>
+            TestButtonHoverState.IsHovered = true;
+
+        private void TestButton_MouseLeave(object sender, MouseEventArgs e) =>
+            TestButtonHoverState.IsHovered = false;
+
         // 阻止文本输入
         private void DIY_ShortcutKeys_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
@@ -174,6 +182,7 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
         // 清理资源
         private void OpenMainWindowGrid_Unloaded(object sender, RoutedEventArgs e)
         {
+            TestButtonHoverState.IsHovered = false;
             settingManager = null; // 释放设置管理器资源
             weakSettingWindow = null; // 清空弱引用
             ShortcutKeys?.Clear();

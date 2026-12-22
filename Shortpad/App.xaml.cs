@@ -65,13 +65,15 @@ namespace Shortpad
         private Action<string, string> _trayIconChangedHandler; // 托盘图标改变事件
         private readonly static HashSet<KeyCode> _downKeys = new(); // 按下的键集合
         private bool _isOpenKeyClickedOutside = false; // 是否在外部按下了唤出键
-        private DispatcherTimer? _testButtonHoverTimer; // 定时刷新测试按钮的悬停状态
-        private volatile bool _isMouseOnTestButton; // 鼠标是否在测试按钮上（UI 线程写，钩子线程读）
         private KeyCode? _lastKeyCode = null; // 上一个按键码
         private string _previewRunningPath; // 预览运行图标路径
         private string _previewPausedPath; // 预览暂停图标路径
         private TaskPoolGlobalHook? hook; // 全局钩子
         private TaskbarIcon? taskbarIcon; // 托盘图标
+        private static readonly Lazy<HashSet<string>> KnownSystemFontNames = new(
+            () => new HashSet<string>(
+                Fonts.SystemFontFamilies.Select(f => f.Source),
+                StringComparer.Ordinal));
 
         #endregion
 
@@ -109,10 +111,15 @@ namespace Shortpad
                 // 否则第二个实例会在提示"已在运行"之前就去跑数据库升级。
                 if (!EnsureSingleInstance()) return;
 
+                // 配置导入在单实例检查之后、数据库升级之前应用；
+                // 失败时服务会回滚并记录日志，不阻断正常启动。
+                ConfigArchiveService.ApplyPendingRestoreIfAny(AppPathHelper.AppDataRoot);
+
                 // 数据库校验要早于依赖它的初始化：MessageWindow 等 UI 会触发
                 // AppStateManager 静态初始化并读取数据库，若库已损坏，先弹窗只会
                 // 得到 TypeInitializationException 而非可读的失败原因。
                 CheckAndUpdateDatabase(); // 检查并升级数据库
+                ProcessSceneIndex.Refresh(); // 建立进程场景内存索引，呼出时不再查库
 
                 RestoreGlobalFontFamilyFromDatabase(); // 恢复全局字体设置
                 ApplyDefaultWindowStyle();
@@ -120,7 +127,6 @@ namespace Shortpad
                 InitializeTimer(); // 初始化定时器
                 InitializeTaskbar(); // 初始化托盘图标
                 InitializeHookAsync(); // 初始化钩子
-                InitializeTestButtonHoverTracker(); // 初始化测试按钮悬停状态刷新
                 _ = InitializeMCPAsync(); // 初始化 MCP 服务
                 this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
 
@@ -139,7 +145,6 @@ namespace Shortpad
                 // 必须在这里显式释放，否则会留下残留的托盘图标与键盘鼠标监听。
                 SafeCleanup("失败退出：释放托盘图标", DisposeTaskbarIcon);
                 SafeCleanup("失败退出：释放全局钩子", DisposeHook);
-                SafeCleanup("失败退出：停止悬停定时器", () => _testButtonHoverTimer?.Stop());
                 SafeCleanup("失败退出：卸载扩展宿主", () => ActionManager.SharedModuleLoader.UnloadAll());
                 SafeCleanup("失败退出：关闭 MCP 服务", () =>
                 {
@@ -157,7 +162,8 @@ namespace Shortpad
         {
             try
             {
-                var settings = McpSettingsRepository.GetSettings();
+                // 数据库读取放到后台，避免启动阶段在 UI 线程同步访问 SQLite
+                var settings = await Task.Run(McpSettingsRepository.GetSettings);
 
                 // 从数据库读取后，立即初始化运行时权限快照
                 Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.SetAllowed(
@@ -278,8 +284,7 @@ namespace Shortpad
         /// </summary>
         private void ShowNotification()
         {
-            var Convention = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取设置
-            if (Convention.ShowNotification) // 如果设置中允许显示消息提醒
+            if (AppStateManager.Conventions?.ShowNotification == true) // 如果设置中允许显示消息提醒
             {
                 var toast = new ToastManager(); // 消息提醒管理器
                 toast.Show("成功启动！", ToastType.Common); // 弹出消息提醒
@@ -356,22 +361,20 @@ namespace Shortpad
                 toast.Show("获取字体设置失败！", ToastType.Error);
                 return;
             }
-            // 获取系统字体列表
-            var fontFamilies = Fonts.SystemFontFamilies.Select(f => f.Source).OrderBy(f => f).ToList();
-            fontFamilies.Add("(系统默认)"); // 保持和界面一致
-
             string defaultFontMarker = "(系统默认)";
             string font1 = appearance.Font1;
             string font2 = appearance.Font2;
 
-            // 校验字体是否合法，不在列表则回退系统默认
-            if (string.IsNullOrWhiteSpace(font1) || !fontFamilies.Contains(font1))
-                font1 = defaultFontMarker;
-            if (string.IsNullOrWhiteSpace(font2) || !fontFamilies.Contains(font2))
-                font2 = defaultFontMarker;
+            bool isDefault1 = string.IsNullOrWhiteSpace(font1) || font1 == defaultFontMarker;
+            bool isDefault2 = string.IsNullOrWhiteSpace(font2) || font2 == defaultFontMarker;
 
-            bool isDefault1 = font1 == defaultFontMarker;
-            bool isDefault2 = font2 == defaultFontMarker;
+            // 默认字体不需要枚举系统字体；仅在配置了自定义字体时校验一次并缓存结果
+            if (!isDefault1 || !isDefault2)
+            {
+                var availableFonts = KnownSystemFontNames.Value;
+                if (!isDefault1 && !availableFonts.Contains(font1)) isDefault1 = true;
+                if (!isDefault2 && !availableFonts.Contains(font2)) isDefault2 = true;
+            }
 
             var fontFamily = (isDefault1, isDefault2) switch
             {
@@ -408,45 +411,6 @@ namespace Shortpad
             AppStateManager.PressTimer.Tick += PressTimer_Tick; // 计时器回调
         }
 
-        /// <summary>
-        /// 初始化测试按钮悬停状态的刷新定时器（运行在 UI 线程）
-        /// </summary>
-        private void InitializeTestButtonHoverTracker()
-        {
-            _testButtonHoverTimer = new DispatcherTimer(DispatcherPriority.Normal)
-            {
-                Interval = TimeSpan.FromMilliseconds(30)
-            };
-            _testButtonHoverTimer.Tick += (s, e) => UpdateTestButtonHoverState();
-            _testButtonHoverTimer.Start();
-        }
-
-        /// <summary>
-        /// 在 UI 线程上计算鼠标是否位于 TestButton 上，并更新标记位
-        /// </summary>
-        private void UpdateTestButtonHoverState()
-        {
-            bool hover = false;
-            try
-            {
-                var windows = Application.Current.Windows.OfType<SettingWindow>();
-                foreach (var settingWindow in windows)
-                {
-                    if (!settingWindow.IsVisible) continue;
-
-                    var testButton = VisualHelper.FindButtonByName(settingWindow, "TestButton");
-                    if (testButton != null && testButton.IsMouseOver)
-                    {
-                        hover = true;
-                        break;
-                    }
-                }
-            }
-            catch { }
-
-            _isMouseOnTestButton = hover;
-        }
-
         #endregion
 
         #region 全局钩子与按键判定
@@ -466,7 +430,7 @@ namespace Shortpad
         private void Hook_MousePressed(object? sender, MouseHookEventArgs e)
         {
             // 按下时若在测试按钮上：清空残留的按下时间并直接忽略本次按下
-            if (_isMouseOnTestButton)
+            if (TestButtonHoverState.IsHovered)
             {
                 AppStateManager.MousePressStartTime = null;
                 _isOpenKeyClickedOutside = false;
@@ -607,7 +571,7 @@ namespace Shortpad
         /// 判断是否可以处理钩子
         /// 如果禁用Shortpad或全屏禁用Shortpad或鼠标在测试按键区域上，返回
         /// </summary>
-        private bool CanProcessHook() => !IsBannedFromShortpad() && !FullScreenDisable() && !_isMouseOnTestButton;
+        private bool CanProcessHook() => !IsBannedFromShortpad() && !FullScreenDisable() && !TestButtonHoverState.IsHovered;
 
         /// <summary>
         /// 判断是否是 Ctrl 键
@@ -856,10 +820,13 @@ namespace Shortpad
                 if (!WindowHelper.IsFullScreen())
                     return false;
 
-                var foreground = ProcessIdentityHelper.GetForeground();
                 var ruleSet = AppStateManager.BlacklistRules;
 
                 // 在白名单中则全屏时不禁用
+                if (!ruleSet.HasWhitelistRules)
+                    return true;
+
+                var foreground = ProcessIdentityHelper.GetForeground();
                 if (ruleSet.IsWhitelisted(foreground))
                     return false;
 
@@ -878,9 +845,11 @@ namespace Shortpad
         {
             try
             {
-                var foreground = ProcessIdentityHelper.GetForeground();
                 var ruleSet = AppStateManager.BlacklistRules;
-                return ruleSet.IsBlacklisted(foreground);
+                if (!ruleSet.HasBlacklistRules)
+                    return false;
+
+                return ruleSet.IsBlacklisted(ProcessIdentityHelper.GetForeground());
             }
             catch
             {
@@ -1066,7 +1035,12 @@ namespace Shortpad
                 if (string.IsNullOrEmpty(processFilePath)) return result;
 
                 string processFileName = Path.GetFileNameWithoutExtension(processFilePath).ToLowerInvariant();
-                string normalizedCurrent = NormalizePath(processFilePath);
+                string normalizedCurrent = ProcessSceneIndex.NormalizeProcessPath(processFilePath);
+
+                if (ProcessSceneIndex.IsLoaded)
+                    return ProcessSceneIndex.TryMatch(processFileName, normalizedCurrent)
+                        ? processFileName
+                        : string.Empty;
 
                 var dbTask = Task.Run(() =>
                 {
@@ -1078,7 +1052,7 @@ namespace Shortpad
                         var scene = db.GetSceneData(processFileName);
                         if (scene == null || scene.SceneCount <= 0) return string.Empty;
 
-                        return string.Equals(NormalizePath(scene.SceneProcess), normalizedCurrent,
+                        return string.Equals(ProcessSceneIndex.NormalizeProcessPath(scene.SceneProcess), normalizedCurrent,
                                              StringComparison.OrdinalIgnoreCase)
                             ? processFileName
                             : string.Empty;
@@ -1091,30 +1065,6 @@ namespace Shortpad
             }
             catch { }
             return result;
-        }
-
-        /// <summary>
-        /// 规范化路径：去引号/空白、展开到绝对路径、去掉 \\?\ 前缀、统一分隔符。
-        /// </summary>
-        private static string NormalizePath(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path)) return string.Empty;
-            string p = path.Trim().Trim('"');
-
-            try
-            {
-                p = Path.GetFullPath(p); // 展开 ..、统一为绝对路径
-            }
-            catch
-            {
-                return p.Replace('/', '\\'); // 非法路径，退回基础清洗
-            }
-
-            // 去掉 \\?\ 长路径前缀（GetFullPath 有时会保留）
-            if (p.StartsWith(@"\\?\", StringComparison.Ordinal))
-                p = p.Substring(4);
-
-            return p.Replace('/', '\\');
         }
 
         /// <summary>
@@ -1201,7 +1151,6 @@ namespace Shortpad
             // 否则会残留全局钩子或后台服务。
             SafeCleanup("释放托盘图标", DisposeTaskbarIcon);
             SafeCleanup("释放全局钩子", DisposeHook);
-            SafeCleanup("停止悬停定时器", () => _testButtonHoverTimer?.Stop());
 
             // 再卸载扩展宿主
             SafeCleanup("卸载扩展宿主", () => ActionManager.SharedModuleLoader.UnloadAll());

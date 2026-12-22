@@ -20,27 +20,44 @@ namespace Shortpad.Database.Upgrade
 
         /// <summary>指定数据库目录读取版本，便于测试隔离到临时目录。</summary>
         internal static IReadOnlyList<int> ReadVersions(string databaseFolder)
+            => ReadVersionMap(databaseFolder).Values.ToList();
+
+        /// <summary>
+        /// 读取每个库的版本记录，保留文件名到版本的映射；后续补齐版本时可直接跳过已一致的库。
+        /// </summary>
+        internal static Dictionary<string, int> ReadVersionMap(string databaseFolder)
         {
-            var found = new List<int>(TrackedFiles.Count);
+            var found = new Dictionary<string, int>(TrackedFiles.Count, StringComparer.Ordinal);
             foreach (string fileName in TrackedFiles)
             {
                 using var connection = TryOpen(databaseFolder, fileName);
                 if (connection is null) continue;
-                found.Add(SchemaVersionStore.Read(connection) ?? 1);
+                found[fileName] = SchemaVersionStore.Read(connection) ?? 1;
             }
 
             return found;
         }
 
-        /// <summary>把指定版本写入所有受管库，失败时静默跳过以便调用方继续。</summary>
-        public static void AlignRecords(int version, string? skipFile = null)
-            => AlignRecords(AppPathHelper.DatabaseFolder, version, skipFile);
+        internal static Dictionary<string, int> ReadVersionMap()
+            => ReadVersionMap(AppPathHelper.DatabaseFolder);
 
-        internal static void AlignRecords(string databaseFolder, int version, string? skipFile = null)
+        /// <summary>把指定版本写入所有受管库，失败时静默跳过以便调用方继续。</summary>
+        public static void AlignRecords(int version, string? skipFile = null,
+            IReadOnlyDictionary<string, int>? knownVersions = null)
+            => AlignRecords(AppPathHelper.DatabaseFolder, version, skipFile, knownVersions);
+
+        internal static void AlignRecords(string databaseFolder, int version, string? skipFile = null,
+            IReadOnlyDictionary<string, int>? knownVersions = null)
         {
             foreach (string fileName in TrackedFiles)
             {
                 if (fileName == skipFile) continue;
+
+                // 已经读到版本且与目标一致时无需再次开库检查
+                if (knownVersions != null
+                    && knownVersions.TryGetValue(fileName, out int knownVersion)
+                    && knownVersion == version)
+                    continue;
 
                 using var connection = TryOpen(databaseFolder, fileName);
                 if (connection is null) continue;

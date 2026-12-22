@@ -615,9 +615,20 @@ namespace Shortpad.Database.Core
         /// </summary>
         public Dictionary<int, ButtonData> GetButtonDataByPage(string tableName, int pageIndex)
         {
-            if (!TableExists(tableName)) return new Dictionary<int, ButtonData>();
             var result = new Dictionary<int, ButtonData>();
             using var connection = OpenConnection();
+
+            // 表存在性检查和分页查询复用同一连接，避免每次预热/翻页多开一次数据库
+            using (var existsCommand = new SQLiteCommand(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name = @TableName;", connection))
+            {
+                existsCommand.Parameters.AddWithValue("@TableName", tableName);
+                using (var existsReader = existsCommand.ExecuteReader())
+                {
+                    if (!existsReader.Read()) return result;
+                }
+            }
+
             int minId = pageIndex * 100;
             int maxId = (pageIndex + 1) * 100;
             string quotedTable = QuoteIdentifier(tableName);

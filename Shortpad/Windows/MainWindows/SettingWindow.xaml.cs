@@ -63,16 +63,12 @@ namespace Shortpad.Windows.MainWindows
         protected override void OnClosed(EventArgs e)
         {
             base.OnClosed(e); // 调用基类的 OnClosed 方法
+            TestButtonHoverState.IsHovered = false;
             foreach (var child in MenuGrid.Children.OfType<StackPanel>()) // 清理用户控件
             {
                 child.Children.Clear();
             }
             ResultGrid.Children.Clear();
-
-            Task.Run(() =>
-            {
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized);
-            }); // 在后台线程异步执行垃圾回收
         }
 
         #endregion

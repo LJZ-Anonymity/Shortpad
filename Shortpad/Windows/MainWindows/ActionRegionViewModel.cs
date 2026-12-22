@@ -152,19 +152,14 @@ namespace Shortpad.Windows.MainWindows
         {
             if (!_pages.TryGetValue(buttonId / 100, out var page)) return null;
 
-            // 快照是历史数据，实时对象在 Slots 里；按当前页决定是否命中
+            var latest = source.GetButton(Table, buttonId);
+            if (UpdateSnapshot(page, buttonId, latest) is not { } next) return null;
+
+            // 剪切源可能已不在当前页，仍需同步缓存，避免切回时恢复旧动作。
+            _pages[page.Index] = next;
             if (page.Index != PageIndex) return null;
 
-            var latest = source.GetButton(Table, buttonId);
-
-            // 只改 Slots 里的对象是不够的：翻走再切回来时 SelectPage 会直接复用
-            // _pages 里的快照，删除过的动作会重新出现。快照必须一起更新。
-            if (UpdateSnapshot(page, buttonId, latest) is { } next)
-            {
-                _pages[page.Index] = next;
-                CurrentPage = next;
-            }
-
+            CurrentPage = next;
             var slot = Slots.FirstOrDefault(item => item.ButtonId == buttonId);
             if (slot != null)
                 slot.Data = latest;

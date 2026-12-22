@@ -87,7 +87,7 @@ namespace Shortpad.Windows.MainWindows
             if (_isShutdown) return;
 
             iconManager.ApplyBackground(BackgroundImage, await bgTask, vm.BackgroundImagePath);
-            InitializePageGrids(vm);
+            InitializePageGrids(vm, style);
         }
 
         private MainWindowViewModel CreateViewModel()
@@ -125,10 +125,10 @@ namespace Shortpad.Windows.MainWindows
             RenderRegion(vm.Common);
         }
 
-        private void InitializePageGrids(MainWindowViewModel vm)
+        private void InitializePageGrids(MainWindowViewModel vm, string? commonStyle = null)
         {
             vm.Global.OpenScene(GLOBAL_STYLE);
-            vm.Common.OpenScene(vm.ResolveCommonTable(AppStateManager.CommonState));
+            vm.Common.OpenScene(commonStyle ?? vm.ResolveCommonTable(AppStateManager.CommonState));
             RenderRegion(vm.Global);
             RenderRegion(vm.Common);
             SubscribeStateEvents();
@@ -683,7 +683,10 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         /// <param name="buttonID"> 按钮ID </param>
         /// <param name="tableName"> 数据库表名 </param>
-        public void UpdateButtonContent(int buttonID, string tableName)
+        public void UpdateButtonContent(int buttonID, string tableName) =>
+            UpdateButtonContent(buttonID, tableName, notifyChange: true);
+
+        internal void UpdateButtonContent(int buttonID, string tableName, bool notifyChange)
         {
             if (ViewModel is not { } vm) return;
             var region = tableName == GLOBAL_STYLE ? vm.Global : vm.Common;
@@ -693,7 +696,7 @@ namespace Shortpad.Windows.MainWindows
                 var button = FindButtonBySlot(panel, slot);
                 if (button != null) buttonManager.RefreshButtonDisplay(button, slot.Data, vm.ButtonSize);
             }
-            NotifyActionPageChanged(tableName);
+            if (notifyChange) NotifyActionPageChanged(tableName);
         }
 
         /// <summary>
@@ -906,11 +909,6 @@ namespace Shortpad.Windows.MainWindows
             try { cancellationTokenSource.Dispose(); } catch { }
 
             CleanUpResources();
-
-            Task.Run(() =>
-            {
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized);
-            });
         }
 
         // 清理所有动态添加的事件处理器

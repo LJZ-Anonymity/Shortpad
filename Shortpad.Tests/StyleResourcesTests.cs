@@ -1,5 +1,6 @@
 using Shortpad.UI.Converters;
 using System.Windows;
+using System.Windows.Controls;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -50,5 +51,21 @@ public sealed class StyleResourcesTests
         var args = new object[] { 40.0, 2.0 };
         Assert.Equal(166.0, width.Convert(args, typeof(double), null!, null!));
         Assert.Equal(124.0, height.Convert(args, typeof(double), null!, null!));
+    }
+
+    [Fact]
+    public void ImplicitTextBoxStyle_UsesThemeCaretAndSelectionBrushes()
+    {
+        var styles = (ResourceDictionary)Application.LoadComponent(
+            new Uri("/Shortpad.UI;component/Styles/BaseStyles.xaml", UriKind.Relative));
+        var style = Assert.IsType<Style>(styles[typeof(TextBox)]);
+
+        var caretSetter = style.Setters.OfType<Setter>()
+            .Single(setter => setter.Property == TextBox.CaretBrushProperty);
+        var selectionSetter = style.Setters.OfType<Setter>()
+            .Single(setter => setter.Property == TextBox.SelectionBrushProperty);
+
+        Assert.Equal("TextBoxCaretBrush", Assert.IsType<DynamicResourceExtension>(caretSetter.Value).ResourceKey);
+        Assert.Equal("TextBoxSelectionBrush", Assert.IsType<DynamicResourceExtension>(selectionSetter.Value).ResourceKey);
     }
 }
