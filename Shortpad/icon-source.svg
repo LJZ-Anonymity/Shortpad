@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Geometry reconstructed from Shortpad's existing 128px application icon.
+       No brand redesign. The original 128px ICO frame remains unchanged. -->
+  <rect width="128" height="128" rx="22" fill="#00595a"/>
+  <rect x="18" y="18" width="25" height="25" rx="5" fill="#fe6400"/>
+  <g fill="#fefefe">
+    <rect x="51.5" y="18" width="25" height="25" rx="5"/>
+    <rect x="85" y="18" width="25" height="25" rx="5"/>
+    <rect x="18" y="51.5" width="25" height="25" rx="5"/>
+    <rect x="51.5" y="51.5" width="25" height="25" rx="5"/>
+    <rect x="85" y="51.5" width="25" height="25" rx="5"/>
+    <rect x="18" y="85" width="25" height="25" rx="5"/>
+    <rect x="51.5" y="85" width="25" height="25" rx="5"/>
+    <rect x="85" y="85" width="25" height="25" rx="5"/>
+  </g>
+</svg>
