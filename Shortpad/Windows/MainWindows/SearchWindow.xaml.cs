@@ -1,5 +1,4 @@
 using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
-using System.Text.RegularExpressions;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
@@ -15,7 +14,6 @@ using System.Diagnostics;
 using Shortpad.Managers;
 using Shortpad.Models;
 using System.Windows;
-using System.Text;
 
 namespace Shortpad.Windows.MainWindows
 {
@@ -122,8 +120,15 @@ namespace Shortpad.Windows.MainWindows
         {
             try
             {
-                string command = SearchBox.Text.Trim('"'); // 去除引号
+                string command = (SearchBox.Text ?? string.Empty).Trim();
+                if (command.Length == 0 || command == PlaceholderText)
+                    return;
                 var parts = SplitCommand(command); // 分割命令
+                if (string.IsNullOrWhiteSpace(parts.fileName))
+                {
+                    actionManager.ShowToast("请输入要运行的命令！", ToastType.Warning);
+                    return;
+                }
                 Process.Start(new ProcessStartInfo
                 {
                     Arguments = parts.arguments,
@@ -154,27 +159,7 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         /// <param name="command"> 命令行 </param>
         private (string fileName, string arguments) SplitCommand(string command)
-        {
-            command = command.Trim(); // 去除空白字符
-            var buffer = new StringBuilder(); // 缓冲区
-            bool inQuotes = false; // 是否在引号内
-            for (int i = 0; i < command.Length; i++)
-            {
-                char current = command[i];
-                if (current == '"')
-                {
-                    inQuotes = !inQuotes;
-                }
-                else if (current == ' ' && !inQuotes)
-                {
-                    string fileName = buffer.ToString(); // 截取文件名
-                    string arguments = command.Substring(i + 1).TrimStart(); // 截取参数
-                    return (fileName, arguments); // 返回结果
-                }
-                buffer.Append(current); // 添加字符到缓冲区
-            }
-            return (buffer.ToString(), "");
-        }
+            => CommandLineHelper.SplitCommand(command);
 
         // 打开指定网址
         private void OpenUrlCommandButton_Click(object sender, RoutedEventArgs e)
@@ -203,7 +188,9 @@ namespace Shortpad.Windows.MainWindows
         // 更新搜索链接
         private void UpdateSearchUrl()
         {
-            string normalizedUrl = NormalizeUrlFromInput(SearchBox.Text); // 规范化输入
+            string normalizedUrl = SearchBox.Text == PlaceholderText
+                ? string.Empty
+                : NormalizeUrlFromInput(SearchBox.Text); // 规范化输入
             OpenUrlCommandButton_Text.Text = normalizedUrl;
             OpenUrlCommandButton_Title.Text = normalizedUrl;
             SearchBingCommandButton_Text.Text = $"https://cn.bing.com/search?q={Uri.EscapeDataString(SearchBox.Text ?? "")}";
@@ -213,56 +200,11 @@ namespace Shortpad.Windows.MainWindows
 
         /// <summary>
         /// 将用户输入规范化为用于“打开网址”的字符串。
-        /// 规则：
-        /// 1) 已含 http:// 或 https:// 前缀时，直接返回原值（不重复添加）。
-        /// 2) 已含其它自定义 scheme（如 mailto:、ftp://）时，直接返回原值。
-        /// 3) 输入已包含点号（如 ChatGPT.com）认为是域名，直接返回原值。
-        /// 4) 其它情况，补全为 http://{输入}.com。
+        /// 规则：保留协议、路径、查询串、片段、端口与 IP 地址；
+        /// 缺少协议时补 https://，单段主机名补 .com；其它自定义协议原样返回。
         /// </summary>
         private string NormalizeUrlFromInput(string input)
-        {
-            string text = (input ?? string.Empty).Trim();
-            // 移除所有空白字符，避免如 "ChatGPT. com" 导致无效显示
-            text = Regex.Replace(text, "\\s+", "");
-            if (string.IsNullOrEmpty(text))
-                return string.Empty;
-
-            // 记录并识别协议（如 http://、https://、ftp:// 等）
-            string originalScheme = null;
-            int schemeIndex = text.IndexOf("://", StringComparison.Ordinal);
-            if (schemeIndex >= 0)
-            {
-                originalScheme = text.Substring(0, schemeIndex);
-                // 对于非 http/https 的自定义协议，直接返回原输入（保持应用兼容性）
-                if (!originalScheme.Equals("http", StringComparison.OrdinalIgnoreCase) &&
-                    !originalScheme.Equals("https", StringComparison.OrdinalIgnoreCase))
-                    return text;
-                // 去掉协议，转而统一后续规范化主机名
-                text = text.Substring(schemeIndex + 3);
-            }
-            else if (text.StartsWith("//")) // 协议相对 URL，统一按 https 处理
-            {
-                text = text.Substring(2);
-                originalScheme = "https";
-            }
-
-            text = text.TrimStart('/'); // 去除多余的前导斜杠
-            int hostEnd = text.IndexOfAny(new[] { '/', '?', '#' }); // 仅保留主机名部分（忽略路径、查询、片段）
-            if (hostEnd >= 0)
-                text = text.Substring(0, hostEnd);
-
-            text = text.Trim('.'); // 去掉首尾点号
-            if (string.IsNullOrEmpty(text)) // 若已经空了，直接返回空，避免拼出无效的 http://
-                return string.Empty;
-
-            if (!DomainHelper.EndsWithKnownTld(text))
-                text += ".com";
-
-            // 选择协议：保留用户已给出的 http/https，否则默认使用 https
-            string schemeToUse = string.IsNullOrEmpty(originalScheme) ? "https" : originalScheme.ToLowerInvariant();
-            string finalUrl = schemeToUse + "://" + text;
-            return finalUrl;
-        }
+            => DomainHelper.NormalizeUrlFromInput(input);
 
         // 置顶切换
         private void PinToggle_Click(object sender, RoutedEventArgs e)
