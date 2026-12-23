@@ -8,6 +8,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:Shortpad.Windows.MainWindows"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     mc:Ignorable="d"
 
     WindowStartupLocation="CenterScreen"
@@ -91,7 +92,7 @@
             <StackPanel x:Name="ActionPagesButtonPanel"/>
         </Border>
         <Button x:Name="AddSceneButton" Style="{StaticResource BaseRoundedButton}" styles:ButtonHelper.CornerRadius="5,0,0,5" ToolTip="添加场景" HorizontalAlignment="Left" Margin="10,0,0,10" VerticalAlignment="Bottom" Width="50" Click="AddSceneButton_Click">
-            <ui:IconImage Source="/Resources/Images/Buttons/button_add_scene.png" Color="{DynamicResource ImageBrush}"/>
+            <ui:IconImage Source="{x:Static icons:LucideIcons.Plus}" Color="{DynamicResource ImageBrush}"/>
         </Button>
         <Button x:Name="EditSceneButton" Style="{StaticResource BaseRoundedButton}" styles:ButtonHelper.CornerRadius="0" ToolTip="修改场景设置" HorizontalAlignment="Left" Margin="59,0,0,10" VerticalAlignment="Bottom" Width="50" Click="EditSceneButton_Click">
             <ui:IconImage Source="/Resources/Images/Buttons/button_edit_scene.png" Color="{DynamicResource ImageBrush}"/>
@@ -176,7 +177,7 @@
                         </Button>
                         <Button x:Name="DeleteActionPageButton" Style="{StaticResource MenuButton}" ToolTip="删除动作页" Click="DeleteActionPageButton_Click">
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/Buttons/button_close.png" Color="Red" Margin="7,0"/>
+                                <ui:IconImage Source="{x:Static icons:LucideIcons.X}" Color="Red" Margin="7,0"/>
                                 <TextBlock Text="删除动作页" TextAlignment="Left" Margin="26,0,0,0" FontSize="13" Foreground="Red"/>
                             </Grid>
                         </Button>
@@ -186,7 +187,7 @@
         </Popup>
         <Button x:Name="AddActionPageButton" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="240,264,0,0" VerticalAlignment="Top" Click="AddActionPage" Width="163" ToolTip="右键显示/隐藏动作使用次数" MouseRightButtonDown="AddActionPageButton_MouseRightButtonDown">
             <StackPanel Orientation="Horizontal">
-                <ui:IconImage Source="/Resources/Images/Buttons/button_add_scene.png" Color="{DynamicResource ImageBrush}"/>
+                <ui:IconImage Source="{x:Static icons:LucideIcons.Plus}" Color="{DynamicResource ImageBrush}"/>
                 <TextBlock Text="添加动作页" VerticalAlignment="Center"/>
             </StackPanel>
         </Button>

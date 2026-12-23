@@ -1,10 +1,11 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media"
 >
     <!-- 添加动作图像样式 -->
     <Style x:Key="AddActionImage" TargetType="Image">
-        <Setter Property="Source" Value="/Resources/Images/Buttons/button_add_scene.png"/>
+        <Setter Property="Source" Value="{x:Static icons:LucideIcons.Plus}"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Height" Value="36"/>

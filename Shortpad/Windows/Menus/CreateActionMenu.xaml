@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns:local="clr-namespace:Shortpad.Windows.Menus"
     x:Class="Shortpad.Windows.Menus.CreateActionMenu"
     mc:Ignorable="d"
@@ -66,7 +67,7 @@
                 </Button>
                 <Button x:Name="CreateOpenFileActionButton" Click="CreatOpenFileAction" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Buttons/button_add_scene.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Plus}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock x:Name="CreateOpenFileActionTextBlock" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>

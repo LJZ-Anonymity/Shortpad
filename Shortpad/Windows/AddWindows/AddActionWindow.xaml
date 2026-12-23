@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:Shortpad.Windows.AddWindows"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     x:Class="Shortpad.Windows.AddWindows.AddActionWindow"
     mc:Ignorable="d"
 
@@ -79,7 +80,7 @@
                 <!--<ui:IconImage Source="/Resources/Images/Buttons/button_select_local_image.png" Color="{DynamicResource ImageBrush}"/>-->
             </Button>
             <Button Style="{StaticResource ImageButton}" ToolTip="去除图标" Click="DeleteImage">
-                <ui:IconImage Source="/Resources/Images/Buttons/button_close.png" Color="{DynamicResource ImageBrush}"/>
+                <ui:IconImage Source="{x:Static icons:LucideIcons.X}" Color="{DynamicResource ImageBrush}"/>
             </Button>
         </StackPanel>
         <Grid x:Name="ActionInfoGrid" Margin="0,66,207,80" Panel.ZIndex="-1"/>

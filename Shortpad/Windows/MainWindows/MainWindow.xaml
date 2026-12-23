@@ -8,6 +8,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     x:Class="Shortpad.Windows.MainWindows.MainWindow"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
     xmlns:tb="http://www.hardcodet.net/taskbar"
     mc:Ignorable="d"
@@ -271,7 +272,7 @@
                         <Button x:Name="ActionPageManager" Style="{StaticResource Task}" Click="OpenTitleMenu" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <Rectangle Width="20" Height="20" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <Rectangle.OpacityMask>
-                                    <ImageBrush ImageSource="/Resources/Images/Buttons/button_more.png"/>
+                                    <ImageBrush ImageSource="{x:Static icons:LucideIcons.Ellipsis}"/>
                                 </Rectangle.OpacityMask>
                             </Rectangle>
                         </Button>
@@ -336,7 +337,7 @@
                     <Button Style="{StaticResource Task}" Click="HideMainWindow" ToolTip="关闭面板窗口" HorizontalAlignment="Right" Margin="0,0,3,0" AllowDrop="True" Drop="CloseMainWindowButton_Drop">
                         <Rectangle Width="16" Height="16" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="/Resources/Images/Buttons/button_close.png"/>
+                                <ImageBrush ImageSource="{x:Static icons:LucideIcons.X}"/>
                             </Rectangle.OpacityMask>
                         </Rectangle>
                     </Button>
@@ -381,7 +382,7 @@
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                     <Button x:Name="SearchButton" HorizontalAlignment="Right" Margin="0,0,58,0" Style="{StaticResource Task}" Click="SearchButton_Click" ToolTip="搜索">
-                        <ui:IconImage Source="/Resources/Images/Buttons/button_search.png" Color="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Search}" Color="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
                     </Button>
                     <Button x:Name="ActionPageSelecter" HorizontalAlignment="Right" Margin="0,0,34,0" Style="{StaticResource Task}" Click="LockCommonActionPage" MouseRightButtonDown="OpenSelectActionPageMenu">
                         <Rectangle Width="14" Height="14" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">

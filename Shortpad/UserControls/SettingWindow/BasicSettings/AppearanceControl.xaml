@@ -8,6 +8,7 @@
     d:DataContext="{d:DesignInstance Type=local:AppearanceControl}"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
     mc:Ignorable="d"
@@ -567,7 +568,7 @@
                             <Button x:Name="ActionPageManager" Style="{StaticResource Task}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="82,0,0,0">
                                 <Rectangle Width="16" Height="16" Fill="{Binding ElementName=ToolbarIconColorButton, Path=Background}">
                                     <Rectangle.OpacityMask>
-                                        <ImageBrush ImageSource="/Resources/Images/Buttons/button_more.png"/>
+                                        <ImageBrush ImageSource="{x:Static icons:LucideIcons.Ellipsis}"/>
                                     </Rectangle.OpacityMask>
                                 </Rectangle>
                             </Button>
@@ -581,7 +582,7 @@
                             <Button Style="{StaticResource Task}" HorizontalAlignment="Right" Margin="0,0,3,0">
                                 <Rectangle Width="20" Height="20" Fill="{Binding ElementName=ToolbarIconColorButton, Path=Background}">
                                     <Rectangle.OpacityMask>
-                                        <ImageBrush ImageSource="/Resources/Images/Buttons/button_close.png"/>
+                                        <ImageBrush ImageSource="{x:Static icons:LucideIcons.X}"/>
                                     </Rectangle.OpacityMask>
                                 </Rectangle>
                             </Button>
@@ -638,7 +639,7 @@
                             <Button IsEnabled="False" HorizontalAlignment="Right" Margin="0,0,58,0" Style="{StaticResource Task}">
                                 <Rectangle Width="14" Height="14" Fill="{Binding ElementName=ToolbarIconColorButton, Path=Background}">
                                     <Rectangle.OpacityMask>
-                                        <ImageBrush ImageSource="/Resources/Images/Buttons/button_search.png"/>
+                                        <ImageBrush ImageSource="{x:Static icons:LucideIcons.Search}"/>
                                     </Rectangle.OpacityMask>
                                 </Rectangle>
                             </Button>

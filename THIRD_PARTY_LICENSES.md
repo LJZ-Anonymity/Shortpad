@@ -58,6 +58,20 @@
 | `window_message.png` | `message-square` |
 | `window_settings.png` | `settings` |
 
+
+### 原生矢量图标（2026-12-23）
+
+以下四种常用按钮已根据 Lucide 官方 SVG 路径转换为 WPF 原生 `DrawingImage`（24×24 viewBox、2 单位圆角描边、透明填充），复用冻结对象并保留 `IconImage` 的主题着色能力；不引入 SVG 运行时或新依赖。旧 PNG 文件保留用于历史用户动作、配置与兼容。
+
+| 原 PNG | WPF 矢量资源 | 官方 SVG 与 blob SHA |
+| --- | --- | --- |
+| `button_add_scene.png` | `LucideIcons.Plus` | [plus](https://github.com/lucide-icons/lucide/blob/main/icons/plus.svg) `41f92bb93eb6626368d71c9884127bbcf7d3ccdf` |
+| `button_search.png` | `LucideIcons.Search` | [search](https://github.com/lucide-icons/lucide/blob/main/icons/search.svg) `03e442a5440cff92c219fe3a3c1f2b0788d30701` |
+| `button_more.png` | `LucideIcons.Ellipsis` | [ellipsis](https://github.com/lucide-icons/lucide/blob/main/icons/ellipsis.svg) `68456c39be516d1d14aee329ca3b0056ba84d3c5` |
+| `button_close.png` | `LucideIcons.X` | [x](https://github.com/lucide-icons/lucide/blob/main/icons/x.svg) `e31794349d3eecea1b3ae8e974b68bb8f4becda7` |
+
+上述原始 SVG 与转换后的路径仍适用下述 ISC / Feather MIT 许可；保留完整版权与许可声明。
+
 ### 版权声明与许可
 
 ```text
