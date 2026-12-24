@@ -14,49 +14,51 @@
 | :--- | :--- |
 | `action_copy.png` | `files` |
 | `action_cut.png` | `scissors` |
-| `action_open_file.png` | `file` |
-| `action_open_folder.png` | `folder-open` |
-| `action_open_web.png` | `external-link` |
-| `action_paste.png` | `clipboard-paste` |
-| `action_run.png` | `play` |
-| `action_start_app.png` | `app-window` |
 | `action_edit.png` | `pencil` |
 | `action_import.png` | `file-input` |
+| `action_open_file.png` | `file` |
+| `action_open_folder.png` | `folder-open` |
 | `action_open_url.png` | `globe` |
-| `action_paste_text.png` | `clipboard-list` |
+| `action_open_web.png` | `link` |
+| `action_paste.png` | `clipboard-paste` |
+| `action_run.png` | `file-play` |
+| `action_start_app.png` | `app-window` |
+| `paste_text.png` | `clipboard-list` |
 | `button_add.png` | `circle-plus` |
 | `button_add_scene.png` | `plus` |
 | `button_close.png` | `x` |
-| `button_edit_scene.png` | `trash-2` |
+| `button_delete_scene.png` | `trash-2` |
 | `button_drag.png` | `move` |
-| `button_edit_scene` | `square-pen` |
+| `button_edit_scene.png` | `square-pen` |
+| `button_float_action.png` | `square-chevron-up` |
+| `button_float_actionpage.png` | `circle-chevron-up` |
+| `button_jump_to_pinned.png` | `arrow-up-to-line` |
 | `button_more.png` | `ellipsis` |
 | `button_search.png` | `search` |
-| `button_jump_to_pinned.png` | `arrow-up-to-line` |
 | `button_select_local_image.png` | `image` |
-| `button_float_page.png` | `circle-chevron-up` |
-| `button_float_action.png` | `square-chevron-up` |
 | `icon_info.png` | `info` |
-| `menu_open_panel.png` | `panel-top-open` |
-| `menu_quit_app.png` | `power` |
+| `menu_open_panel.png` | `square-arrow-up` |
+| `menu_quit_app.png` | `square-arrow-right-exit` |
 | `menu_restart_app.png` | `rotate-cw` |
 | `menu_toggle_theme.png` | `sun-moon` |
 | `pick_window.png` | `crosshair` |
-| `scene_actions.png` | `layout-grid` |
-| `scene_common.png` | `layers` |
+| `scene_actions.png` | `grip` |
+| `scene_common.png` | `layout-grid` |
 | `scene_desktop.png` | `monitor` |
 | `scene_global.png` | `grid-3x3` |
-| `scene_locked.png` | `lock` |
-| `scene_taskbar.png` | `panel-bottom` |
-| `scene_unlocked.png` | `lock-open` |
+| `scene_locked.png` | `lock-keyhole` |
+| `scene_taskbar.png` | `panel-bottom-dashed` |
+| `scene_unlocked.png` | `lock-keyhole-open` |
 | `settings_tab_appearance.png`| `shirt` |
 | `settings_tab_basic.png` | `sliders-horizontal` |
 | `settings_tab_blacklist.png` | `ban` |
 | `settings_tab_main_window.png` | `smartphone` |
 | `state_pause.png` | `pause` |
 | `state_play.png` | `play` |
-| `window_message.png` | `message-square` |
+| `window_message.png` | `message-circle-exclamation-point` |
 | `window_settings.png` | `settings` |
+
+以上 45 个 Lucide 图标均有官方 SVG 源文件，可转换为 WPF 矢量资源；`trash-2` 在当前 Lucide 主分支已不再提供，必要时从仍含该图标的旧版本获取。其余 4 个 PNG 不属于 Lucide：`app_enabled.png`、`app_disabled.png` 为 AI 生成，`button_pin_to_desktop.png`、`button_unpin_from_desktop.png` 为自制，均无现成第三方 SVG。
 
 
 ### 原生矢量图标（2026-12-23）
@@ -137,4 +139,3 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 - `button_pin_to_desktop.png`
 - `button_unpin_from_desktop.png`
-
