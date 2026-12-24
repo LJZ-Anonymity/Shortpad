@@ -10,69 +10,61 @@
 
 ### 使用的图标与文件对应关系
 
-| 项目中的文件 | Lucide 图标名 |
-| :--- | :--- |
-| `action_copy.png` | `files` |
-| `action_cut.png` | `scissors` |
-| `action_edit.png` | `pencil` |
-| `action_import.png` | `file-input` |
-| `action_open_file.png` | `file` |
-| `action_open_folder.png` | `folder-open` |
-| `action_open_url.png` | `globe` |
-| `action_open_web.png` | `link` |
-| `action_paste.png` | `clipboard-paste` |
-| `action_run.png` | `file-play` |
-| `action_start_app.png` | `app-window` |
-| `paste_text.png` | `clipboard-list` |
-| `button_add.png` | `circle-plus` |
-| `button_add_scene.png` | `plus` |
-| `button_close.png` | `x` |
-| `button_delete_scene.png` | `trash-2` |
-| `button_drag.png` | `move` |
-| `button_edit_scene.png` | `square-pen` |
-| `button_float_action.png` | `square-chevron-up` |
-| `button_float_actionpage.png` | `circle-chevron-up` |
-| `button_jump_to_pinned.png` | `arrow-up-to-line` |
-| `button_more.png` | `ellipsis` |
-| `button_search.png` | `search` |
-| `button_select_local_image.png` | `image` |
-| `icon_info.png` | `info` |
-| `menu_open_panel.png` | `square-arrow-up` |
-| `menu_quit_app.png` | `square-arrow-right-exit` |
-| `menu_restart_app.png` | `rotate-cw` |
-| `menu_toggle_theme.png` | `sun-moon` |
-| `pick_window.png` | `crosshair` |
-| `scene_actions.png` | `grip` |
-| `scene_common.png` | `layout-grid` |
-| `scene_desktop.png` | `monitor` |
-| `scene_global.png` | `grid-3x3` |
-| `scene_locked.png` | `lock-keyhole` |
-| `scene_taskbar.png` | `panel-bottom-dashed` |
-| `scene_unlocked.png` | `lock-keyhole-open` |
-| `settings_tab_appearance.png`| `shirt` |
-| `settings_tab_basic.png` | `sliders-horizontal` |
-| `settings_tab_blacklist.png` | `ban` |
-| `settings_tab_main_window.png` | `smartphone` |
-| `state_pause.png` | `pause` |
-| `state_play.png` | `play` |
-| `window_message.png` | `message-circle-exclamation-point` |
-| `window_settings.png` | `settings` |
+以下 45 个 Lucide 图标已迁移为 `Shortpad.UI/Media/LucideIcons.cs` 中的 WPF 原生矢量 `DrawingImage`（24×24 viewBox、2 单位圆角描边、透明填充，创建后冻结复用），旧 PNG 文件除 `window_settings.png`（仍被 WPF 窗口图标直接引用）外均已删除。历史数据库、配置或扩展中保存的旧 PNG 路径由 `Shortpad.UI/Media/LegacyIconMap.cs` 兼容解析到对应的矢量资源。
 
-以上 45 个 Lucide 图标均有官方 SVG 源文件，可转换为 WPF 矢量资源；`trash-2` 在当前 Lucide 主分支已不再提供，必要时从仍含该图标的旧版本获取。其余 4 个 PNG 不属于 Lucide：`app_enabled.png`、`app_disabled.png` 为 AI 生成，`button_pin_to_desktop.png`、`button_unpin_from_desktop.png` 为自制，均无现成第三方 SVG。
+| 原 PNG 文件（`Shortpad/Resources/Images/` 下） | Lucide 图标名 | WPF 矢量资源 |
+| :--- | :--- | :--- |
+| `Actions/action_copy.png` | `files` | `LucideIcons.Files` |
+| `Actions/action_cut.png` | `scissors` | `LucideIcons.Scissors` |
+| `Actions/action_edit.png` | `pencil` | `LucideIcons.Pencil` |
+| `Actions/action_import.png` | `file-input` | `LucideIcons.FileInput` |
+| `Actions/action_open_file.png` | `file` | `LucideIcons.File` |
+| `Actions/action_open_folder.png` | `folder-open` | `LucideIcons.FolderOpen` |
+| `Actions/action_open_url.png` | `globe` | `LucideIcons.Globe` |
+| `Actions/action_open_web.png` | `link` | `LucideIcons.Link` |
+| `Actions/action_paste.png` | `clipboard-paste` | `LucideIcons.ClipboardPaste` |
+| `Actions/action_run.png` | `file-play` | `LucideIcons.FilePlay` |
+| `Actions/action_start_app.png` | `app-window` | `LucideIcons.AppWindow` |
+| `Actions/paste_text.png` | `clipboard-list` | `LucideIcons.ClipboardList` |
+| `Buttons/button_add.png` | `circle-plus` | `LucideIcons.CirclePlus` |
+| `Buttons/button_add_scene.png` | `plus` | `LucideIcons.Plus` |
+| `Buttons/button_close.png` | `x` | `LucideIcons.X` |
+| `Buttons/button_delete_scene.png` | `trash-2` | `LucideIcons.Trash2` |
+| `Buttons/button_drag.png` | `move` | `LucideIcons.Move` |
+| `Buttons/button_edit_scene.png` | `square-pen` | `LucideIcons.SquarePen` |
+| `Buttons/button_float_action.png` | `square-chevron-up` | `LucideIcons.SquareChevronUp` |
+| `Buttons/button_float_actionpage.png` | `circle-chevron-up` | `LucideIcons.CircleChevronUp` |
+| `Buttons/button_jump_to_pinned.png` | `arrow-up-to-line` | `LucideIcons.ArrowUpToLine` |
+| `Buttons/button_more.png` | `ellipsis` | `LucideIcons.Ellipsis` |
+| `Buttons/button_search.png` | `search` | `LucideIcons.Search` |
+| `Buttons/button_select_local_image.png` | `image` | `LucideIcons.Image` |
+| `Menus/icon_info.png` | `info` | `LucideIcons.Info` |
+| `Menus/menu_open_panel.png` | `square-arrow-up` | `LucideIcons.SquareArrowUp` |
+| `Menus/menu_quit_app.png` | `square-arrow-right-exit` | `LucideIcons.SquareArrowRightExit` |
+| `Menus/menu_restart_app.png` | `rotate-cw` | `LucideIcons.RotateCw` |
+| `Menus/menu_toggle_theme.png` | `sun-moon` | `LucideIcons.SunMoon` |
+| `Scenes/scene_actions.png` | `grip` | `LucideIcons.Grip` |
+| `Scenes/scene_common.png` | `layout-grid` | `LucideIcons.LayoutGrid` |
+| `Scenes/scene_desktop.png` | `monitor` | `LucideIcons.Monitor` |
+| `Scenes/scene_global.png` | `grid-3x3` | `LucideIcons.Grid3x3` |
+| `Scenes/scene_locked.png` | `lock-keyhole` | `LucideIcons.LockKeyhole` |
+| `Scenes/scene_taskbar.png` | `panel-bottom-dashed` | `LucideIcons.PanelBottomDashed` |
+| `Scenes/scene_unlocked.png` | `lock-keyhole-open` | `LucideIcons.LockKeyholeOpen` |
+| `Settings/settings_tab_appearance.png` | `shirt` | `LucideIcons.Shirt` |
+| `Settings/settings_tab_basic.png` | `sliders-horizontal` | `LucideIcons.SlidersHorizontal` |
+| `Settings/settings_tab_blacklist.png` | `ban` | `LucideIcons.Ban` |
+| `Settings/settings_tab_main_window.png` | `smartphone` | `LucideIcons.Smartphone` |
+| `States/state_pause.png` | `pause` | `LucideIcons.Pause` |
+| `States/state_play.png` | `play` | `LucideIcons.Play` |
+| `Windows/pick_window.png` | `crosshair` | `LucideIcons.Crosshair` |
+| `Windows/window_message.png` | `message-circle-exclamation-point` | `LucideIcons.MessageCircleExclamationPoint` |
+| `Windows/window_settings.png` | `settings` | `LucideIcons.Settings` |
 
+### 原生矢量图标
 
-### 原生矢量图标（2026-12-23）
-
-以下四种常用按钮已根据 Lucide 官方 SVG 路径转换为 WPF 原生 `DrawingImage`（24×24 viewBox、2 单位圆角描边、透明填充），复用冻结对象并保留 `IconImage` 的主题着色能力；不引入 SVG 运行时或新依赖。旧 PNG 文件保留用于历史用户动作、配置与兼容。
-
-| 原 PNG | WPF 矢量资源 | 官方 SVG 与 blob SHA |
-| --- | --- | --- |
-| `button_add_scene.png` | `LucideIcons.Plus` | [plus](https://github.com/lucide-icons/lucide/blob/main/icons/plus.svg) `41f92bb93eb6626368d71c9884127bbcf7d3ccdf` |
-| `button_search.png` | `LucideIcons.Search` | [search](https://github.com/lucide-icons/lucide/blob/main/icons/search.svg) `03e442a5440cff92c219fe3a3c1f2b0788d30701` |
-| `button_more.png` | `LucideIcons.Ellipsis` | [ellipsis](https://github.com/lucide-icons/lucide/blob/main/icons/ellipsis.svg) `68456c39be516d1d14aee329ca3b0056ba84d3c5` |
-| `button_close.png` | `LucideIcons.X` | [x](https://github.com/lucide-icons/lucide/blob/main/icons/x.svg) `e31794349d3eecea1b3ae8e974b68bb8f4becda7` |
-
-上述原始 SVG 与转换后的路径仍适用下述 ISC / Feather MIT 许可；保留完整版权与许可声明。
+- 上表 45 个图标全部来自 Lucide 官方 SVG（[lucide-icons/lucide](https://github.com/lucide-icons/lucide/tree/main/icons)），按官方路径转换为 WPF `Geometry`，不引入 SVG 运行时或新依赖。
+- 旧 PNG 文件中，`window_settings.png` 仅因 WPF `Window.Icon` 仍使用位图而保留；`app_enabled.png`、`app_disabled.png`、`button_pin_to_desktop.png`、`button_unpin_from_desktop.png` 为非 Lucide 图标（来源见下文），未替换为矢量。
+- 保留的 Lucide 许可证与 Feather 来源 MIT 许可证如下。
 
 ### 版权声明与许可
 

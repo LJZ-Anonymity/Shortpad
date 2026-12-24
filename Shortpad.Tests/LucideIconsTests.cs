@@ -1,4 +1,8 @@
+using Shortpad.Managers;
+using Shortpad.Helpers.UI;
+using Shortpad.Models;
 using Shortpad.UI.Media;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,56 +13,99 @@ namespace Shortpad.Tests;
 [Collection(WpfCollection.Name)]
 public sealed class LucideIconsTests
 {
-    [Theory]
-    [InlineData("Plus", "button_add_scene.png")]
-    [InlineData("Search", "button_search.png")]
-    [InlineData("Ellipsis", "button_more.png")]
-    [InlineData("X", "button_close.png")]
-    public void DrawsOriginalShapeAndScalesToHighDpi(string iconName, string legacyFile)
+    [Fact]
+    public void AllLucideIcons_AreFrozen24DipAndScaleToHighDpi()
     {
         WpfTestHost.Run(() =>
         {
-            var vector = Assert.IsType<DrawingImage>(
-                typeof(LucideIcons).GetProperty(iconName)!.GetValue(null));
-            Assert.True(vector.IsFrozen);
-            Assert.Equal(24d, vector.Width);
-            Assert.Equal(24d, vector.Height);
+            var properties = typeof(LucideIcons)
+                .GetProperties(BindingFlags.Public | BindingFlags.Static)
+                .Where(property => property.PropertyType == typeof(DrawingImage))
+                .ToList();
 
-            var legacy = new BitmapImage(new Uri(
-                $"pack://application:,,,/Shortpad;component/Resources/Images/Buttons/{legacyFile}"));
-            byte[] rasterPixels = Draw(legacy, 96);
-            byte[] vectorPixels = Draw(vector, 96);
-            int union = 0, intersection = 0;
-            for (int i = 3; i < vectorPixels.Length; i += 4)
+            Assert.Equal(45, properties.Count);
+            foreach (var property in properties)
             {
-                bool old = rasterPixels[i] >= 128;
-                bool current = vectorPixels[i] >= 128;
-                if (old || current) union++;
-                if (old && current) intersection++;
-            }
-            Assert.True(union > 0);
-            Assert.True(intersection / (double)union >= 0.70,
-                $"Shape overlap for {iconName}: {intersection}/{union}");
+                var vector = Assert.IsType<DrawingImage>(property.GetValue(null));
+                Assert.True(vector.IsFrozen, $"{property.Name} should be frozen");
+                Assert.Equal(24d, vector.Width);
+                Assert.Equal(24d, vector.Height);
 
-            // At 200% DPI, a 24-DIP vector is redrawn into 48x48 device pixels.
-            // Verify that the same ImageBrush opacity-mask mechanism retains
-            // the original viewport and recolors the stroke rather than its background.
-            byte[] scaled = Draw(vector, 192, Brushes.Red);
-            Assert.Equal(48 * 48 * 4, scaled.Length);
-            Assert.Equal(0, scaled[3]);
-            int opaque = 0;
-            for (int i = 0; i < scaled.Length; i += 4)
-            {
-                if (scaled[i + 3] < 250) continue;
-                Assert.Equal((byte)0, scaled[i]);
-                Assert.Equal((byte)0, scaled[i + 1]);
-                // Pbgra32 stores premultiplied channels, so a red pixel
-                // on an antialiased edge has red == alpha, not 255.
-                Assert.Equal(scaled[i + 3], scaled[i + 2]);
-                opaque++;
+                byte[] normal = Draw(vector, 96);
+                Assert.True(CountVisible(normal) > 0, $"{property.Name} should draw visible pixels");
+
+                // At 200% DPI the 24-DIP vector is redrawn into 48x48 device pixels.
+                byte[] scaled = Draw(vector, 192, Brushes.Red);
+                Assert.Equal(48 * 48 * 4, scaled.Length);
+                Assert.Equal(0, scaled[3]);
+                int opaque = 0;
+                for (int i = 0; i < scaled.Length; i += 4)
+                {
+                    if (scaled[i + 3] < 250) continue;
+                    Assert.Equal((byte)0, scaled[i]);
+                    Assert.Equal((byte)0, scaled[i + 1]);
+                    // Pbgra32 premultiplied red equals alpha on antialiased edges too.
+                    Assert.Equal(scaled[i + 3], scaled[i + 2]);
+                    opaque++;
+                }
+                Assert.True(opaque > 0, $"{property.Name} should tint at high DPI");
             }
-            Assert.True(opaque > 0);
         });
+    }
+
+    [Fact]
+    public void LegacyIconMap_ResolvesAllRemovedPngPathsToFrozenVectors()
+    {
+        WpfTestHost.Run(() =>
+        {
+            Assert.Equal(45, LegacyIconMap.LegacyPaths.Count);
+            foreach (string path in LegacyIconMap.LegacyPaths)
+            {
+                Assert.True(LegacyIconMap.TryResolve(path, out var icon), path);
+                var drawing = Assert.IsType<DrawingImage>(icon);
+                Assert.True(drawing.IsFrozen);
+
+                string packPath = "pack://application:,,,/Shortpad;component" + path.ToUpperInvariant();
+                Assert.True(LegacyIconMap.TryResolve(packPath, out var packIcon), packPath);
+                Assert.Same(drawing, packIcon);
+
+                string backslashPath = path.Replace('/', '\\');
+                Assert.True(LegacyIconMap.TryResolve(backslashPath, out var slashIcon), backslashPath);
+                Assert.Same(drawing, slashIcon);
+            }
+
+            Assert.False(LegacyIconMap.TryResolve("/Resources/Images/Actions/not-an-icon.png", out _));
+            Assert.False(LegacyIconMap.TryResolve(null, out _));
+            Assert.False(LegacyIconMap.TryResolve("   ", out _));
+        });
+    }
+
+    [Fact]
+    public void ButtonManagerLoadIconSource_ResolvesLegacyPngPathWithoutThePng()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var icon = ButtonManager.LoadIconSource("/Resources/Images/Actions/action_run.png", 24);
+            Assert.Same(LucideIcons.FilePlay, icon);
+
+            var legacyScene = SceneIconHelper.ResolveSceneImageSource(new SceneData
+            {
+                SceneIconPath = "/Resources/Images/Scenes/scene_global.png",
+                SceneName = "全局",
+                SceneTag = "_global"
+            });
+            Assert.Same(LucideIcons.Grid3x3, legacyScene);
+        });
+    }
+
+    private static int CountVisible(byte[] pixels)
+    {
+        int visible = 0;
+        for (int i = 3; i < pixels.Length; i += 4)
+        {
+            if (pixels[i] >= 128) visible++;
+        }
+        return visible;
     }
 
     private static byte[] Draw(ImageSource source, int dpi, Brush? tint = null)

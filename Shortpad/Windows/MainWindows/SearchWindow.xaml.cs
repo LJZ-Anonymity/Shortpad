@@ -288,9 +288,18 @@ namespace Shortpad.Windows.MainWindows
         /// <param name="imagePath"> 图像路径 </param>
         private Image CreateImage(string imagePath)
         {
+            ImageSource? source = null;
+            try
+            {
+                source = ButtonManager.LoadIconSource(imagePath, 16); // 兼容历史 PNG 路径并复用图标缓存
+            }
+            catch
+            {
+            }
+
             return new Image
             {
-                Source = new BitmapImage(new Uri(imagePath, UriKind.Absolute)),
+                Source = source,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(10),

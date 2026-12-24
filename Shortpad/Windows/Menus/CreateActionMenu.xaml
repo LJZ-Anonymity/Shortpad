@@ -29,32 +29,32 @@
             <StackPanel>
                 <Button x:Name="PasteActionButton" Click="PasteActionButton_Click" Style="{StaticResource MenuButton}" Margin="0,3,0,3">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Actions/action_paste.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardPaste}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock x:Name="PasteActionTextBlock" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Rectangle x:Name="Line1" Height="1" Fill="{DynamicResource BorderBrush}"/>
                 <Button x:Name="StartAppButton" Click="StartApp" Style="{StaticResource MenuButton}" Margin="0,3,0,0">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Actions/action_start_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.AppWindow}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="启动软件"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenFile" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Actions/action_open_file.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.File}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="打开文件"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenFolder" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Actions/action_open_folder.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.FolderOpen}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="打开文件夹"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenWebsite" Style="{StaticResource MenuButton}" Margin="0,0,0,3">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Actions/action_open_url.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Globe}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="打开网址"/>
                     </Grid>
                 </Button>
@@ -73,7 +73,7 @@
                 </Button>
                 <Button Click="ImportActionData" ToolTip="从本地文件中导入动作" Style="{StaticResource MenuButton}" Margin="0,0,0,3">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Actions/action_import.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.FileInput}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="导入动作"/>
                     </Grid>
                 </Button>

@@ -1,9 +1,9 @@
-using System.Windows.Media.Imaging;
 using Shortpad.Managers.Platform;
 using Shortpad.Helpers.Platform;
 using System.Windows.Interop;
 using System.Diagnostics;
 using Shortpad.Managers;
+using Shortpad.UI.Media;
 using System.Windows;
 using System.IO;
 
@@ -30,11 +30,7 @@ namespace Shortpad.Windows.Menus
         private void SetRunModeText()
         {
             PauseShortpadTextBlock.Text = AppStateManager.Pause ? "恢复" : "暂停";
-            pauseShortpad.Source = new BitmapImage(new Uri(
-                AppStateManager.Pause
-                    ? "pack://application:,,,/Resources/Images/States/state_play.png"
-                    : "pack://application:,,,/Resources/Images/States/state_pause.png",
-                UriKind.Absolute));
+            pauseShortpad.Source = AppStateManager.Pause ? LucideIcons.Play : LucideIcons.Pause;
         }
 
         // 弹出面板窗口

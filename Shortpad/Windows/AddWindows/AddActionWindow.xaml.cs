@@ -14,6 +14,7 @@ using System.Windows.Media;
 using Shortpad.Helpers.UI;
 using System.Diagnostics;
 using Shortpad.Managers;
+using Shortpad.UI.Media;
 using Shortpad.Windows;
 using Shortpad.Models;
 using WpfAnimatedGif;
@@ -25,8 +26,6 @@ namespace Shortpad.Windows.AddWindows
 {
     public partial class AddActionWindow : Window
     {
-        private const string OPEN_FILE_IMAGE_PATH = "pack://application:,,,/Resources/Images/Actions/action_run.png";
-        private const string OPEN_WEBSITE_IMAGE_PATH = "pack://application:,,,/Resources/Images/Actions/action_open_web.png";
         private const string DEFAULT_IMAGE_PATH = "pack://application:,,,/Resources/Images/States/app_enabled.png";
 
         private readonly ActionManager actionManager = new();
@@ -420,6 +419,15 @@ namespace Shortpad.Windows.AddWindows
             try
             {
                 ButtonImage.Visibility = Visibility.Visible; // 显示图标
+                // 旧版内置 PNG 路径已迁移为原生矢量图标，编辑历史动作时直接解析到矢量资源
+                if (LegacyIconMap.TryResolve(imagePath, out var legacyIcon))
+                {
+                    WpfAnimatedGif.ImageBehavior.SetAnimatedSource(ButtonImage, null);
+                    ButtonImage.Source = legacyIcon;
+                    this.iconPath = imagePath;
+                    return;
+                }
+
                 string ext = Path.GetExtension(imagePath).ToLower(); // 获取文件扩展名
                 if (ext == ".svg") // 如果扩展名是SVG
                 {
@@ -484,13 +492,26 @@ namespace Shortpad.Windows.AddWindows
         private void SetDefaultImage()
         {
             ButtonImage.Source = null; // 清空图标
-            string imagePath = ChoiceComboBox.SelectedIndex switch
+            switch (ChoiceComboBox.SelectedIndex)
             {
-                0 => OPEN_FILE_IMAGE_PATH,
-                1 => OPEN_WEBSITE_IMAGE_PATH,
-                _ => DEFAULT_IMAGE_PATH
-            }; // 根据选择的选项设置默认图标路径
-            SetButtonImage(imagePath); // 设置图标
+                case 0:
+                    SetDefaultVectorImage(LucideIcons.FilePlay);
+                    break;
+                case 1:
+                    SetDefaultVectorImage(LucideIcons.Link);
+                    break;
+                default:
+                    SetButtonImage(DEFAULT_IMAGE_PATH);
+                    break;
+            }
+        }
+
+        private void SetDefaultVectorImage(ImageSource source)
+        {
+            iconPath = null;
+            WpfAnimatedGif.ImageBehavior.SetAnimatedSource(ButtonImage, null);
+            ButtonImage.Visibility = Visibility.Visible;
+            ButtonImage.Source = source;
         }
 
         // 设置ButtonView的背景色

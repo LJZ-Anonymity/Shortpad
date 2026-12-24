@@ -6,6 +6,7 @@
     xmlns:local="clr-namespace:Shortpad.UserControls.AddWindow"
     x:Class="Shortpad.UserControls.AddWindow.LoadExtension"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     mc:Ignorable="d"
 
     d:DesignHeight="289"
@@ -35,7 +36,7 @@
                         </Button>
                         <Button Style="{StaticResource MenuButton}" Click="CopyLocation" Margin="0,0,0,3">
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/Actions/paste_text.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardList}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Text="插入剪切贴板文本" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                             </Grid>
                         </Button>

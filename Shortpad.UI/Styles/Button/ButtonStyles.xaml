@@ -242,7 +242,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <ui:IconImage Source="/Resources/Images/Buttons/button_drag.png" Color="{DynamicResource ImageBrush}" Margin="1"/>
+                    <ui:IconImage Source="{x:Static icons:LucideIcons.Move}" Color="{DynamicResource ImageBrush}" Margin="1"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

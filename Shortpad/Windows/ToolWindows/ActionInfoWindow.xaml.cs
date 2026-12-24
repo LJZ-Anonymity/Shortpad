@@ -36,7 +36,7 @@ namespace Shortpad.Windows.ToolWindows
             {
                 try
                 {
-                    Image.Source = new BitmapImage(new Uri(buttonData.ImagePath)); // 初始化动作图像
+                    Image.Source = ButtonManager.LoadIconSource(buttonData.ImagePath, 24); // 支持旧 PNG 路径到矢量图标的兼容映射
                 }
                 catch
                 {

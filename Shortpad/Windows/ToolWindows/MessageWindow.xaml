@@ -4,6 +4,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:Shortpad.Windows.ToolWindows"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     x:Class="Shortpad.Windows.ToolWindows.MessageWindow"
     mc:Ignorable="d"
     
@@ -29,7 +30,7 @@
                     <TextBlock x:Name="TitileTextBlock" Margin="34,0,230,0" VerticalAlignment="Center"/>
                     <Button Style="{StaticResource CloseMessageButton}" Click="Button_Click"/>
                 </Grid>
-                <Image Source="/Resources/Images/Windows/window_message.png" Margin="16,60,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Height="30" Width="30"/>
+                <Image Source="{x:Static icons:LucideIcons.MessageCircleExclamationPoint}" Margin="16,60,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Height="30" Width="30"/>
                 <TextBlock x:Name="MessageTextBlock" Margin="60,60,0,0" VerticalAlignment="Top" TextAlignment="Left" Height="51" HorizontalAlignment="Left"/>
                 <Button Content="确定" Style="{StaticResource WhiteButton}" Height="27" Width="88" Margin="0,126,0,0" VerticalAlignment="Top" Click="Button_Click"/>
             </Grid>

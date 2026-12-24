@@ -42,7 +42,7 @@
                             </StackPanel>
                         </Button.ToolTip>
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/Actions/action_edit.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Pencil}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="编辑"/>
                         </Grid>
                     </Button>
@@ -63,13 +63,13 @@
                             </StackPanel>
                         </Button.ToolTip>
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/Actions/action_copy.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Files}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="复制"/>
                         </Grid>
                     </Button>
                     <Button x:Name="CutAction" ToolTip="复制并删除动作" Style="{StaticResource MenuButton}" Click="CutAction_Click">
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/Actions/action_cut.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Scissors}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="剪切"/>
                         </Grid>
                     </Button>
@@ -87,13 +87,13 @@
                     </Button>
                     <Button x:Name="OtherFunction" ToolTip="其它功能" Style="{StaticResource MenuButton}" MouseEnter="OtherFunction_MouseEnter" MouseLeave="OtherFunction_MouseLeave">
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/Menus/icon_info.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Info}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="信息"/>
                         </Grid>
                     </Button>
                     <Button x:Name="OpenLocation" ToolTip="在资源管理器中找到对应文件或文件夹" Style="{StaticResource MenuButton}" Margin="0,0,0,5" Click="OpenLocation_Click">
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/Actions/action_open_folder.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.FolderOpen}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="打开所在位置"/>
                         </Grid>
                     </Button>
@@ -118,7 +118,7 @@
                                 </StackPanel>
                             </Button.ToolTip>
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/Buttons/button_float_action.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <ui:IconImage Source="{x:Static icons:LucideIcons.SquareChevronUp}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="悬浮此动作"/>
                             </Grid>
                         </Button>
@@ -130,7 +130,7 @@
                                 </StackPanel>
                             </Button.ToolTip>
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/Buttons/button_float_actionpage.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <ui:IconImage Source="{x:Static icons:LucideIcons.CircleChevronUp}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="悬浮动作页"/>
                             </Grid>
                         </Button>

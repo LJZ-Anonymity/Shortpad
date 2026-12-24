@@ -1,5 +1,6 @@
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
+using Shortpad.UI.Media;
 using Shortpad.UI.UserControls;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -38,6 +39,9 @@ namespace Shortpad.Helpers.UI
         {
             if (string.IsNullOrEmpty(sceneData.SceneIconPath))
                 return LoadDefaultImage();
+
+            if (LegacyIconMap.TryResolve(sceneData.SceneIconPath, out var legacyIcon))
+                return legacyIcon!;
 
             try
             {

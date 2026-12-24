@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:Shortpad.Windows.MainWindows"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     x:Class="Shortpad.Windows.MainWindows.FindAppsWindow"
     xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
     mc:Ignorable="d"
@@ -29,7 +30,7 @@
         <Button x:Name="SelectWindowButton" Style="{StaticResource WhiteButton}" Margin="382.5,17,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Width="86" Height="27" Click="SelectWindowButton_Click">
             <Grid Width="76">
                 <TextBlock Text="选择窗口" Margin="23,0,0,0"/>
-                <Image Source="/Resources/Images/Windows/pick_window.png" Margin="5,0,56,0" Width="15" Height="15"/>
+                <Image Source="{x:Static icons:LucideIcons.Crosshair}" Margin="5,0,56,0" Width="15" Height="15"/>
             </Grid>
         </Button>
         <Grid x:Name="ListAreaGrid" Margin="13,49,11,42">

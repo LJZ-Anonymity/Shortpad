@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns:local="clr-namespace:Shortpad.Windows.Menus"
     xmlns:tb="http://www.hardcodet.net/taskbar"
     x:Class="Shortpad.Windows.Menus.CustomMenu"
@@ -29,25 +30,25 @@
             <StackPanel Margin="-1,-1,-1,-1">
                 <Button Click="ShowMainWindow" ToolTip="弹出面板窗口" Style="{StaticResource MenuButton}" Margin="0,5,0,0">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Menus/menu_open_panel.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.SquareArrowUp}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="显示面板窗口" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenSettingWindow" ToolTip="打开设置窗口" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Windows/window_settings.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Settings}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="设置" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="OpenActionPageManageWindow" ToolTip="打开场景与动作管理窗口" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Scenes/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Grip}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="场景与动作" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="PauseShortpad" ToolTip="暂停和恢复Shortpad触发" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage x:Name="pauseShortpad" Source="/Resources/Images/States/state_pause.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage x:Name="pauseShortpad" Source="{x:Static icons:LucideIcons.Pause}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock x:Name="PauseShortpadTextBlock" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
@@ -89,19 +90,19 @@
                 </Button>-->
                 <Button Click="SwitchTheme" ToolTip="切换主题" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Menus/menu_toggle_theme.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.SunMoon}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="切换主题模式" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Restart" ToolTip="退出并重新启动" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Menus/menu_restart_app.png" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"  />
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.RotateCw}" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"  />
                         <TextBlock Text="重启Shortpad" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>
                 <Button Click="Exit" ToolTip="关闭Shortpad软件" Style="{StaticResource MenuButton}">
                     <Grid>
-                        <ui:IconImage Source="/Resources/Images/Menus/menu_quit_app.png" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"/>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.SquareArrowRightExit}" Color="{DynamicResource DeleteIconBrush}" Margin="7,0"/>
                         <TextBlock Text="退出" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>

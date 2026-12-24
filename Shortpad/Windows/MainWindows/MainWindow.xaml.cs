@@ -20,6 +20,7 @@ using System.Windows.Input;
 using System.Windows.Forms;
 using Shortpad.Helpers.UI;
 using Shortpad.Managers;
+using Shortpad.UI.Media;
 using System.ComponentModel;
 using System.Windows;
 using System.IO;
@@ -837,7 +838,7 @@ namespace Shortpad.Windows.MainWindows
             double imageSize = buttonSize / 2.0;
             btn.Content = new Image
             {
-                Source = new BitmapImage(new Uri("pack://application:,,,/Resources/Images/Buttons/button_add.png")),
+                Source = LucideIcons.CirclePlus,
                 Stretch = Stretch.Uniform,
                 Height = imageSize,
                 Width = imageSize,

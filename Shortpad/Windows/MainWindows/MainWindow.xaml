@@ -32,8 +32,6 @@
         <!-- 图片资源 -->
         <BitmapImage x:Key="button_unpin_from_desktop.pngSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_unpin_from_desktop.png"/>
         <BitmapImage x:Key="PinToDesktopSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_pin_to_desktop.png"/>
-        <BitmapImage x:Key="UnLockIconSource" UriSource="pack://application:,,,/Resources/Images/Scenes/scene_unlocked.png"/>
-        <BitmapImage x:Key="LockIconSource" UriSource="pack://application:,,,/Resources/Images/Scenes/scene_locked.png"/>
         <!-- 转换器 -->
         <conv:SmartHoverColorConverter x:Key="SmartHoverColorConverter" DarkerFactor="0.8" LighterFactor="1.2"/>
         <conv:PathToImageSourceConverter x:Key="PathToImageSourceConverter"/>
@@ -265,7 +263,7 @@
                         <Button Style="{StaticResource Task}" Click="OpenSettingWindow" ToolTip="打开设置窗口" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0">
                             <Rectangle Width="18" Height="18" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <Rectangle.OpacityMask>
-                                    <ImageBrush ImageSource="/Resources/Images/Windows/window_settings.png"/>
+                                    <ImageBrush ImageSource="{x:Static icons:LucideIcons.Settings}"/>
                                 </Rectangle.OpacityMask>
                             </Rectangle>
                         </Button>
@@ -287,14 +285,14 @@
                                     <StackPanel>
                                         <Button Style="{StaticResource MenuButton}" ToolTip="为应用程序创建场景设置，管理动作页" Click="OpenActionPageManageWindow">
                                             <Grid>
-                                                <ui:IconImage Source="/Resources/Images/Scenes/scene_actions.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                                <ui:IconImage Source="{x:Static icons:LucideIcons.Grip}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                                 <TextBlock Text="场景与动作" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                                             </Grid>
                                         </Button>
                                         <Rectangle Height="1" Width="176" Fill="{DynamicResource BorderBrush}" Margin="0,3"/>
                                         <Button Style="{StaticResource MenuButton}" ToolTip="关闭Shortpad软件" Click="QuitShortpad">
                                             <Grid>
-                                                <ui:IconImage Source="/Resources/Images/Menus/menu_quit_app.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                                <ui:IconImage Source="{x:Static icons:LucideIcons.SquareArrowRightExit}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                                 <TextBlock Text="退出" TextAlignment="Left" Margin="26,0,0,0" FontSize="13" VerticalAlignment="Center"/>
                                             </Grid>
                                         </Button>
@@ -390,14 +388,14 @@
                                 <Style TargetType="Rectangle">
                                     <Setter Property="OpacityMask">
                                         <Setter.Value>
-                                            <ImageBrush ImageSource="{StaticResource UnLockIconSource}"/>
+                                <ImageBrush ImageSource="{x:Static icons:LucideIcons.LockKeyholeOpen}"/>
                                         </Setter.Value>
                                     </Setter>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding DataContext.IsLocked, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                             <Setter Property="OpacityMask">
                                                 <Setter.Value>
-                                                    <ImageBrush ImageSource="{StaticResource LockIconSource}"/>
+                                <ImageBrush ImageSource="{x:Static icons:LucideIcons.LockKeyhole}"/>
                                                 </Setter.Value>
                                             </Setter>
                                         </DataTrigger>

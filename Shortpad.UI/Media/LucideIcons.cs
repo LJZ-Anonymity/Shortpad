@@ -30,6 +30,230 @@ public static class LucideIcons
     public static DrawingImage X { get; } = Create(
         Geometry.Parse("M18,6 L6,18 M6,6 L18,18"));
 
+    public static DrawingImage Files { get; } = Create(
+        Geometry.Parse("M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"),
+        Geometry.Parse("M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"),
+        Geometry.Parse("M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"));
+
+    public static DrawingImage Scissors { get; } = Create(
+        new EllipseGeometry(new Point(6, 6), 3, 3),
+        Geometry.Parse("M8.12 8.12 12 12"),
+        Geometry.Parse("M20 4 8.12 15.88"),
+        new EllipseGeometry(new Point(6, 18), 3, 3),
+        Geometry.Parse("M14.8 14.8 20 20"));
+
+    public static DrawingImage Pencil { get; } = Create(
+        Geometry.Parse("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"),
+        Geometry.Parse("m15 5 4 4"));
+
+    public static DrawingImage FileInput { get; } = Create(
+        Geometry.Parse("M14 2v5a1 1 0 0 0 1 1h5"),
+        Geometry.Parse("M4 11V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1"),
+        Geometry.Parse("M4 15h8"),
+        Geometry.Parse("m9 18 3-3-3-3"));
+
+    public static DrawingImage File { get; } = Create(
+        Geometry.Parse("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"),
+        Geometry.Parse("M14 2v5a1 1 0 0 0 1 1h5"));
+
+    public static DrawingImage FolderOpen { get; } = Create(
+        Geometry.Parse("m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"));
+
+    public static DrawingImage Globe { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        Geometry.Parse("M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"),
+        Geometry.Parse("M2 12h20"));
+
+    public static DrawingImage Link { get; } = Create(
+        Geometry.Parse("m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"),
+        Geometry.Parse("m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"),
+        Geometry.Parse("m9 15 6-6"));
+
+    public static DrawingImage ClipboardPaste { get; } = Create(
+        Geometry.Parse("M12 14h8"),
+        Geometry.Parse("M16 4h2a2 2 0 0 1 2 2v2.37"),
+        Geometry.Parse("m17 17 3-3-3-3"),
+        Geometry.Parse("M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"),
+        new RectangleGeometry(new Rect(8, 2, 8, 4), 1, 1));
+
+    public static DrawingImage FilePlay { get; } = Create(
+        Geometry.Parse("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"),
+        Geometry.Parse("M14 2v5a1 1 0 0 0 1 1h5"),
+        Geometry.Parse("M15.033 13.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56v-4.704a.645.645 0 0 1 .967-.56z"));
+
+    public static DrawingImage AppWindow { get; } = Create(
+        new RectangleGeometry(new Rect(2, 4, 20, 16), 2, 2),
+        Geometry.Parse("M14 4v4"),
+        Geometry.Parse("M18 4v4"),
+        Geometry.Parse("M2 8h20"));
+
+    public static DrawingImage ClipboardList { get; } = Create(
+        new RectangleGeometry(new Rect(8, 2, 8, 4), 1, 1),
+        Geometry.Parse("M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"),
+        Geometry.Parse("M12 11h4"),
+        Geometry.Parse("M12 16h4"),
+        Geometry.Parse("M8 11h.01"),
+        Geometry.Parse("M8 16h.01"));
+
+    public static DrawingImage CirclePlus { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        Geometry.Parse("M8 12h8"),
+        Geometry.Parse("M12 8v8"));
+
+    public static DrawingImage Trash2 { get; } = Create(
+        Geometry.Parse("M3 6h18"),
+        Geometry.Parse("M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"),
+        Geometry.Parse("M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"),
+        new LineGeometry(new Point(10, 11), new Point(10, 17)),
+        new LineGeometry(new Point(14, 11), new Point(14, 17)));
+
+    public static DrawingImage Move { get; } = Create(
+        Geometry.Parse("M12 2v20"),
+        Geometry.Parse("m15 19-3 3-3-3"),
+        Geometry.Parse("m19 9 3 3-3 3"),
+        Geometry.Parse("M2 12h20"),
+        Geometry.Parse("m5 9-3 3 3 3"),
+        Geometry.Parse("m9 5 3-3 3 3"));
+
+    public static DrawingImage SquarePen { get; } = Create(
+        Geometry.Parse("M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"),
+        Geometry.Parse("M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"));
+
+    public static DrawingImage SquareChevronUp { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        Geometry.Parse("m8 14 4-4 4 4"));
+
+    public static DrawingImage CircleChevronUp { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        Geometry.Parse("m8 14 4-4 4 4"));
+
+    public static DrawingImage ArrowUpToLine { get; } = Create(
+        Geometry.Parse("M5 3h14"),
+        Geometry.Parse("m18 13-6-6-6 6"),
+        Geometry.Parse("M12 7v14"));
+
+    public static DrawingImage Image { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        new EllipseGeometry(new Point(9, 9), 2, 2),
+        Geometry.Parse("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"));
+
+    public static DrawingImage Info { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        Geometry.Parse("M12 16v-4"),
+        Geometry.Parse("M12 8h.01"));
+
+    public static DrawingImage SquareArrowUp { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        Geometry.Parse("m16 12-4-4-4 4"),
+        Geometry.Parse("M12 16V8"));
+
+    public static DrawingImage SquareArrowRightExit { get; } = Create(
+        Geometry.Parse("M11 12h10"),
+        Geometry.Parse("m17 16 4-4-4-4"),
+        Geometry.Parse("M21 6.33V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1.33"));
+
+    public static DrawingImage RotateCw { get; } = Create(
+        Geometry.Parse("M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"),
+        Geometry.Parse("M21 3v5h-5"));
+
+    public static DrawingImage SunMoon { get; } = Create(
+        Geometry.Parse("M12 2v2"),
+        Geometry.Parse("M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"),
+        Geometry.Parse("M16 12a4 4 0 0 0-4-4"),
+        Geometry.Parse("m19 5-1.256 1.256"),
+        Geometry.Parse("M20 12h2"));
+
+    public static DrawingImage Grip { get; } = Create(
+        new EllipseGeometry(new Point(12, 5), 1, 1),
+        new EllipseGeometry(new Point(19, 5), 1, 1),
+        new EllipseGeometry(new Point(5, 5), 1, 1),
+        new EllipseGeometry(new Point(12, 12), 1, 1),
+        new EllipseGeometry(new Point(19, 12), 1, 1),
+        new EllipseGeometry(new Point(5, 12), 1, 1),
+        new EllipseGeometry(new Point(12, 19), 1, 1),
+        new EllipseGeometry(new Point(19, 19), 1, 1),
+        new EllipseGeometry(new Point(5, 19), 1, 1));
+
+    public static DrawingImage LayoutGrid { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 7, 7), 1, 1),
+        new RectangleGeometry(new Rect(14, 3, 7, 7), 1, 1),
+        new RectangleGeometry(new Rect(14, 14, 7, 7), 1, 1),
+        new RectangleGeometry(new Rect(3, 14, 7, 7), 1, 1));
+
+    public static DrawingImage Monitor { get; } = Create(
+        new RectangleGeometry(new Rect(2, 3, 20, 14), 2, 2),
+        new LineGeometry(new Point(8, 21), new Point(16, 21)),
+        new LineGeometry(new Point(12, 17), new Point(12, 21)));
+
+    public static DrawingImage Grid3x3 { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        Geometry.Parse("M3 9h18"),
+        Geometry.Parse("M3 15h18"),
+        Geometry.Parse("M9 3v18"),
+        Geometry.Parse("M15 3v18"));
+
+    public static DrawingImage LockKeyhole { get; } = Create(
+        new EllipseGeometry(new Point(12, 16), 1, 1),
+        new RectangleGeometry(new Rect(3, 10, 18, 12), 2, 2),
+        Geometry.Parse("M7 10V7a5 5 0 0 1 10 0v3"));
+
+    public static DrawingImage PanelBottomDashed { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        Geometry.Parse("M14 15h1"),
+        Geometry.Parse("M19 15h2"),
+        Geometry.Parse("M3 15h2"),
+        Geometry.Parse("M9 15h1"));
+
+    public static DrawingImage LockKeyholeOpen { get; } = Create(
+        new EllipseGeometry(new Point(12, 16), 1, 1),
+        new RectangleGeometry(new Rect(3, 10, 18, 12), 2, 2),
+        Geometry.Parse("M7 10V7a5 5 0 0 1 9.33-2.5"));
+
+    public static DrawingImage Shirt { get; } = Create(
+        Geometry.Parse("M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"));
+
+    public static DrawingImage SlidersHorizontal { get; } = Create(
+        Geometry.Parse("M10 5H3"),
+        Geometry.Parse("M12 19H3"),
+        Geometry.Parse("M14 3v4"),
+        Geometry.Parse("M16 17v4"),
+        Geometry.Parse("M21 12h-9"),
+        Geometry.Parse("M21 19h-5"),
+        Geometry.Parse("M21 5h-7"),
+        Geometry.Parse("M8 10v4"),
+        Geometry.Parse("M8 12H3"));
+
+    public static DrawingImage Ban { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        Geometry.Parse("M4.929 4.929 19.07 19.071"));
+
+    public static DrawingImage Smartphone { get; } = Create(
+        new RectangleGeometry(new Rect(6, 2, 12, 20), 2, 2),
+        Geometry.Parse("M12 18h.01"));
+
+    public static DrawingImage Pause { get; } = Create(
+        new RectangleGeometry(new Rect(14, 3, 5, 18), 1, 1),
+        new RectangleGeometry(new Rect(5, 3, 5, 18), 1, 1));
+
+    public static DrawingImage Play { get; } = Create(
+        Geometry.Parse("M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"));
+
+    public static DrawingImage Crosshair { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        new LineGeometry(new Point(22, 12), new Point(18, 12)),
+        new LineGeometry(new Point(6, 12), new Point(2, 12)),
+        new LineGeometry(new Point(12, 6), new Point(12, 2)),
+        new LineGeometry(new Point(12, 22), new Point(12, 18)));
+
+    public static DrawingImage MessageCircleExclamationPoint { get; } = Create(
+        Geometry.Parse("M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"),
+        Geometry.Parse("M12 8v4"),
+        Geometry.Parse("M12 16h.01"));
+
+    public static DrawingImage Settings { get; } = Create(
+        Geometry.Parse("M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"),
+        new EllipseGeometry(new Point(12, 12), 3, 3));
+
     private static DrawingImage Create(params Geometry[] paths)
     {
         var pen = new Pen(Brushes.Black, 2)

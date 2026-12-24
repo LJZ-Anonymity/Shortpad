@@ -419,7 +419,20 @@ namespace Shortpad.Managers
             try
             {
                 BitmapSource bitmapSource = imageSource as BitmapSource; // 将 ImageSource 转换为 BitmapSource
-                if (bitmapSource == null) return null; // 如果转换失败，返回 null
+                if (bitmapSource == null)
+                {
+                    if (imageSource == null) return null;
+
+                    // 矢量图标（DrawingImage 等）先按 64×64 渲染为 PNG 再按内容哈希保存
+                    var visual = new DrawingVisual();
+                    using (var context = visual.RenderOpen())
+                        context.DrawImage(imageSource, new Rect(0, 0, 64, 64));
+
+                    var rendered = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+                    rendered.Render(visual);
+                    rendered.Freeze();
+                    bitmapSource = rendered;
+                }
                 using (MemoryStream stream = new()) // 创建内存流
                 {
                     PngBitmapEncoder encoder = new(); // 创建 PNG 编码器

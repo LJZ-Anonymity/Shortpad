@@ -54,7 +54,7 @@ namespace Shortpad.Managers
         // 图标内存缓存。
         // 键含解码宽度，用户调整按钮大小后同一图标会产生新键；
         // 若不设上限，切换几档尺寸就会把旧条目永久留在内存里。
-        private static readonly ConcurrentDictionary<(string, int), BitmapImage> _iconCache = new();
+        private static readonly ConcurrentDictionary<(string, int), ImageSource> _iconCache = new();
 
         /// <summary>当前图标缓存条目数，供诊断与测试使用</summary>
         internal static int IconCacheCount => _iconCache.Count;
@@ -525,8 +525,11 @@ namespace Shortpad.Managers
         /// <summary>
         /// 以显示尺寸的 2 倍解码图标，并加入内存缓存
         /// </summary>
-        internal static BitmapImage LoadIconSource(string path, double displaySize)
+        internal static ImageSource LoadIconSource(string path, double displaySize)
         {
+            if (Shortpad.UI.Media.LegacyIconMap.TryResolve(path, out var legacyIcon))
+                return legacyIcon!;
+
             int px = Math.Max(16, (int)(displaySize * 2));
             var key = (path, px);
 
