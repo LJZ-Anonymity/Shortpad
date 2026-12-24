@@ -574,14 +574,21 @@ namespace Shortpad.Database.Core
         /// 按标题关键词搜索动作，遍历所有表
         /// </summary>
         public List<(ButtonData Data, string TableName)> GetButtonsByTitle(string keyword)
+            => GetButtonsByTitle(keyword, CancellationToken.None);
+
+        internal List<(ButtonData Data, string TableName)> GetButtonsByTitle(
+            string keyword, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var results = new List<(ButtonData Data, string TableName)>();
             if (string.IsNullOrWhiteSpace(keyword))
                 return results;
 
             foreach (var tableName in GetAllTableNames())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var connection = OpenConnection();
+                cancellationToken.ThrowIfCancellationRequested();
                 string quotedTable = QuoteIdentifier(tableName);
                 using var command = new SQLiteCommand(
                     $"SELECT * FROM {quotedTable} WHERE Title LIKE @Title", connection);
@@ -590,10 +597,12 @@ namespace Shortpad.Database.Core
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     results.Add((ButtonDataHelper.FromReader(reader), tableName));
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             return results;
         }
 

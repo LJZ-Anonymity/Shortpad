@@ -35,6 +35,7 @@ namespace Shortpad.Windows.MainWindows
         private ButtonManager buttonManager = new();
         private ButtonDatabase db2 = new();
         private bool _isLoaded = false;
+        private readonly DebouncedQueryCoordinator<List<(ButtonData Data, string TableName)>> _searchQueries = new();
         public Button targetButton;
         public SearchWindow()
         {
@@ -105,13 +106,33 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 搜索框内容发生变化时
-        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        private async void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (_isLoaded)
+            if (!_isLoaded)
+                return;
+
+            UpdateButtonVisibility();
+            UpdateSearchUrl();
+            ClearSearchResultButtons(); // 旧查询的按钮不再可点击
+            string keyword = SearchBox.Text;
+            if (string.IsNullOrWhiteSpace(keyword) || keyword == PlaceholderText)
             {
-                UpdateButtonVisibility();
-                UpdateSearchUrl();
-                AddResultButton();
+                _searchQueries.Cancel();
+                return;
+            }
+
+            try
+            {
+                // SQLite 查询使用本地连接，结果仅在 UI 线程发布。
+                await _searchQueries.RunAsync(keyword, db2.GetButtonsByTitle, results =>
+                {
+                    if (_isLoaded && SearchBox.Text == keyword)
+                        AddResultButtons(results);
+                });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"SearchWindow query failed: {ex.GetType().Name}");
             }
         }
 
@@ -215,14 +236,8 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 添加搜索结果按钮
-        private void AddResultButton()
+        private void AddResultButtons(IReadOnlyList<(ButtonData Data, string TableName)> results)
         {
-            ClearSearchResultButtons(); // 清除旧按钮
-
-            if (string.IsNullOrWhiteSpace(SearchBox.Text)) // 空搜索不添加按钮
-                return;
-
-            var results = db2.GetButtonsByTitle(SearchBox.Text); // 获取动作数据和表名
             foreach (var (data, tableName) in results)
             {
                 var btn = CreateSearchResultButton(data); // 创建搜索结果按钮
@@ -389,6 +404,11 @@ namespace Shortpad.Windows.MainWindows
         protected override void OnClosing(CancelEventArgs e)
         {
             base.OnClosing(e);
+            if (e.Cancel)
+                return;
+
+            _isLoaded = false;
+            _searchQueries.Cancel();
             ClearSearchResultButtons(); // 解绑并清除按钮
             stackPanel.Children.Clear(); // 清除所有子元素
             targetButton = null; // 置空目标按钮
