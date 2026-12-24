@@ -91,6 +91,10 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Resource>
 
+		<Resource Include="..\ComponentLicenses.txt">
+			<Link>ComponentLicenses.txt</Link>
+		</Resource>
+
 		<Resource Include="Resources\Images\**\*.*" />
 	</ItemGroup>
 
