@@ -57,7 +57,49 @@ namespace Shortpad.Windows.MainWindows
         private bool _isSelfTriggered; // 自身触发标志
         private string CommonStyle => ViewModel?.Common.Table ?? DEFAULT_STYLE;
 
-        public MainWindow() => InitializeComponent();
+        public MainWindow()
+        {
+            InitializeComponent();
+            LayoutUpdated += PanelLayoutUpdated;
+            _imageSourceDescriptor = DependencyPropertyDescriptor.FromProperty(
+                System.Windows.Controls.Image.SourceProperty, typeof(System.Windows.Controls.Image));
+            _imageOpacityDescriptor = DependencyPropertyDescriptor.FromProperty(
+                OpacityProperty, typeof(System.Windows.Controls.Image));
+            _imageSourceDescriptor?.AddValueChanged(BackgroundImage, PanelImageChanged);
+            _imageOpacityDescriptor?.AddValueChanged(BackgroundImage, PanelImageChanged);
+        }
+
+        private readonly DependencyPropertyDescriptor? _imageSourceDescriptor;
+        private readonly DependencyPropertyDescriptor? _imageOpacityDescriptor;
+
+        private void PanelImageChanged(object? sender, EventArgs e) => UpdatePanelBackground();
+        private void PanelLayoutUpdated(object? sender, EventArgs e) => UpdatePanelBackground();
+
+        private void UpdatePanelBackground()
+        {
+            if (_isShutdown || BackgroundImage.Source == null ||
+                BackgroundImage.ActualWidth <= 0 || BackgroundImage.ActualHeight <= 0 ||
+                ViewModel is not { } vm)
+            {
+                PanelBackground.Current.Publish(null);
+                return;
+            }
+            try
+            {
+                Rect Bounds(FrameworkElement element) => element.TransformToVisual(BackgroundImage)
+                    .TransformBounds(new Rect(element.RenderSize));
+                var snapshot = new PanelBackgroundSnapshot(BackgroundImage.Source, BackgroundImage.Opacity,
+                    new Rect(BackgroundImage.RenderSize), vm.ButtonSize,
+                    new PanelRegion(vm.Global.Table, vm.Global.Rows, vm.Global.PageCount, Bounds(GlobalGrid)),
+                    new PanelRegion(vm.Common.Table, vm.Common.Rows, vm.Common.PageCount, Bounds(CommonGrid)));
+                PanelBackground.Current.Publish(snapshot);
+            }
+            catch (InvalidOperationException)
+            {
+                // The visual may be detached while the window is closing.
+                PanelBackground.Current.Publish(null);
+            }
+        }
 
         #endregion
 
@@ -903,6 +945,11 @@ namespace Shortpad.Windows.MainWindows
         {
             if (_isShutdown) return;
             _isShutdown = true;
+
+            LayoutUpdated -= PanelLayoutUpdated;
+            _imageSourceDescriptor?.RemoveValueChanged(BackgroundImage, PanelImageChanged);
+            _imageOpacityDescriptor?.RemoveValueChanged(BackgroundImage, PanelImageChanged);
+            PanelBackground.Current.Publish(null);
 
             UnsubscribeStateEvents();
 

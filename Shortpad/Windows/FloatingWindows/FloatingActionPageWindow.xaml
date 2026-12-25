@@ -57,9 +57,20 @@
                     <ControlTemplate TargetType="Button">
                         <Grid>
                             <Border x:Name="border" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{Binding DataContext.BorderWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ThicknessConverter}}" Background="{TemplateBinding Background}">
-                                <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                                <Grid>
+                                    <helpers:PanelImageLayer x:Name="panelImage"
+                                        Table="{Binding DataContext.TableName, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        Id="{Binding Tag.ButtonID, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=-1}"
+                                        Radius="{Binding DataContext.ButtonCornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                                </Grid>
                             </Border>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="panelImage" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -235,7 +246,7 @@
                         </Rectangle>
                     </Button>
                 </Grid>
-                <Grid x:Name="ActionButtonGrid" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,0,0" Background="{Binding DataContext.BackgroundColor, RelativeSource={RelativeSource AncestorType=Window}}" Grid.Row="1">
+                <Grid x:Name="ActionButtonGrid" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,0,0" Grid.Row="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="{Binding ButtonSize}"/>
                         <!-- 按钮行1 -->
@@ -269,6 +280,8 @@
                         <!-- 按钮列4 -->
                     </Grid.ColumnDefinitions>
                     <!-- 第1行按钮 -->
+                    <helpers:PanelImageLayer Grid.Row="0" Grid.Column="0" Grid.RowSpan="7" Grid.ColumnSpan="7"
+                        Table="{Binding TableName}" Id="{Binding ActionPageIndex}" WholePage="True"/>
                     <Button Grid.Row="0" Grid.Column="0" x:Name="Button11" Style="{StaticResource ActionButton}" Click="ActionButton_Click" MouseRightButtonDown="ActionButton_MouseRightButtonDown"/>
                     <Button Grid.Row="0" Grid.Column="2" x:Name="Button12" Style="{StaticResource ActionButton}" Click="ActionButton_Click" MouseRightButtonDown="ActionButton_MouseRightButtonDown"/>
                     <Button Grid.Row="0" Grid.Column="4" x:Name="Button13" Style="{StaticResource ActionButton}" Click="ActionButton_Click" MouseRightButtonDown="ActionButton_MouseRightButtonDown"/>

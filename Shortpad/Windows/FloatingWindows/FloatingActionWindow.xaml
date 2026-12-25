@@ -107,8 +107,19 @@
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="#F3F3F3" BorderThickness="1" CornerRadius="{Binding DataContext.Win11CornerRadius, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource IntToCornerRadiusConverter}}">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Grid>
+                                    <helpers:PanelImageLayer x:Name="panelImage"
+                                        Table="{Binding DataContext.TableName, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        Id="{Binding DataContext.ButtonID, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        Radius="{Binding DataContext.Win11CornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
                             </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="panelImage" Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Button.Template>
                 </Button>
