@@ -12,30 +12,32 @@ namespace Shortpad.Views.Settings
 {
     public partial class OpenMainWindowControl : UserControl
     {
-        private WeakReference<Shortpad.Windows.MainWindows.SettingWindow> weakSettingWindow; // 弱引用设置窗口
         private List<string> ShortcutKeys = new(); // 保存快捷键
-        SettingManager settingManager; // 设置管理器
+        private readonly SettingManager settingManager;
+        private bool _loadingSettings;
 
         public OpenMainWindowControl(Shortpad.Windows.MainWindows.SettingWindow settingWindow)
         {
             InitializeComponent();
             settingManager = settingWindow._settingManager; // 创建设置管理器
-            weakSettingWindow = new(settingWindow); // 保存设置窗口
+            WindowStartupLocationComboBox.ItemsSource = new[] { "系统默认", "跟随鼠标", "屏幕中心", "当前窗口中心", "上次弹出位置" };
             InitializeAsync(); // 异步初始化
         }
 
         // 异步初始化方法
         private async void InitializeAsync()
         {
-            await LoadSettingsAsync(); // 异步加载设置
+            try { await LoadSettingsAsync(); }
+            catch (Exception ex) { AppLog.Error("加载弹出面板设置失败", ex); }
         }
 
         // 异步加载设置
         private async Task LoadSettingsAsync()
         {
-            settingManager.LoadOpenMainWindowConditionsAsync(); // 初始化数据库缓存
-            Application.Current.Dispatcher.Invoke(() =>
+            _loadingSettings = true;
+            try
             {
+                await settingManager.LoadOpenMainWindowConditionsAsync();
                 OpenMainWindowByMiddleMouseClickCheckBox.IsChecked = settingManager.openMainWindowConditions.OpenMainWindowByMiddleMouseClick; // 按下中键
                 OpenMainWindowByX1MouseClickCheckBox.IsChecked = settingManager.openMainWindowConditions.OpenMainWindowByX1MouseClick; // 按下X1键
                 OpenMainWindowByX2MouseClickCheckBox.IsChecked = settingManager.openMainWindowConditions.OpenMainWindowByX2MouseClick; // 按下X2键
@@ -46,7 +48,8 @@ namespace Shortpad.Views.Settings
                 OpenMainWindowByRightMouseClick_MoveCheckBox.IsChecked = settingManager.openMainWindowConditions.OpenMainWindowByRightMouseClick_Move; // 按右键移动
                 OpenMainWindowByCtrlCheckBox.IsChecked = settingManager.openMainWindowConditions.OpenMainWindowByCtrl; // 单击Ctrl键
                 WindowStartupLocationComboBox.SelectedIndex = settingManager.openMainWindowConditions.WindowStartupLocation; // 功能面板打开位置
-            });
+            }
+            finally { _loadingSettings = false; }
         }
 
         // 勾选框点击事件
@@ -93,7 +96,7 @@ namespace Shortpad.Views.Settings
         private void ComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var comboBox = sender as ComboBox;
-            if (comboBox == null) return;
+            if (comboBox == null || _loadingSettings || comboBox.SelectedIndex < 0 || settingManager.openMainWindowConditions == null) return;
             switch (comboBox.Name)
             {
                 case "WindowStartupLocationComboBox":
@@ -183,10 +186,7 @@ namespace Shortpad.Views.Settings
         private void OpenMainWindowGrid_Unloaded(object sender, RoutedEventArgs e)
         {
             TestButtonHoverState.IsHovered = false;
-            settingManager = null; // 释放设置管理器资源
-            weakSettingWindow = null; // 清空弱引用
-            ShortcutKeys?.Clear();
-            ShortcutKeys = null;
+            ShortcutKeys.Clear();
         }
     }
 }
