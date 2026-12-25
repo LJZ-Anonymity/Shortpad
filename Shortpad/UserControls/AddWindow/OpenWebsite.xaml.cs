@@ -82,7 +82,7 @@ namespace Shortpad.UserControls.AddWindow
         // 如果地址栏不为空，则启用保存按钮
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _addWindow.SaveButton.IsEnabled = LocationTextBox.Text.Trim() != DefaultUrlPrefix; // 如果地址不为协议，则启用保存按钮
+            _addWindow.UpdateSaveAvailability(ActionType.OpenWebsite, LocationTextBox.Text);
         }
 
         // 点击按钮获取网站图标

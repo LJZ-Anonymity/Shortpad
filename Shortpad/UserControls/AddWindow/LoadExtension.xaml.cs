@@ -242,14 +242,13 @@ namespace Shortpad.UserControls.AddWindow
         // 地址栏文本变化事件
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            _addWindow.UpdateSaveAvailability(ActionType.LoadExtension, LocationTextBox.Text);
             if(string.IsNullOrWhiteSpace(LocationTextBox.Text))
             {
-                _addWindow.SaveButton.IsEnabled = false; // 如果地址栏为空，则禁用保存按钮
                 Grid1.Visibility = Visibility.Collapsed; // 隐藏Grid1
             }
             else
             {
-                _addWindow.SaveButton.IsEnabled = true; // 如果地址栏不为空，则启用保存按钮
                 Grid1.Visibility = Visibility.Visible; // 显示Grid1
             }
         }

@@ -195,7 +195,7 @@ namespace Shortpad.UserControls.AddWindow
         // 如果地址栏不为空，则启用保存按钮
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _addWindow.SaveButton.IsEnabled = !string.IsNullOrWhiteSpace(LocationTextBox.Text);
+            _addWindow.UpdateSaveAvailability(ActionType.OpenFile, LocationTextBox.Text);
             UpdateConvertLnkButtonVisibility();
         }
 

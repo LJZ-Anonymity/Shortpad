@@ -214,8 +214,11 @@ namespace Shortpad.Windows.AddWindows
         /// </summary>
         private void Save()
         {
+            if (!SaveButton.IsEnabled) return;
             if (ActionInfoGrid.Children.Count == 0) return;
             if (ActionInfoGrid.Children[0] is not IActionEditor editor) return;
+            if (!Shortpad.Services.Actions.ActionEditorValidation.IsReady(editor.GetActionType(), editor.GetLocation()))
+                return;
 
             ActionSaveHelper.SaveAction(
                 ButtonID,
@@ -249,9 +252,14 @@ namespace Shortpad.Windows.AddWindows
         // 按下 S 键保存动作
         private void SaveAction(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (e.Key == Key.S)
-                Save(); // 保存动作
+            if (!Shortpad.Services.Actions.ActionEditorValidation.IsSaveShortcut(e.Key, Keyboard.Modifiers,
+                Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)) return;
+            e.Handled = true;
+            Save();
         }
+
+        internal void UpdateSaveAvailability(ActionType type, string? location) =>
+            SaveButton.IsEnabled = Shortpad.Services.Actions.ActionEditorValidation.IsReady(type, location);
 
         // 更改ButtonName
         private void UpdateTitle(object sender, TextChangedEventArgs e)
@@ -362,6 +370,7 @@ namespace Shortpad.Windows.AddWindows
         private void ChoiceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (isLoading) return; // 如果正在加载，则不执行命令
+            SaveButton.IsEnabled = false;
             ActionInfoGrid.Children.Clear(); // 清除子控件
             SetAddWindowChild(); // 设置子控件
             SetDefaultImage(); // 设置默认图标
