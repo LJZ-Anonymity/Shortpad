@@ -31,6 +31,10 @@ namespace Shortpad.Windows.MainWindows
         private readonly ButtonDatabase db2 = new(); // 按钮数据库
         private readonly ActionPageManager actionPageManager = new(); // 动作页用例编排
         private string type; // 场景类型
+        private System.Windows.Threading.DispatcherTimer? _dragScrollTimer;
+        private double _dragViewportX;
+        private double _dragViewportWidth;
+        private bool _syncingScrollBar;
 
         private static SolidColorBrush actionDarkModleButtonBrush; // 动作按钮暗黑模式背景色
         private static SolidColorBrush actionButtonBrush; // 动作按钮背景色
@@ -215,6 +219,16 @@ namespace Shortpad.Windows.MainWindows
         {
             InitAppearanceBrushes(); // 加载 Appearance 颜色
             InitializeComponent(); // 初始化窗口
+            ScrollViewer.AddHandler(DragDrop.PreviewDragOverEvent, new DragEventHandler(DragScrollOver), true);
+            ScrollViewer.AddHandler(DragDrop.PreviewDragLeaveEvent, new DragEventHandler((_, _) => StopDragScroll()), true);
+            AddHandler(DragDrop.PreviewDropEvent, new DragEventHandler((_, _) => StopDragScroll()), true);
+            AddHandler(DragDrop.QueryContinueDragEvent, new QueryContinueDragEventHandler((_, e) =>
+            {
+                if (e.Action != DragAction.Continue || !e.KeyStates.HasFlag(DragDropKeyStates.LeftMouseButton))
+                    StopDragScroll();
+            }), true);
+            PreviewMouseUp += (_, _) => StopDragScroll();
+            Deactivated += (_, _) => StopDragScroll();
             AppThemeHelper.AttachWindow(this);
             SubscribeStateEvents();
             GenerateSceneButtons(); // 加载按钮前缀
@@ -690,7 +704,11 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 滚动条值改变事件
-        private void ScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => ScrollViewer.ScrollToHorizontalOffset(ScrollBar.Value); // 滚动到指定位置
+        private void ScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (!_syncingScrollBar && ScrollViewer != null)
+                ScrollViewer.ScrollToHorizontalOffset(e.NewValue);
+        }
 
         // 鼠标移入按钮改变背景色
         private void Button_MouseEnter(object sender, MouseEventArgs e)
@@ -818,9 +836,16 @@ namespace Shortpad.Windows.MainWindows
         // 滚动条滚动事件
         private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            ScrollBar.Maximum = ScrollViewer.ExtentWidth - ScrollViewer.ViewportWidth; // 设置滚动条最大值
-            ScrollBar.ViewportSize = ScrollViewer.ViewportWidth; // 设置滚动条视口大小
-            ScrollBar.Value = ScrollViewer.HorizontalOffset; // 设置滚动条值
+            if (ScrollBar == null || e.OriginalSource != ScrollViewer) return;
+            _syncingScrollBar = true;
+            try
+            {
+                ScrollBar.Maximum = ScrollViewer.ScrollableWidth;
+                ScrollBar.ViewportSize = ScrollViewer.ViewportWidth;
+                ScrollBar.Value = ScrollViewer.HorizontalOffset;
+            }
+            finally { _syncingScrollBar = false; }
+            if (ScrollViewer.ScrollableWidth <= 0) StopDragScroll();
         }
 
         // 点击按钮切换场景类型
@@ -881,6 +906,49 @@ namespace Shortpad.Windows.MainWindows
 
         // 拖拽经过目标项
         private void ListView_PreviewDragOver(object sender, DragEventArgs e) => buttonManager.Button_PreviewDragOver(sender, e);
+
+        private void DragScrollOver(object sender, DragEventArgs e)
+        {
+            // The outer presenter is the visible viewport. The list itself can be much wider.
+            if (!e.Data.GetDataPresent(typeof(ButtonData)) ||
+                (e.AllowedEffects & (DragDropEffects.Copy | DragDropEffects.Move)) == 0 ||
+                ScrollViewer.Template?.FindName("PART_ScrollContentPresenter", ScrollViewer) is not ScrollContentPresenter viewport)
+            {
+                StopDragScroll();
+                return;
+            }
+            Point p = e.GetPosition(viewport);
+            if (p.Y < 0 || p.Y > viewport.ActualHeight || p.X < 0 || p.X > viewport.ActualWidth)
+            {
+                StopDragScroll();
+                return;
+            }
+            _dragViewportX = p.X;
+            _dragViewportWidth = viewport.ActualWidth;
+            if (HorizontalDragScroll.NextOffset(p.X, _dragViewportWidth, ScrollViewer.HorizontalOffset,
+                    ScrollViewer.ScrollableWidth) == ScrollViewer.HorizontalOffset)
+            {
+                StopDragScroll();
+                return;
+            }
+            if (_dragScrollTimer == null)
+            {
+                _dragScrollTimer = new System.Windows.Threading.DispatcherTimer(
+                    TimeSpan.FromMilliseconds(40), System.Windows.Threading.DispatcherPriority.Input,
+                    DragScrollTick, Dispatcher);
+            }
+            _dragScrollTimer.Start();
+        }
+
+        private void DragScrollTick(object? sender, EventArgs e)
+        {
+            double current = ScrollViewer.HorizontalOffset;
+            double next = HorizontalDragScroll.NextOffset(_dragViewportX, _dragViewportWidth, current, ScrollViewer.ScrollableWidth);
+            if (next == current) { StopDragScroll(); return; }
+            ScrollViewer.ScrollToHorizontalOffset(next);
+        }
+
+        private void StopDragScroll() => _dragScrollTimer?.Stop();
 
         // 拖拽完成
         private void ListView_Drop(object sender, DragEventArgs e)
@@ -1206,6 +1274,12 @@ namespace Shortpad.Windows.MainWindows
         // 关闭窗口时释放资源
         protected override void OnClosed(EventArgs e)
         {
+            StopDragScroll();
+            if (_dragScrollTimer != null)
+            {
+                _dragScrollTimer.Tick -= DragScrollTick;
+                _dragScrollTimer = null;
+            }
             UnsubscribeStateEvents();
             // 释放Appearance颜色资源
             actionButtonBrush = null;
