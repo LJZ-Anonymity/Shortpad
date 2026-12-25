@@ -26,7 +26,7 @@
 5. 给定 `LoadExtension` 指向不存在的 DLL，提示扩展文件不存在；给定不存在的 `OpenActionPage` 场景，不切页、不抛异常。
 6. 给定未知 `ActionType`，提示未知类型。
 
-自动化覆盖有限：动作分发与启动器没有单元测试直接覆盖系统进程启动，必须至少做一次人工验收。相关代码在 [ActionManager](Shortpad/Managers/ActionManager.cs) 与 [ProcessActionLauncher](Shortpad/Managers/Platform/ProcessActionLauncher.cs)。
+自动化覆盖有限：动作分发与启动器没有单元测试直接覆盖系统进程启动，必须至少做一次人工验收。相关代码在 [ActionManager](../../Shortpad/Managers/ActionManager.cs) 与 [ProcessActionLauncher](../../Shortpad/Managers/Platform/ProcessActionLauncher.cs)。
 
 ## 2. 场景识别
 
@@ -75,7 +75,7 @@
 5. 锁定时回到 `CommonState` 对应场景；鼠标在任务栏/桌面/普通窗口上分别使用对应场景类型；全屏或黑名单前台不得弹出主窗口。
 6. 动作页管理窗口与主窗口的按钮刷新必须与数据库变更同步，不依赖轮询计时器。
 
-自动化：`TestButtonHoverTests` 固定悬停状态与卸载复位；全局钩子、完整键盘/鼠标组合和真实焦点行为没有自动化，需要在目标机器人工验收。相关入口在 [App.xaml.cs](Shortpad/App.xaml.cs) 与 [OpenMainWindowGrid.xaml.cs](Shortpad/Windows/UserControls/SettingWindow/OpenMainWindowGrid.xaml.cs)。
+自动化：`TestButtonHoverTests` 固定悬停状态与卸载复位；全局钩子、完整键盘/鼠标组合和真实焦点行为没有自动化，需要在目标机器人工验收。相关入口在 [App.xaml.cs](../../Shortpad/App.xaml.cs) 与 [OpenMainWindowGrid.xaml.cs](../../Shortpad/UserControls/SettingWindow/BasicSettings/OpenMainWindowGrid.xaml.cs)。
 
 ## 6. 设置窗口、主题与字体
 
@@ -105,7 +105,7 @@
 4. 扩展宿主握手只接受完全相同的协议版本；`MinHostApiVersion` 过高返回 `ERR_HOST_API_TOO_OLD`；含路径穿越的扩展 Id 返回 `ERR_INVALID_EXTENSION_ID`。
 5. 扩展宿主进程退出码（参数缺失、正常退出等）可预测；宿主与主程序通过命名管道和带类型信封通信，`MessageKind` 以数字传输。
 
-自动化：`HostProtocolTests`、`HostPayloadTests`、`ExtensionHostProcessTests`、`McpServerSecurityTests`。详细契约见 [CONTRACTS.md](CONTRACTS.md)。
+自动化：`HostProtocolTests`、`HostPayloadTests`、`ExtensionHostProcessTests`、`McpServerSecurityTests`。详细契约见 [CONTRACTS.md](../architecture/CONTRACTS.md)。
 
 ## 9. 生命周期、日志与错误处理
 

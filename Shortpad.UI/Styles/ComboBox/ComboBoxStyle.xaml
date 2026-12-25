@@ -3,8 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 >
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="ComboBox.ToggleButton.xaml"/>
-        <ResourceDictionary Source="ComboBox.ComboBoxItem.xaml"/>
-        <ResourceDictionary Source="ComboBox.ComboBox.xaml"/>
+        <ResourceDictionary Source="ComboBoxToggleButton.xaml"/>
+        <ResourceDictionary Source="ComboBoxItemStyles.xaml"/>
+        <ResourceDictionary Source="ComboBoxControl.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

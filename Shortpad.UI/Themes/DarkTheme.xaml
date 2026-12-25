@@ -1,4 +1,4 @@
-﻿<ResourceDictionary
+<ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 >
@@ -46,9 +46,9 @@
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
 
     <!-- 按钮 -->
-    <SolidColorBrush x:Key="ButtonBrush" Color="#FF1C1C1C"/>
-    <SolidColorBrush x:Key="ButtonBorderBrush" Color="{StaticResource BorderColor}"/>
-    <SolidColorBrush x:Key="ButtonHoverBrush" Color="#FF2B2B2F"/>
+    <SolidColorBrush x:Key="ButtonBrush" Color="#FF383D47"/>
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF8993A3"/>
+    <SolidColorBrush x:Key="ButtonHoverBrush" Color="#FF454E5E"/>
 
     <!-- 场景Button -->
     <SolidColorBrush x:Key="CheckedHoverSceneButtonBrush" Color="#FF434343"/>
@@ -63,11 +63,11 @@
     <SolidColorBrush x:Key="DeleteButtonPressedBrush" Color="#FF55504A"/>
 
     <!-- ComboBox 专属键 -->
-    <SolidColorBrush x:Key="ComboBoxBackgroundBrush" Color="{StaticResource 2D2D30Color}"/>
-    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#FF46464C"/>
-    <SolidColorBrush x:Key="ComboBoxBorderHoverBrush" Color="#FF5E5E64"/>
+    <SolidColorBrush x:Key="ComboBoxBackgroundBrush" Color="#FF23262D"/>
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#FF788292"/>
+    <SolidColorBrush x:Key="ComboBoxBorderHoverBrush" Color="#FFAFBBD0"/>
     <SolidColorBrush x:Key="ComboBoxAccentBrush" Color="{StaticResource AccentColor}"/>
-    <SolidColorBrush x:Key="ComboBoxArrowBrush" Color="#FF8C8C92"/>
+    <SolidColorBrush x:Key="ComboBoxArrowBrush" Color="#FFB8C0CC"/>
     <SolidColorBrush x:Key="ComboBoxArrowHoverBrush" Color="#FFD0D0D4"/>
     <SolidColorBrush x:Key="ComboBoxDropDownBackgroundBrush" Color="#FF2A2A2D"/>
     <SolidColorBrush x:Key="ComboBoxItemHoverBrush" Color="{StaticResource 383838Color}"/>
@@ -78,8 +78,8 @@
 
     <!-- CheckBox 专属键 -->
     <SolidColorBrush x:Key="CheckBoxBackgroundBrush" Color="{StaticResource 2D2D30Color}"/>
-    <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#FF6A6A70"/>
-    <SolidColorBrush x:Key="CheckBoxBorderHoverBrush" Color="#FF8A8A90"/>
+    <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#FF8993A3"/>
+    <SolidColorBrush x:Key="CheckBoxBorderHoverBrush" Color="#FFAFBBD0"/>
     <SolidColorBrush x:Key="CheckBoxCheckedBrush" Color="{StaticResource AccentColor}"/>
     <SolidColorBrush x:Key="CheckBoxCheckMarkBrush" Color="{StaticResource WhiteColor}"/>
 
@@ -93,8 +93,8 @@
 
     <!-- TextBox 专属键 -->
     <SolidColorBrush x:Key="TextBoxBackgroundBrush" Color="#FF1A1A1D"/>
-    <SolidColorBrush x:Key="TextBoxBorderBrush" Color="{StaticResource BorderColor}"/>
-    <SolidColorBrush x:Key="TextBoxBorderHoverBrush" Color="#FF5E5E66"/>
+    <SolidColorBrush x:Key="TextBoxBorderBrush" Color="#FF788292"/>
+    <SolidColorBrush x:Key="TextBoxBorderHoverBrush" Color="#FFAFBBD0"/>
     <SolidColorBrush x:Key="TextBoxBorderFocusBrush" Color="{StaticResource AccentColor}"/>
     <SolidColorBrush x:Key="TextBoxForegroundBrush" Color="{StaticResource E0E0E0Color}"/>
     <SolidColorBrush x:Key="TextBoxCaretBrush" Color="{StaticResource E0E0E0Color}"/>
@@ -105,4 +105,10 @@
 
     <SolidColorBrush x:Key="CheckerLightBrush" Color="#FF4A4A4F"/>
     <SolidColorBrush x:Key="CheckerDarkBrush" Color="#FF2E2E32"/>
+
+    <!-- 控件状态与辅助文字 -->
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFB8C0CC"/>
+    <SolidColorBrush x:Key="ControlFocusBrush" Color="#FF89A9FF"/>
+    <SolidColorBrush x:Key="ControlPressedBrush" Color="#FF515D70"/>
+    <SolidColorBrush x:Key="SliderTrackBrush" Color="#FF8993A3"/>
 </ResourceDictionary>

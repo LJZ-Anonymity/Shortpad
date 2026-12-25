@@ -151,7 +151,7 @@ SearchQuery 建议包括 RawText、NormalizedText、ActionKeyword、QueryGenerat
 
 - **动作面板优先。** 已有全局、通用、任务栏、桌面等场景，进一步统一快捷键呼出、场景联动与搜索入口。采用现有 ProcessSceneIndex、ActionRegionViewModel、ButtonDatabase 及动作服务，避免再建一套数据库或场景识别链。
 - **搜索入口补齐现有 P1/P2。** 先完成真实 WPF 验收及统一动作/应用结果模型，再做模糊匹配、拼音、排序、次级动作。保留 100ms 防抖、取消和过期结果保护，不为了竞品外观改变已有按键语义。仅在真实用户需要时接入文件索引和第三方插件（原 P3/P4）。
-- **MCP 是可验证的扩展入口，而不是自动授权。** 依据 [CONTRACTS.md](CONTRACTS.md)，本地 HTTP /mcp、shortpad_search 与 shortpad_run 已有稳定合约；先改善只读动作发现、场景筛选、可执行类型提示及结果可信度。复用 IMcpActionService 和稳定动作 ID，不把 ButtonData、敏感参数或令牌交给外部客户端。保留默认回环监听、局域网 Bearer、限流、动作白名单和日志边界。模型建议不等于用户授权；涉及文件写入、启动任意命令、外部通信等新增能力必须有显式权限、范围和确认，不能以 MCP 扩展为由放宽现有禁止类型。优先通过既有测试框架验证，后续才评估可选的 MCP 客户端或动作编排。
+- **MCP 是可验证的扩展入口，而不是自动授权。** 依据 [CONTRACTS.md](../architecture/CONTRACTS.md)，本地 HTTP /mcp、shortpad_search 与 shortpad_run 已有稳定合约；先改善只读动作发现、场景筛选、可执行类型提示及结果可信度。复用 IMcpActionService 和稳定动作 ID，不把 ButtonData、敏感参数或令牌交给外部客户端。保留默认回环监听、局域网 Bearer、限流、动作白名单和日志边界。模型建议不等于用户授权；涉及文件写入、启动任意命令、外部通信等新增能力必须有显式权限、范围和确认，不能以 MCP 扩展为由放宽现有禁止类型。优先通过既有测试框架验证，后续才评估可选的 MCP 客户端或动作编排。
 - **避免项目范围膨胀。** 竞品不是新增任务清单；本轮不提议重写 WPF、引入 Rust 或全量迁移插件。Mac 适配需要替换 Win32 hooks、ShellExecute、COM/UWP/快捷方式和命名管道等平台依赖，先保留 Actions/Contracts、搜索与权限策略的可移植边界；有真实跨平台需求再选择 UI 技术。竞品功能仅作行为参考，复制任何第三方源码或素材必须单独核实许可。
 
 ## 低成本验收建议

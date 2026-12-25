@@ -9,10 +9,10 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <!-- 基础样式 -->
-                <ResourceDictionary Source="/Shortpad.UI;component/Styles/BaseStyles.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/Common/BaseStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Expander/ExpanderStyles.xaml"/>
 
-                <ResourceDictionary Source="/Shortpad.UI;component/Styles/CustomContextMenuStyle.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/Common/ContextMenuStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/ComboBox/ComboBoxStyle.xaml"/>
                 <!--<ResourceDictionary Source="/Shortpad.UI;component/Styles/StackPanel/StackPanelStyles.xaml"/>-->
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/ToggleButton/ToggleButton.xaml"/>

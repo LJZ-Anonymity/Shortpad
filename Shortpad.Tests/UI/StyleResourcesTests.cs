@@ -1,10 +1,12 @@
 using Shortpad.UI.Converters;
+using Shortpad.Tests;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Shortpad.Tests;
+namespace Shortpad.Tests.UI;
 
 /// <summary>
 /// 样式资源与转换器的可用性检查。
@@ -41,6 +43,39 @@ public sealed class StyleResourcesTests
         }
     }
 
+    [Theory]
+    [InlineData("LightTheme.xaml")]
+    [InlineData("DarkTheme.xaml")]
+    public void InteractiveColors_HaveReadableContrast(string fileName)
+    {
+        var theme = LoadTheme(fileName);
+        double Luminance(string key)
+        {
+            var color = Assert.IsType<SolidColorBrush>(theme[key]).Color;
+            static double Linear(byte channel)
+            {
+                double value = channel / 255.0;
+                return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+        }
+        void Check(string foreground, string background, double minimum)
+        {
+            double a = Luminance(foreground), b = Luminance(background);
+            double ratio = (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+            Assert.True(ratio >= minimum, $"{fileName}: {foreground}/{background} = {ratio:F2}:1");
+        }
+
+        Check("TextBrush", "ButtonBrush", 4.5);
+        Check("TextSecondaryBrush", "PopupSurfaceBrush", 4.5);
+        Check("ButtonBorderBrush", "ButtonBrush", 3);
+        Check("TextBoxBorderBrush", "TextBoxBackgroundBrush", 3);
+        Check("ComboBoxBorderBrush", "ComboBoxBackgroundBrush", 3);
+        Check("CheckBoxBorderBrush", "CheckBoxBackgroundBrush", 3);
+        Check("ControlFocusBrush", "PopupSurfaceBrush", 3);
+        Check("SliderTrackBrush", "PopupSurfaceBrush", 3);
+    }
+
     [Fact]
     public void MergedConverters_PreserveDistinctDefaults()
     {
@@ -57,7 +92,7 @@ public sealed class StyleResourcesTests
     public void ImplicitTextBoxStyle_UsesThemeCaretAndSelectionBrushes()
     {
         var styles = (ResourceDictionary)Application.LoadComponent(
-            new Uri("/Shortpad.UI;component/Styles/BaseStyles.xaml", UriKind.Relative));
+            new Uri("/Shortpad.UI;component/Styles/Common/BaseStyles.xaml", UriKind.Relative));
         var style = Assert.IsType<Style>(styles[typeof(TextBox)]);
 
         var caretSetter = style.Setters.OfType<Setter>()

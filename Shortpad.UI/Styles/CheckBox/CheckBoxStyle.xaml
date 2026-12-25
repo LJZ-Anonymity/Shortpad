@@ -1,4 +1,4 @@
-﻿<ResourceDictionary
+<ResourceDictionary
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"        
 >
@@ -10,7 +10,7 @@
                 <ControlTemplate TargetType="{x:Type CheckBox}">
                     <Grid>
                         <!-- 复选框 -->
-                        <Border x:Name="checkBoxBorder" BorderBrush="{DynamicResource CheckBoxBorderBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Width="15" Height="15" Background="{DynamicResource CheckBoxBackgroundBrush}" BorderThickness="1" CornerRadius="3">
+                        <Border x:Name="checkBoxBorder" BorderBrush="{DynamicResource CheckBoxBorderBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Width="15" Height="15" Background="{DynamicResource CheckBoxBackgroundBrush}" BorderThickness="1.5" CornerRadius="3">
                             <Path x:Name="checkMark" Data="M0,6.5 L6.5,10 L15,4" Margin="2,2,2.2,3.2" Stretch="Fill" Stroke="{DynamicResource CheckBoxCheckMarkBrush}" StrokeThickness="2" Opacity="0"/>
                         </Border>
                         <ContentPresenter Margin="20,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -43,6 +43,13 @@
                         <!-- 当鼠标悬停在 CheckBox 上时 -->
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="checkBoxBorder" Property="BorderBrush" Value="{DynamicResource CheckBoxBorderHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="checkBoxBorder" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}"/>
+                            <Setter TargetName="checkBoxBorder" Property="BorderThickness" Value="2"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.55"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

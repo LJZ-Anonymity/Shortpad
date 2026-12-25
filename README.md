@@ -42,7 +42,7 @@ Shortpad 是一个基于 WPF（.NET 10）开发的 Windows 桌面工具。通过
 - 开发环境：.NET 10 SDK + Visual Studio（含 WPF 与 COM 引用支持）。
 - 构建：`msbuild Shortpad.sln /p:Configuration=Release`。主工程含 COM 引用，`dotnet build` 会失败。
 - 测试：`dotnet test Shortpad.Tests\Shortpad.Tests.csproj --configuration Release --no-build`。
-- 跨进程协议与兼容承诺见 [CONTRACTS.md](CONTRACTS.md)。
+- 跨进程协议与兼容承诺见 [CONTRACTS.md](docs/architecture/CONTRACTS.md)。
 
 ---
 

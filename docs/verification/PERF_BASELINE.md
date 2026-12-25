@@ -31,7 +31,7 @@
 
 ## 2. 真实运行指标（PERF-02）
 
-测量脚本：[scripts/measure-perf-baseline.ps1](scripts/measure-perf-baseline.ps1)。
+测量脚本：[scripts/measure-perf-baseline.ps1](../../scripts/measure-perf-baseline.ps1)。
 
 脚本复制 Release 输出到临时目录、使用独立数据目录，从全新数据库启动 Shortpad；通过全局 Ctrl 按键测量呼出、通过 UI Automation 点击设置按钮测量设置窗口开关、通过 `Process.TotalProcessorTime` 测量空闲 CPU，并记录工作集、私有内存、线程与句柄数。测量会向系统发送全局输入，必须在已解锁、无其他 Shortpad 实例的交互式桌面上运行；脚本会拒绝锁屏/安全桌面，默认先预热 20 秒再采样空闲 CPU。
 
