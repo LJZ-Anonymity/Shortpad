@@ -38,7 +38,7 @@ namespace Shortpad.Models
                         finally { IconWorkers.Release(); }
                     });
                 }
-                return _icon ?? Shortpad.UI.Media.LucideIcons.File;
+                return _icon ?? Shortpad.UI.Media.LucideIcons.AppWindow;
             }
             set => _icon = value;
         }

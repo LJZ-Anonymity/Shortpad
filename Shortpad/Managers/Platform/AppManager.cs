@@ -332,15 +332,16 @@ namespace Shortpad.Managers.Platform
             ImageSource icon = null;
             try
             {
-                using var iconEx = System.Drawing.Icon.ExtractAssociatedIcon(filePath);
-                if (iconEx != null)
+                icon = ApplicationIconExtractor.Extract(filePath);
+                if (icon == null)
                 {
-                    icon = Imaging.CreateBitmapSourceFromHIcon(
-                        iconEx.Handle, Int32Rect.Empty,
-                        BitmapSizeOptions.FromEmptyOptions());
-                    // 冻结后可跨线程与跨窗口复用；索引结果会进静态缓存，
-                    // 未冻结的 BitmapSource 在其他线程访问时会抛异常。
-                    icon.Freeze();
+                    using var iconEx = System.Drawing.Icon.ExtractAssociatedIcon(filePath);
+                    if (iconEx != null)
+                    {
+                        icon = Imaging.CreateBitmapSourceFromHIcon(
+                            iconEx.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                        icon.Freeze();
+                    }
                 }
             }
             catch { }

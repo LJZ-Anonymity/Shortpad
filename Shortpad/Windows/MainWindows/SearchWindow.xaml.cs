@@ -364,7 +364,8 @@ namespace Shortpad.Windows.MainWindows
                 }
                 var target = result.Value;
                 var data = target.Action ?? new ButtonData { Title = result.Title };
-                var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.ResolvedIcon);
+                var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.Icon,
+                    target.Application?.Icon == null ? target.Application?.Info : null);
                 if (target.Window is { } window)
                 {
                     btn.Tag = window;
@@ -417,10 +418,17 @@ namespace Shortpad.Windows.MainWindows
         /// 创建搜索结果按钮
         /// </summary>
         /// <param name="data"> 按钮数据 </param>
-        private Button CreateSearchResultButton(ButtonData data, string subtitle, ImageSource? icon = null)
+        private Button CreateSearchResultButton(ButtonData data, string subtitle, ImageSource? icon = null,
+            Shortpad.Models.AppInfo? appInfo = null)
         {
             Grid grid = new();
-            grid.Children.Add(CreateImage(data.ImagePath, icon)); // 添加图像
+            var image = CreateImage(data.ImagePath, icon);
+            if (appInfo != null)
+                image.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding(nameof(Shortpad.Models.AppInfo.Icon))
+                {
+                    Source = appInfo
+                });
+            grid.Children.Add(image);
             grid.Children.Add(CreateSearchResultTextBlock(data)); // 添加标题文本块
             grid.Children.Add(CreateTagTextBlock(subtitle)); // 添加标签文本块
             Button btn = new()
