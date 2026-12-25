@@ -1,13 +1,21 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 
 namespace Shortpad.Mcp;
 
 public static class McpClientInstaller
 {
+    public static bool IsClaudeAvailable()
+    {
+        string? path = Environment.GetEnvironmentVariable("PATH");
+        return (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Any(folder => new[] { "claude.exe", "claude.cmd", "claude.bat" }
+                .Any(name => File.Exists(Path.Combine(folder.Trim('"'), name))));
+    }
+
     public static async Task<string> AddAsync(string client, int port, string? token, CancellationToken ct)
     {
-        if (port is < 1024 or > 65535 || client is not ("Codex" or "Claude Code"))
+        if (port is < 1024 or > 65535 || client != "Codex")
             return "客户端或端口无效。";
         bool hasToken = !string.IsNullOrWhiteSpace(token);
         if (client == "Codex" && hasToken &&
@@ -17,11 +25,8 @@ public static class McpClientInstaller
         // PowerShell resolves both executable and npm command shims. Only fixed arguments
         // are placed in the script. The secret is passed through the child environment.
         string url = $"http://127.0.0.1:{port}/mcp";
-        string script = client == "Codex"
-            ? $"& codex mcp add shortpad --url '{url}'" +
-                (hasToken ? " --bearer-token-env-var SHORTPAD_MCP_TOKEN" : "")
-            : $"& claude mcp add --transport http --scope user shortpad '{url}'" +
-                (hasToken ? " --header ('Authorization: Bearer ' + $env:SHORTPAD_CLI_TOKEN)" : "");
+        string script = $"& codex mcp add shortpad --url '{url}'" +
+            (hasToken ? " --bearer-token-env-var SHORTPAD_MCP_TOKEN" : "");
         script = "$ErrorActionPreference = 'Stop'; if (-not (Get-Command " +
             (client == "Codex" ? "codex" : "claude") +
             " -ErrorAction SilentlyContinue)) { [Console]::Error.WriteLine('SHORTPAD_CLI_NOT_FOUND'); exit 1 }; try { " +
@@ -38,7 +43,6 @@ public static class McpClientInstaller
         info.ArgumentList.Add("-NonInteractive");
         info.ArgumentList.Add("-EncodedCommand");
         info.ArgumentList.Add(Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
-        if (hasToken) info.Environment["SHORTPAD_CLI_TOKEN"] = token!.Trim();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try

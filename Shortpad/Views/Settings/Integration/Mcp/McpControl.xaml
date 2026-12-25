@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     x:Class="Shortpad.Views.Settings.Integration.Mcp.McpControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -208,7 +208,7 @@
                         <TextBlock Text="{Binding ClientCommandHint}" Style="{StaticResource McpCaption}" Margin="0,4,0,7"/>
                         <TextBox Text="{Binding ClientCommand, Mode=OneWay}" Style="{StaticResource McpCodeBox}" AutomationProperties.Name="客户端添加命令"/>
                         <WrapPanel Margin="0,8,0,0">
-                            <Button x:Name="AddClientButton" Content="{Binding AddClientLabel}" Command="{Binding AddClientCommand}" Style="{StaticResource McpPrimaryButton}" Margin="0,0,8,4"/>
+                            <Button x:Name="AddClientButton" Content="{Binding AddClientLabel}" Visibility="{Binding ShowAddClient, Converter={StaticResource BoolToVisibilityConverter}}" Command="{Binding AddClientCommand}" Style="{StaticResource McpPrimaryButton}" Margin="0,0,8,4"/>
                             <Button Content="复制命令" Command="{Binding CopyClientCommandCommand}" Style="{StaticResource McpButton}" Margin="0,0,8,4"/>
                         </WrapPanel>
                         <TextBlock Text="{Binding ClientInstallMessage}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -218,7 +218,7 @@
                     <TextBox Text="{Binding ClientConfigJson, Mode=OneWay}" Style="{StaticResource McpCodeBox}" MinHeight="62" AutomationProperties.Name="客户端配置"/>
                     <WrapPanel Margin="0,8,0,0">
                         <Button Content="复制配置" Command="{Binding CopyClientConfigCommand}" Style="{StaticResource McpButton}" ToolTip="{Binding ClientConfigCopyToolTip}" Margin="0,0,8,4"/>
-                        <Button Content="复制含令牌的配置" Command="{Binding CopySecretConfigCommand}" Style="{StaticResource McpButton}" Margin="0,0,8,4"/>
+                        <Button Visibility="{Binding ShowSecretConfig, Converter={StaticResource BoolToVisibilityConverter}}" Content="复制含令牌的配置" Command="{Binding CopySecretConfigCommand}" Style="{StaticResource McpButton}" Margin="0,0,8,4"/>
                     </WrapPanel>
                     <TextBlock Text="默认配置不含真实令牌；复制含令牌的配置会将其写入剪贴板。" Style="{StaticResource McpCaption}"/>
                     <TextBlock Text="{Binding ClientConfigLanHint}" Style="{StaticResource McpCaption}" Visibility="{Binding ClientConfigLanHintVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>

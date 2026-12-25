@@ -670,6 +670,8 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 {
                     RefreshClientConfigJson();
                     OnPropertyChanged(nameof(ShowClientCommand));
+                    OnPropertyChanged(nameof(ShowAddClient));
+                    OnPropertyChanged(nameof(ShowSecretConfig));
                     OnPropertyChanged(nameof(ClientCommandHint));
                     OnPropertyChanged(nameof(ClientConfigHint));
                     OnPropertyChanged(nameof(AddClientLabel));
@@ -677,9 +679,13 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             }
         }
         public bool ShowClientCommand => SelectedClient is "Claude Code" or "Codex";
+        public bool ShowAddClient => SelectedClient == "Codex";
+        public bool ShowSecretConfig => SelectedClient != "Codex";
         public string ClientCommandHint => SelectedClient == "Codex"
-            ? "Codex 可使用以下命令添加连接。启用令牌时，请先设置 SHORTPAD_MCP_TOKEN 环境变量。"
-            : "Claude Code 可使用以下命令添加连接。含令牌时请先替换占位符。";
+            ? "一键添加会合并 Codex 用户配置。CLI 命令可作为备用。"
+            : McpClientInstaller.IsClaudeAvailable()
+                ? "已检测到 Claude Code CLI。启用令牌时请使用下方 JSON 和环境变量。"
+                : "未检测到 Claude Code CLI。安装后可使用命令，或复制下方配置。";
         public string ClientCommand => int.TryParse(Port, out int port)
             ? SelectedClient == "Codex"
                 ? McpClientConfig.CodexCommand(port, !string.IsNullOrWhiteSpace(AccessToken))
@@ -698,7 +704,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
         public string ClientConfigHint => SelectedClient switch
         {
             "Claude Code" => "也可将配置合并到 ~/.claude.json 的 mcpServers 或项目 .mcp.json。",
-            "Codex" => "也可将配置合并到 ~/.codex/config.toml。",
+            "Codex" => "配置文件 " + CodexConfigInstaller.ConfigPath() + "。令牌通过 SHORTPAD_MCP_TOKEN 读取。",
             "Cursor" => "将配置合并到 ~/.cursor/mcp.json 或项目 .cursor/mcp.json。",
             _ => "将 HTTP 地址和请求头填入支持 Streamable HTTP 的 MCP 客户端。"
         };
@@ -709,8 +715,18 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             _addingClient = true;
             try
             {
-                ClientInstallMessage = "正在调用客户端 CLI…";
-                ClientInstallMessage = await McpClientInstaller.AddAsync(SelectedClient, port, AccessToken, CancellationToken.None);
+                if (SelectedClient != "Codex") return;
+                bool hasToken = !string.IsNullOrWhiteSpace(AccessToken);
+                if (hasToken && MessageBox.Show(
+                    "将把访问令牌保存为当前 Windows 用户的 SHORTPAD_MCP_TOKEN 环境变量，可能覆盖同名变量。Codex 需完全退出后重新打开以继承变量。是否继续？",
+                    "接入 Codex", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                {
+                    ClientInstallMessage = "已取消，配置未更改。";
+                    return;
+                }
+                ClientInstallMessage = "正在合并 Codex 配置…";
+                var result = await CodexConfigInstaller.InstallAsync(port, AccessToken, hasToken);
+                ClientInstallMessage = result.Message;
             }
             finally { _addingClient = false; }
         }

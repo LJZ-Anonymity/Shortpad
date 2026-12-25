@@ -52,11 +52,13 @@ public sealed class McpConnectionTests
     [Fact]
     public void ConfigMasksSecretsByDefault()
     {
-        foreach (string client in new[] { "Codex", "Cursor", "Claude Code" })
+        foreach (string client in new[] { "Cursor", "Claude Code" })
         {
             Assert.DoesNotContain("secret-value", McpClientConfig.Generate(client, 37125, "secret-value"));
             Assert.Contains("secret-value", McpClientConfig.Generate(client, 37125, "secret-value", true));
         }
+        Assert.Contains("bearer_token_env_var", McpClientConfig.Generate("Codex", 37125, "secret-value", true));
+        Assert.DoesNotContain("secret-value", McpClientConfig.Generate("Codex", 37125, "secret-value", true));
         using var json = JsonDocument.Parse(McpClientConfig.Generate("Cursor", 37125, null));
         Assert.Equal("http://127.0.0.1:37125/mcp",
             json.RootElement.GetProperty("mcpServers").GetProperty("shortpad").GetProperty("url").GetString());
