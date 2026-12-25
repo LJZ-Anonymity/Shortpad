@@ -2,6 +2,10 @@ using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
+using Shortpad.Services.Search;
+using Shortpad.Search;
+using Shortpad.Contracts.Launching;
+using Shortpad.Managers.Platform;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
 using System.Threading.Tasks;
@@ -31,15 +35,48 @@ namespace Shortpad.Windows.MainWindows
 
         private const string PlaceholderText = "开始搜索...";
         private const string PlaceholderTag = "Placeholder";
-        private ActionManager actionManager = new();
-        private ButtonManager buttonManager = new();
-        private ButtonDatabase db2 = new();
+        private readonly Lazy<ActionManager> _actionManager = new(() => new ActionManager());
+        private readonly Lazy<ButtonManager> _buttonManager = new(() => new ButtonManager());
+        private ActionManager actionManager => _actionManager.Value;
+        private ButtonManager buttonManager => _buttonManager.Value;
+        private readonly Func<string, CancellationToken, List<(ButtonData Data, string TableName)>> _lookup;
+        private readonly Func<ButtonData, string, Task>? _execute;
+        private readonly Action<Button, string>? _contextMenu;
+        private readonly Action<string>? _bingSearch;
+        private readonly bool _activateOnLoad;
         private bool _isLoaded = false;
-        private readonly DebouncedQueryCoordinator<List<(ButtonData Data, string TableName)>> _searchQueries = new();
+        private readonly DebouncedQueryCoordinator<IReadOnlyList<SearchResult<WindowSearchTarget>>> _searchQueries = new();
+        private readonly WindowsSearchService? _searchService;
+        private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
+        private bool _observingApplications;
         public Button targetButton;
-        public SearchWindow()
+        public SearchWindow() : this(LookupActions, null, null, null, true)
         {
+            _searchService = new WindowsSearchService();
+        }
+
+        internal SearchWindow(
+            Func<string, CancellationToken, List<(ButtonData Data, string TableName)>> lookup,
+            Func<ButtonData, string, Task>? execute,
+            Action<Button, string>? contextMenu,
+            Action<string>? bingSearch,
+            bool activateOnLoad, WindowsSearchService? searchService = null,
+            Func<ApplicationSearchTarget, Task>? launchApplication = null)
+        {
+            _searchService = searchService;
+            _launchApplication = launchApplication;
+            _lookup = lookup;
+            _execute = execute;
+            _contextMenu = contextMenu;
+            _bingSearch = bingSearch;
+            _activateOnLoad = activateOnLoad;
             InitializeComponent();
+        }
+
+        private static List<(ButtonData Data, string TableName)> LookupActions(string keyword, CancellationToken token)
+        {
+            using var database = new ButtonDatabase();
+            return database.GetButtonsByTitle(keyword, token);
         }
 
         private void SearchWindow_Loaded(object sender, RoutedEventArgs e)
@@ -57,7 +94,7 @@ namespace Shortpad.Windows.MainWindows
             }), System.Windows.Threading.DispatcherPriority.Render); // 刷新布局
 
             _isLoaded = true;
-            Activate();
+            if (_activateOnLoad) Activate();
         }
 
         // 更新按钮可见性
@@ -107,6 +144,30 @@ namespace Shortpad.Windows.MainWindows
 
         // 搜索框内容发生变化时
         private async void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+            => await RefreshSearchAsync();
+
+        private IReadOnlyList<SearchResult<WindowSearchTarget>> QueryResults(string keyword, CancellationToken token)
+        {
+            if (_searchService != null) return _searchService.Query(keyword, token);
+            return _lookup(keyword, token).Select(x => new SearchResult<WindowSearchTarget>(
+                x.TableName + ":" + x.Data.ButtonID, "actions", x.Data.Title, "Shortpad动作", 0,
+                new(x.Data, x.TableName, null))).ToArray();
+        }
+
+        private async Task ObserveApplicationsAsync()
+        {
+            if (_observingApplications || _searchService?.UsesSystemApplications != true) return;
+            _observingApplications = true;
+            try
+            {
+                await WindowsSearchService.EnsureApplicationsAsync();
+                if (_isLoaded && !string.IsNullOrWhiteSpace(SearchBox.Text))
+                    await RefreshSearchAsync();
+            }
+            catch (Exception ex) { Debug.WriteLine($"Application index failed: {ex.GetType().Name}"); }
+        }
+
+        private async Task RefreshSearchAsync()
         {
             if (!_isLoaded)
                 return;
@@ -124,10 +185,13 @@ namespace Shortpad.Windows.MainWindows
             try
             {
                 // SQLite 查询使用本地连接，结果仅在 UI 线程发布。
-                await _searchQueries.RunAsync(keyword, db2.GetButtonsByTitle, results =>
+                await _searchQueries.RunAsync(keyword, QueryResults, results =>
                 {
                     if (_isLoaded && SearchBox.Text == keyword)
+                    {
                         AddResultButtons(results);
+                        _ = ObserveApplicationsAsync();
+                    }
                 });
             }
             catch (Exception ex)
@@ -236,14 +300,24 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 添加搜索结果按钮
-        private void AddResultButtons(IReadOnlyList<(ButtonData Data, string TableName)> results)
+        private void AddResultButtons(IReadOnlyList<SearchResult<WindowSearchTarget>> results)
         {
-            foreach (var (data, tableName) in results)
+            foreach (var result in results.Reverse())
             {
-                var btn = CreateSearchResultButton(data); // 创建搜索结果按钮
-                btn.Name = $"{tableName}{data.ButtonID}"; // 使用表名和按钮ID作为按钮名称
-                btn.Tag = new Tuple<string, ButtonData>(tableName, data); // 存储表名和按钮数据
-                stackPanel.Children.Insert(0, btn); // 从头开始添加按钮到面板
+                var target = result.Value;
+                var data = target.Action ?? new ButtonData { Title = result.Title };
+                var btn = CreateSearchResultButton(data, result.Subtitle);
+                if (target.Application is { } app)
+                {
+                    btn.Tag = app;
+                    btn.MouseRightButtonDown -= Button_MouseRightButtonDown;
+                }
+                else
+                {
+                    btn.Name = $"{target.Table}{data.ButtonID}";
+                    btn.Tag = new Tuple<string, ButtonData>(target.Table!, data);
+                }
+                stackPanel.Children.Insert(0, btn);
             }
         }
 
@@ -265,12 +339,12 @@ namespace Shortpad.Windows.MainWindows
         /// 创建搜索结果按钮
         /// </summary>
         /// <param name="data"> 按钮数据 </param>
-        private Button CreateSearchResultButton(ButtonData data)
+        private Button CreateSearchResultButton(ButtonData data, string subtitle)
         {
             Grid grid = new();
             grid.Children.Add(CreateImage(data.ImagePath)); // 添加图像
             grid.Children.Add(CreateSearchResultTextBlock(data)); // 添加标题文本块
-            grid.Children.Add(CreateTagTextBlock()); // 添加标签文本块
+            grid.Children.Add(CreateTagTextBlock(subtitle)); // 添加标签文本块
             Button btn = new()
             {
                 Style = (Style)FindResource("SearchButtonStyle"),
@@ -311,7 +385,7 @@ namespace Shortpad.Windows.MainWindows
         /// <summary>
         /// 创建标签文本块
         /// </summary>
-        private TextBlock CreateTagTextBlock()
+        private TextBlock CreateTagTextBlock(string subtitle)
         {
             return new TextBlock
             {
@@ -319,7 +393,7 @@ namespace Shortpad.Windows.MainWindows
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(51, 0, 0, 9),
                 Foreground = Brushes.LightGray,
-                Text = "(Shortpad动作)",
+                Text = "(" + subtitle + ")",
                 FontSize = 10
             };
         }
@@ -351,10 +425,22 @@ namespace Shortpad.Windows.MainWindows
         private async void Button_Click(object sender, RoutedEventArgs e)
         {
             Button btn = (Button)sender;
+            if (btn.Tag is ApplicationSearchTarget app)
+            {
+                if (_launchApplication != null) { await _launchApplication(app); return; }
+                var result = await new ProcessActionLauncher().LaunchAsync(new LaunchRequest
+                {
+                    Kind = app.IsUwp ? LaunchKind.OpenUwpApp : LaunchKind.OpenFile,
+                    Location = app.Location
+                });
+                if (!result.Success) actionManager.ShowToast(result.ErrorMessage ?? "启动失败", ToastType.Error);
+                return;
+            }
             var tag = (Tuple<string, ButtonData>)btn.Tag; // 提取表名和按钮数据
             string tableName = tag.Item1; // 表名
             ButtonData data = tag.Item2; // 按钮数据
-            await actionManager.DoActionAsync(data, tableName); // 执行动作并传递表名
+            if (_execute != null) await _execute(data, tableName);
+            else await actionManager.DoActionAsync(data, tableName); // 执行动作并传递表名
         }
 
         // 右键菜单
@@ -364,7 +450,8 @@ namespace Shortpad.Windows.MainWindows
             var tag = (Tuple<string, ButtonData>)targetButton.Tag; // 提取表名和按钮数据
             var data = (ButtonData)tag.Item2; // 按钮数据
             string tableName = tag.Item1; // 表名
-            buttonManager.OpenMenu(sender, "OperationMenu", this, tableName); // 使用表名
+            if (_contextMenu != null) _contextMenu(targetButton, tableName);
+            else buttonManager.OpenMenu(sender, "OperationMenu", this, tableName); // 使用表名
         }
 
         // 移除按钮
@@ -405,8 +492,20 @@ namespace Shortpad.Windows.MainWindows
         {
             if (e.Key == Key.Enter && !string.IsNullOrEmpty(SearchBox.Text)) 
             {
-                SearchBingCommandButton_Click(null, null); // 执行搜索
+                if (_bingSearch != null) _bingSearch(SearchBox.Text);
+                else SearchBingCommandButton_Click(null, null); // 执行搜索
             }
+        }
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                Close();
+                return;
+            }
+            base.OnPreviewKeyDown(e);
         }
 
         // 清理资源

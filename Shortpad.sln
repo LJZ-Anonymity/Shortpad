@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.UI", "Shortpad.UI\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.Tests", "Shortpad.Tests\Shortpad.Tests.csproj", "{C2C9981A-BD80-4140-8713-DA78FDD41A56}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.Search", "Shortpad.Search\Shortpad.Search.csproj", "{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +75,18 @@ Global
 		{54B0DA59-4831-58BD-3392-BB7D84F7E9D6}.Release|x64.Build.0 = Release|Any CPU
 		{54B0DA59-4831-58BD-3392-BB7D84F7E9D6}.Release|x86.ActiveCfg = Release|Any CPU
 		{54B0DA59-4831-58BD-3392-BB7D84F7E9D6}.Release|x86.Build.0 = Release|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|x64.Build.0 = Debug|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|x86.Build.0 = Debug|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Release|x64.ActiveCfg = Release|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Release|x64.Build.0 = Release|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Release|x86.ActiveCfg = Release|Any CPU
+		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Release|x86.Build.0 = Release|Any CPU
 		{067F8DBF-06DF-79EE-9CF9-FEF292CC114E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{067F8DBF-06DF-79EE-9CF9-FEF292CC114E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{067F8DBF-06DF-79EE-9CF9-FEF292CC114E}.Debug|x64.ActiveCfg = Debug|Any CPU

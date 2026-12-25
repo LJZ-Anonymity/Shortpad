@@ -712,11 +712,15 @@ namespace Shortpad.Database.Core
         /// 取出所有表中的全部动作，供上层做匹配
         /// </summary>
         public List<(ButtonData Data, string TableName)> GetAllButtons()
+            => GetAllButtons(CancellationToken.None);
+
+        internal List<(ButtonData Data, string TableName)> GetAllButtons(CancellationToken cancellationToken)
         {
             var results = new List<(ButtonData Data, string TableName)>();
 
             foreach (var tableName in GetAllTableNames())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var connection = OpenConnection();
                 string quotedTable = QuoteIdentifier(tableName);
                 using var command = new SQLiteCommand($"SELECT * FROM {quotedTable}", connection);
@@ -724,6 +728,7 @@ namespace Shortpad.Database.Core
 
                 while (reader.Read())
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     results.Add((ButtonDataHelper.FromReader(reader), tableName));
                 }
             }

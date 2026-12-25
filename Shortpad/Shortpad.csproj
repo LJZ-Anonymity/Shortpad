@@ -136,6 +136,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\Shortpad.Contracts\Shortpad.Contracts.csproj" />
 		<ProjectReference Include="..\Shortpad.Mcp\Shortpad.Mcp.csproj" />
+		<ProjectReference Include="..\Shortpad.Search\Shortpad.Search.csproj" />
 		<ProjectReference Include="..\Shortpad.UI\Shortpad.UI.csproj" />
 	</ItemGroup>
 

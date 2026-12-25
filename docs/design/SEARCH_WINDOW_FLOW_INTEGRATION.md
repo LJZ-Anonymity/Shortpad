@@ -159,3 +159,7 @@ SearchQuery 建议包括 RawText、NormalizedText、ActionKeyword、QueryGenerat
 1. 在隔离测试数据中验证同一动作能经面板与 SearchWindow 找到并按相同权限触发，场景变化不产生错误动作或旧结果；快速输入、Esc、Enter、右键不回归。
 2. MCP 搜索仅返回只读摘要；对同名动作正确区分 ID 与场景，执行前提示目标/类型并拒绝缺失、过期、未知及不在允许列表中的动作；使用现有 McpServerSecurityTests / HostProtocolTests 扩充回归。
 3. 对比旧版与新版呼出延迟、查询 p50/p95、空闲物理驻留内存及热路径分配；明确合成与实机基线，不因单一机器数据承诺竞品级性能。先增量、测试、可回滚，确认每一步实际价值后再排下一阶段。
+
+## P1a 实施记录（2026-12-25）
+
+统一搜索核心位于 Shortpad.Search，Windows 提供者位于 Shortpad/Services/Search。窗口保留动作右键及执行入口，增加应用结果。支持限量排序、取消、子序列及拼音匹配。隔离 WPF 窗口与临时 SQLite 数据测试通过，55 项定向测试通过。真实应用枚举覆盖和实际启动仍待人工验收，未启用文件索引。
