@@ -59,7 +59,7 @@ internal static class WpfTestHost
     /// 测试进程里没有 Application，需要先补上这些字典，否则资源查找失败。
     /// 必须在共享 STA 线程上调用。
     /// </summary>
-    internal static void EnsureApplicationResources()
+    private static void EnsureApplicationResources()
     {
         if (Application.Current != null) return;
 

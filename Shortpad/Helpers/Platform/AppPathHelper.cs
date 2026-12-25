@@ -12,16 +12,6 @@ namespace Shortpad.Helpers.Platform
         // 程序根目录与配置文件名
         private static readonly string ProgramRoot = AppDomain.CurrentDomain.BaseDirectory;
         private const string CustomPathConfigFileName = "settings.ini"; // 放在程序同目录
-        private static string? isolatedReviewRoot;
-
-        internal static void SetIsolatedReviewRoot(string path)
-        {
-            string root = Path.GetFullPath(path);
-            string reviewParent = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "ShortpadReview")) + Path.DirectorySeparatorChar;
-            if (!root.StartsWith(reviewParent, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("验收数据必须位于临时目录。", nameof(path));
-            isolatedReviewRoot = root;
-        }
 
         /// <summary>
         /// 应用程序数据根目录
@@ -30,7 +20,6 @@ namespace Shortpad.Helpers.Platform
         {
             get
             {
-                if (isolatedReviewRoot != null) return isolatedReviewRoot;
                 var custom = GetCustomAppDataRootIfConfigured(); // 获取自定义的应用数据根目录
                 if (!string.IsNullOrWhiteSpace(custom))
                 {

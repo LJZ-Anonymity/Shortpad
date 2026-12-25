@@ -18,8 +18,6 @@ internal static class SettingsNavigationSmoke
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Length == 1 && args[0] is "--review" or "--review-smoke")
-            return ReviewWindowHost.Run(args[0] == "--review-smoke");
         if (args.Length != 1 || args[0] != "--navigation-smoke") return 0;
         string root = Path.Combine(AppContext.BaseDirectory, "smoke-data");
         Directory.CreateDirectory(root);
