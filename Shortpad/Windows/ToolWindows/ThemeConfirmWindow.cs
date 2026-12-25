@@ -11,7 +11,9 @@ public sealed class ThemeConfirmWindow : Window
 {
     private MessageBoxResult _result = MessageBoxResult.Cancel;
 
-    private ThemeConfirmWindow(string message, string title, MessageBoxButton buttons)
+    internal MessageBoxResult Result => _result;
+
+    internal ThemeConfirmWindow(string message, string title, MessageBoxButton buttons)
     {
         Title = title;
         Width = 420;
