@@ -1,5 +1,5 @@
 using System;
-using Shortpad.Helpers.Common;
+using Shortpad.Input;
 using Xunit;
 
 namespace Shortpad.Tests;

@@ -50,6 +50,7 @@ using SharpHook.Data;
 using Shortpad.Mcp;
 using SharpHook;
 using System.IO;
+using Shortpad.Input;
 
 using Shortpad.Platform.Files;
 using Shortpad.Services.Files;

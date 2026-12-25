@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Shortpad.Helpers.Common;
+namespace Shortpad.Input;
 
 internal readonly record struct RadialOptions(double DeadZone, double MoveThreshold, long MaxAgeMs)
 {
