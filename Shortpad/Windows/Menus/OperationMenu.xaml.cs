@@ -39,6 +39,7 @@ namespace Shortpad.Windows.Menus
         private readonly ActionManager actionManager = new(); // 动作管理器
         private readonly ButtonDatabase db2 = new(); // 按钮数据库
         private bool close = true; // 是否关闭窗口
+        private readonly Func<bool> _clipboardContainsImage;
         #endregion
 
         #region 初始化
@@ -49,7 +50,11 @@ namespace Shortpad.Windows.Menus
         /// <param name="buttonID">按钮ID</param>
         /// <param name="tableName">表名</param>
         public OperationMenu(int buttonID, string tableName, Window window = null)
+            : this(buttonID, tableName, window, Clipboard.ContainsImage) { }
+
+        internal OperationMenu(int buttonID, string tableName, Window? window, Func<bool> clipboardContainsImage)
         {
+            _clipboardContainsImage = clipboardContainsImage;
             InitializeComponent(); // 初始化窗口
             ButtonID = buttonID; // 设置当前按钮
             TableName = tableName; // 设置表名
@@ -104,7 +109,10 @@ namespace Shortpad.Windows.Menus
         // 根据剪贴板内容调整界面
         private void AdjustUIForClipboard()
         {
-            if (!Clipboard.ContainsImage()) // 剪贴板不包含图像
+            bool containsImage;
+            try { containsImage = _clipboardContainsImage(); }
+            catch (System.Runtime.InteropServices.ExternalException) { containsImage = false; }
+            if (!containsImage) // 剪贴板不包含图像或暂时不可用
             {
                 MainStackPanel.Children.Remove(PasteIcon); // 移除粘贴图标按钮
             }
@@ -182,6 +190,8 @@ namespace Shortpad.Windows.Menus
         {
             MainStackPanel.Children.Remove(SuspendAction); // 移除悬浮动按钮
             MainStackPanel.Children.Remove(Rectangle2); // 移除分割线
+            if (FatherWindow is FloatingActionWindow)
+                MainStackPanel.Children.Remove(DeleteAction);
         }
 
         /// <summary>
