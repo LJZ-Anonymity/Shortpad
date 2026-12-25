@@ -4,24 +4,26 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.IO;
-using System.Reflection;
 using Shortpad.Database.Core;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Helpers.Platform;
 using Shortpad.Helpers.UI;
 using Shortpad.Windows.MainWindows;
 
-internal static class Program
+namespace Shortpad.Tests.Navigation;
+
+internal static class SettingsNavigationSmoke
 {
     [STAThread]
-    static int Main()
+    public static int Main(string[] args)
     {
+        if (args.Length != 1 || args[0] != "--navigation-smoke") return 0;
         string root = Path.Combine(AppContext.BaseDirectory, "smoke-data");
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "settings.ini"), "path=" + root);
         if (!string.Equals(Path.GetFullPath(AppPathHelper.AppDataRoot), Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
             throw new Exception("Isolated data path rejected");
-        var app = new Shortpad.App();
+        var app = new global::Shortpad.App();
         app.InitializeComponent();
         AppThemeHelper.ApplyTheme(false);
         _ = SettingDatabase.WasCreatedThisRun;

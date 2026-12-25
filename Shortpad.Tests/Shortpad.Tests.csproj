@@ -7,7 +7,9 @@
     <IsPackable>false</IsPackable>
     <UseWPF>true</UseWPF>
     <Platforms>AnyCPU</Platforms>
-    <DefaultItemExcludes>$(DefaultItemExcludes);NavigationSmoke\**</DefaultItemExcludes>
+    <OutputType>Exe</OutputType>
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <StartupObject>Shortpad.Tests.Navigation.SettingsNavigationSmoke</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +21,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Shortpad\Shortpad.csproj" />
     <ProjectReference Include="..\Shortpad.Mcp\Shortpad.Mcp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\Shortpad\Resources\Images\Windows\window_settings.png"
+              Link="Resources/Images/Windows/window_settings.png" />
   </ItemGroup>
 
 </Project>
