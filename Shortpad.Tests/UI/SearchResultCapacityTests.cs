@@ -13,7 +13,7 @@ namespace Shortpad.Tests.UI;
 public sealed class SearchResultCapacityTests
 {
     [Fact]
-    public void HoverExpandsOnlyForMoreThanFiveResults()
+    public void ResultsExpandAutomaticallyOnlyAboveFive()
     {
         WpfTestHost.Run(() =>
         {
@@ -44,27 +44,24 @@ public sealed class SearchResultCapacityTests
                         Assert.Equal(count, panel.Children.OfType<Button>().Count(b => b.Tag is Tuple<string, ButtonData>));
                         double height = window.ActualHeight;
                         double viewport = viewer.ActualHeight;
-                        Assert.Equal(265, viewer.MaxHeight);
+                        Assert.Equal(count > 5 ? 424 : 265, viewer.MaxHeight);
+                        if (count > 5) Assert.True(viewer.ActualHeight > 265);
                         area.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseEnterEvent });
                         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                         Assert.Equal(count > 5 ? Visibility.Visible : Visibility.Collapsed, bar.Visibility);
                         Assert.Equal(count > 5 ? 424 : 265, viewer.MaxHeight);
-                        if (count > 5)
+                        Assert.Equal(viewport, viewer.ActualHeight, 1);
+                        Assert.Equal(height, window.ActualHeight, 1);
+                        if (count == 15)
                         {
-                            Assert.True(viewer.ActualHeight > viewport);
-                            Assert.True(window.ActualHeight > height);
-                            if (count == 15)
-                            {
-                                viewer.ScrollToEnd();
-                                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                                Assert.True(viewer.VerticalOffset > 0);
-                            }
+                            viewer.ScrollToEnd();
+                            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                            Assert.True(viewer.VerticalOffset > 0);
                         }
-                        else Assert.Equal(height, window.ActualHeight, 1);
                         area.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseLeaveEvent });
                         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                         Assert.Equal(Visibility.Collapsed, bar.Visibility);
-                        Assert.Equal(265, viewer.MaxHeight);
+                        Assert.Equal(count > 5 ? 424 : 265, viewer.MaxHeight);
                     }
                     box.Text = "/";
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);

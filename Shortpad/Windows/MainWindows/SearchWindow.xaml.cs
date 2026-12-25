@@ -606,9 +606,9 @@ namespace Shortpad.Windows.MainWindows
         private void UpdateResultsScrollBar()
         {
             if (ScrollBar == null) return;
-            bool expanded = _resultsHovered && _publishedResultCount > CollapsedResultCapacity;
+            bool expanded = _publishedResultCount > CollapsedResultCapacity;
             ScrollViewer.MaxHeight = expanded ? ExpandedResultHeight : CollapsedResultCapacity * ResultRowHeight;
-            ScrollBar.Visibility = expanded && ScrollViewer.ScrollableHeight > 0
+            ScrollBar.Visibility = _resultsHovered && expanded && ScrollViewer.ScrollableHeight > 0
                 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -622,7 +622,6 @@ namespace Shortpad.Windows.MainWindows
         {
             _resultsHovered = false;
             UpdateResultsScrollBar();
-            ScrollViewer.ScrollToTop();
         }
 
         private void CompositionStarted(object sender, TextCompositionEventArgs e)
