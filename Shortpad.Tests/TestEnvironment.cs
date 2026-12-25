@@ -15,13 +15,16 @@ internal static class TestEnvironment
     [ModuleInitializer]
     internal static void Initialize()
     {
-        string root = Path.Combine(Path.GetTempPath(), "shortpad-tests-root");
+        bool review = Environment.GetCommandLineArgs().Any(a => a is "--review" or "--review-smoke");
+        string root = review
+            ? Path.Combine(Path.GetTempPath(), "ShortpadReview", Guid.NewGuid().ToString("N"))
+            : Path.Combine(Path.GetTempPath(), "shortpad-tests-root");
 
         // 每次运行前清空，避免上一次遗留的库影响用例结果
         try
         {
             System.Data.SQLite.SQLiteConnection.ClearAllPools();
-            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            if (!review && Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
         catch
         {
@@ -29,6 +32,13 @@ internal static class TestEnvironment
         }
 
         Directory.CreateDirectory(root);
+
+        if (review)
+        {
+            Shortpad.Helpers.Platform.AppPathHelper.SetIsolatedReviewRoot(root);
+            ConfigureResourceAssembly();
+            return;
+        }
 
         string configPath = Path.Combine(AppContext.BaseDirectory, "settings.ini");
         File.WriteAllLines(configPath, new[]

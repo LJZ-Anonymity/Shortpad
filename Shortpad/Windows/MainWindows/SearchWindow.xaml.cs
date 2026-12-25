@@ -49,6 +49,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly DebouncedQueryCoordinator<IReadOnlyList<SearchResult<WindowSearchTarget>>> _searchQueries = new();
         private readonly WindowsSearchService? _searchService;
         private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
+        private readonly bool _previewOnly;
         private bool _observingApplications;
         private readonly Dictionary<string, Button> _resultButtons = new();
         private const int CollapsedResultCapacity = 5;
@@ -68,10 +69,11 @@ namespace Shortpad.Windows.MainWindows
             Action<Button, string>? contextMenu,
             Action<string>? bingSearch,
             bool activateOnLoad, WindowsSearchService? searchService = null,
-            Func<ApplicationSearchTarget, Task>? launchApplication = null)
+            Func<ApplicationSearchTarget, Task>? launchApplication = null, bool previewOnly = false)
         {
             _searchService = searchService;
             _launchApplication = launchApplication;
+            _previewOnly = previewOnly;
             _lookup = lookup;
             _execute = execute;
             _contextMenu = contextMenu;
@@ -236,6 +238,7 @@ namespace Shortpad.Windows.MainWindows
         // 运行命令
         private void RunasCommandButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_previewOnly) return;
             try
             {
                 string command = (SearchBox.Text ?? string.Empty).Trim();
@@ -282,24 +285,28 @@ namespace Shortpad.Windows.MainWindows
         // 打开指定网址
         private void OpenUrlCommandButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_previewOnly) return;
             actionManager.OpenUrl(OpenUrlCommandButton_Text.Text); // 默认浏览器打开网址
         }
 
         // 用必应搜索
         private void SearchBingCommandButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_previewOnly) return;
             actionManager.OpenUrl(SearchBingCommandButton_Text.Text); //必应搜索
         }
 
         // 用百度搜索
         private void SearchBaiduCommandButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_previewOnly) return;
             actionManager.OpenUrl(SearchBilibiliCommandButton_Text.Text); //百度搜索
         }
 
         // 用谷歌搜索
         private void SearchGoogleCommandButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_previewOnly) return;
             actionManager.OpenUrl(SearchGoogleCommandButton_Text.Text); //谷歌搜索
         }
 
@@ -516,6 +523,7 @@ namespace Shortpad.Windows.MainWindows
         // 点击按钮执行动作
         private async void Button_Click(object sender, RoutedEventArgs e)
         {
+            if (_previewOnly) return;
             Button btn = (Button)sender;
             if (!btn.IsEnabled) return;
             if (btn.Tag is OpenWindowTarget window)
@@ -557,6 +565,7 @@ namespace Shortpad.Windows.MainWindows
         // 右键菜单
         private void Button_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (_previewOnly) return;
             if (sender is not Button { IsEnabled: true, Tag: Tuple<string, ButtonData> }) return;
             targetButton = (Button)sender;
             var tag = (Tuple<string, ButtonData>)targetButton.Tag; // 提取表名和按钮数据
