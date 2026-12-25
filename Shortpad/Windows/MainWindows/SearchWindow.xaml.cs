@@ -51,6 +51,9 @@ namespace Shortpad.Windows.MainWindows
         private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
         private bool _observingApplications;
         private readonly Dictionary<string, Button> _resultButtons = new();
+        private const int CollapsedResultCapacity = 5;
+        private int _publishedResultCount;
+        private bool _resultsHovered;
         private bool _helpHeld;
         private TextComposition? _activeComposition;
         public Button targetButton;
@@ -195,6 +198,9 @@ namespace Shortpad.Windows.MainWindows
             UpdateSearchUrl();
             string keyword = SearchBox.Text;
             var scope = ScopedSearchQuery.Parse(keyword);
+            _publishedResultCount = 0;
+            UpdateResultsScrollBar();
+            ScrollViewer.ScrollToTop();
             foreach (var button in _resultButtons.Values) button.IsEnabled = false;
             SearchHelp.Visibility = (_helpHeld || scope.Scope == SearchScope.Help) ? Visibility.Visible : Visibility.Collapsed;
             ScopePicker.Visibility = scope.Scope == SearchScope.ScopePicker ? Visibility.Visible : Visibility.Collapsed;
@@ -329,6 +335,7 @@ namespace Shortpad.Windows.MainWindows
         // 添加搜索结果按钮
         private void AddResultButtons(IReadOnlyList<SearchResult<WindowSearchTarget>> results)
         {
+            _publishedResultCount = results.Count;
             var ids = results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
             foreach (string id in _resultButtons.Keys.Where(id => !ids.Contains(id)).ToArray())
             {
@@ -376,6 +383,7 @@ namespace Shortpad.Windows.MainWindows
                 _resultButtons[result.Id] = btn;
                 stackPanel.Children.Insert(position++, btn);
             }
+            UpdateResultsScrollBar();
         }
 
         private static object? ResultTag(WindowSearchTarget target) => target.Window as object ??
@@ -391,6 +399,8 @@ namespace Shortpad.Windows.MainWindows
         // 清除所有搜索结果按钮
         private void ClearSearchResultButtons()
         {
+            _publishedResultCount = 0;
+            UpdateResultsScrollBar();
             _resultButtons.Clear();
             stackPanel.Children.OfType<Button>()
                 .Where(btn => btn.Tag?.ToString() != "DefaultButton")
@@ -567,19 +577,30 @@ namespace Shortpad.Windows.MainWindows
         }
         private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            ScrollBar.Maximum = ScrollViewer.ExtentHeight - ScrollViewer.ViewportHeight; // 设置滚动条最大值
+            if (ScrollBar == null) return;
+            ScrollBar.Maximum = Math.Max(0, ScrollViewer.ScrollableHeight);
             ScrollBar.ViewportSize = ScrollViewer.ViewportHeight; // 设置滚动条视口大小
             ScrollBar.Value = ScrollViewer.VerticalOffset; // 设置滚动条值
+            UpdateResultsScrollBar();
+        }
+
+        private void UpdateResultsScrollBar()
+        {
+            if (ScrollBar == null) return;
+            ScrollBar.Visibility = _resultsHovered && _publishedResultCount > CollapsedResultCapacity &&
+                ScrollViewer.ScrollableHeight > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // 滚动条可见性变化
         private void Grid_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
         {
-            ScrollBar.Visibility = stackPanel.Children.Count > 8 ? Visibility.Visible : Visibility.Collapsed; // 设置滚动条可见性
+            _resultsHovered = true;
+            UpdateResultsScrollBar();
         }
         private void Grid_MouseLeave(object sender, MouseEventArgs e)
         {
-            ScrollBar.Visibility = Visibility.Collapsed; // 设置滚动条可见性
+            _resultsHovered = false;
+            UpdateResultsScrollBar();
         }
 
         private void CompositionStarted(object sender, TextCompositionEventArgs e)

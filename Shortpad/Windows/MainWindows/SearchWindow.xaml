@@ -108,8 +108,8 @@
                         </Button.Template>
                     </Button>
                 </Grid>
-                <Grid MouseEnter="Grid_MouseEnter" MouseLeave="Grid_MouseLeave">
-                    <ScrollViewer x:Name="ScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,50,0,0" Width="719" ScrollChanged="ScrollViewer_ScrollChanged">
+                <Grid x:Name="ResultsArea" MouseEnter="Grid_MouseEnter" MouseLeave="Grid_MouseLeave">
+                    <ScrollViewer x:Name="ScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,50,0,0" Width="719" MaxHeight="265" ScrollChanged="ScrollViewer_ScrollChanged">
                         <StackPanel x:Name="stackPanel">
                             <Button x:Name="RunasCommandButton" Style="{StaticResource SearchButtonStyle}" Click="RunasCommandButton_Click" Visibility="Collapsed">
                                 <Grid>
@@ -153,7 +153,9 @@
                             </Button>
                         </StackPanel>
                     </ScrollViewer>
-                    <ScrollBar x:Name="ScrollBar" Height="424" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="705,50,0,0" ValueChanged="ScrollBar_ValueChanged"/>
+                    <Canvas>
+                        <ScrollBar x:Name="ScrollBar" Height="{Binding ActualHeight, ElementName=ScrollViewer}" Visibility="Collapsed" Canvas.Left="705" Canvas.Top="50" ValueChanged="ScrollBar_ValueChanged"/>
+                    </Canvas>
                 </Grid>
             </Grid>
         </Border>
