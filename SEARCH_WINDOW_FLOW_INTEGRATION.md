@@ -1,4 +1,4 @@
-# Shortpad SearchWindow × Flow Launcher 集成设计
+﻿# Shortpad SearchWindow × Flow Launcher 集成设计
 
 **状态：设计提案；P1 查询生命周期最小切片已实施；100ms 防抖已通过隔离完整构建与定向测试，实际窗口待验收。** 2026-12-23 基于 Shortpad（提交 `92a2386`）和 Flow Launcher（提交 `58b799721`）本地代码只读审查。推荐保留 Shortpad 当前 WPF 界面及动作系统，将 SearchWindow 改造为独立、可扩展的多来源搜索管线；从 Flow 选择性复用算法和成熟功能，不引入完整宿主。
 
@@ -134,3 +134,28 @@ SearchQuery 建议包括 RawText、NormalizedText、ActionKeyword、QueryGenerat
 - Visual Studio MSBuild 串行、不还原依赖的完整 Debug 方案编译成功（隔离输出 `独立本地验证目录\isolated-bin`）；原 Debug 输出被正在运行的 Shortpad/ExtensionHost 锁定，未关闭进程或替换原程序。
 - 隔离 testhost 定向测试 48/48 通过：防抖 5 项、网址与命令解析 42 项、临时 SQLite 动作检索 1 项；独立 Roslyn 测试亦为 5/5，真实 WPF Dispatcher 测得 108ms（查询线程 5、UI 发布线程 2）。
 - Git CRLF 差异检查通过；没有启动真实 SearchWindow，未验证真实窗口快速输入、键盘导航或动作执行，也未访问用户真实 SQLite 数据。未提交/推送（100ms 改动位于上轮尚未跟踪的文件中，不混合提交）。
+
+# 10. macOS 同类产品与 Shortpad 的差异化方向（2026-12-24）
+
+**状态：产品设计参考，非新增功能承诺。** Shortpad 继续以 Windows 原生、场景化快捷动作面板为核心；SearchWindow 是同一套动作的第二入口，而非另一个独立启动器。Raycast 已有 Windows 版本和跨平台扩展方案，单纯复制搜索界面不足以形成差异。以下仅比较官方公开文档描述的能力，未在 macOS 实测，不作性能或授权范围推断。
+
+| 产品 | 已核实的能力 | 对 Shortpad 的具体启发 |
+|---|---|---|
+| [BetterTouchTool](https://docs.folivora.ai/docs/floating-menus/overview/) | 可按手势/鼠标/快捷键呼出浮动菜单，按前台应用定制，支持通过 JSON 生成菜单 | 优先改进现有键鼠呼出面板、场景切换、子菜单与配置模板；保持原场景/分页/热键兼容 |
+| [Raycast](https://www.raycast.com/) | 全局应用和文件搜索、快捷命令、扩展；[MCP](https://manual.raycast.com/ai/model-context-protocol) 可接入外部工具，亦可向本地 AI 应用暴露 Raycast 能力 | 参考快速搜索与统一 Action Panel；让 AI 复用 Shortpad 同一动作服务，而非另造 AI 专用执行链 |
+| [Keyboard Maestro](https://wiki.keyboardmaestro.com/manual/Macro_Triggers) | 宏的触发器和动作序列、按应用生效的浮动面板 | 长期可提供结构化动作序列、参数与错误处理；不要在未明确真实需求前复制完整宏引擎 |
+| [Alfred Powerpack](https://www.alfredapp.com/powerpack/) | 搜索、热键、关键词、可视化工作流和自定义操作 | 参考查询前缀、结果的次级动作和简单工作流；保留 Shortpad 按钮面板 |
+| [Hammerspoon](https://www.hammerspoon.org/) | 通过脚本桥接系统 API，支持热键、窗口、输入等自动化 | 参考可扩展平台接口；不把脚本运行能力默认暴露给 MCP 或隐式执行 |
+
+## 产品定位与下一阶段优先级
+
+- **动作面板优先。** 已有全局、通用、任务栏、桌面等场景，进一步统一快捷键呼出、场景联动与搜索入口。采用现有 ProcessSceneIndex、ActionRegionViewModel、ButtonDatabase 及动作服务，避免再建一套数据库或场景识别链。
+- **搜索入口补齐现有 P1/P2。** 先完成真实 WPF 验收及统一动作/应用结果模型，再做模糊匹配、拼音、排序、次级动作。保留 100ms 防抖、取消和过期结果保护，不为了竞品外观改变已有按键语义。仅在真实用户需要时接入文件索引和第三方插件（原 P3/P4）。
+- **MCP 是可验证的扩展入口，而不是自动授权。** 依据 [CONTRACTS.md](CONTRACTS.md)，本地 HTTP /mcp、shortpad_search 与 shortpad_run 已有稳定合约；先改善只读动作发现、场景筛选、可执行类型提示及结果可信度。复用 IMcpActionService 和稳定动作 ID，不把 ButtonData、敏感参数或令牌交给外部客户端。保留默认回环监听、局域网 Bearer、限流、动作白名单和日志边界。模型建议不等于用户授权；涉及文件写入、启动任意命令、外部通信等新增能力必须有显式权限、范围和确认，不能以 MCP 扩展为由放宽现有禁止类型。优先通过既有测试框架验证，后续才评估可选的 MCP 客户端或动作编排。
+- **避免项目范围膨胀。** 竞品不是新增任务清单；本轮不提议重写 WPF、引入 Rust 或全量迁移插件。Mac 适配需要替换 Win32 hooks、ShellExecute、COM/UWP/快捷方式和命名管道等平台依赖，先保留 Actions/Contracts、搜索与权限策略的可移植边界；有真实跨平台需求再选择 UI 技术。竞品功能仅作行为参考，复制任何第三方源码或素材必须单独核实许可。
+
+## 低成本验收建议
+
+1. 在隔离测试数据中验证同一动作能经面板与 SearchWindow 找到并按相同权限触发，场景变化不产生错误动作或旧结果；快速输入、Esc、Enter、右键不回归。
+2. MCP 搜索仅返回只读摘要；对同名动作正确区分 ID 与场景，执行前提示目标/类型并拒绝缺失、过期、未知及不在允许列表中的动作；使用现有 McpServerSecurityTests / HostProtocolTests 扩充回归。
+3. 对比旧版与新版呼出延迟、查询 p50/p95、空闲物理驻留内存及热路径分配；明确合成与实机基线，不因单一机器数据承诺竞品级性能。先增量、测试、可回滚，确认每一步实际价值后再排下一阶段。

@@ -1,4 +1,4 @@
-using Shortpad.Database.SettingRepositories;
+﻿using Shortpad.Database.SettingRepositories;
 using System.Runtime.CompilerServices;
 using System.Collections.ObjectModel;
 using System.Net.NetworkInformation;
@@ -26,7 +26,7 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
 {
     public class McpViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IAsyncDisposable
     {
-        private static readonly HttpClient SharedHttpClient = new() { Timeout = TimeSpan.FromSeconds(3) };
+        private static readonly HttpClient SharedHttpClient = new() { Timeout = TimeSpan.FromSeconds(6) };
         private static readonly Brush StartingBrush = CreateFrozenBrush(Color.FromRgb(218, 165, 32));
         private static readonly Brush RunningBrush = CreateFrozenBrush(Color.FromRgb(46, 139, 87));
         private static readonly Brush ErrorBrush = CreateFrozenBrush(Color.FromRgb(205, 92, 92));
@@ -67,7 +67,10 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
             });
             TestConnectionCommand = new RelayCommand(async () => await TestConnectionAsync(), () => IsRunning);
             DisableAllActionsCommand = new RelayCommand(DisableAllActions);
-            CopyClientConfigCommand = new RelayCommand(() => CopyToClipboard(BuildClientConfigJson(includeRealToken: true)));
+            CopyClientConfigCommand = new RelayCommand(() => CopyToClipboard(BuildClientConfigJson(includeRealToken: false)));
+            CopySecretConfigCommand = new RelayCommand(() => CopyToClipboard(BuildClientConfigJson(includeRealToken: true)));
+            CopyClientCommandCommand = new RelayCommand(() => CopyToClipboard(ClientCommand));
+            AddClientCommand = new RelayCommand(async () => await AddClientAsync());
             GenerateTokenCommand = new RelayCommand(GenerateRandomToken);
             ResetAdvancedSettingsCommand = new RelayCommand(ResetAdvancedSettings);
             ClearCallLogsCommand = new RelayCommand(() => RecentCallLogs.Clear());
@@ -278,7 +281,7 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
             private set => SetProperty(ref _hasPortError, value);
         }
 
-        public string EndpointUrl => $"http://{_cachedLanIp}:{Port}/mcp";
+        public string EndpointUrl => $"http://127.0.0.1:{Port}/mcp";
 
         private string _lastError = string.Empty;
         public string LastError
@@ -475,10 +478,7 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
             private set => SetProperty(ref _clientConfigJson, value);
         }
 
-        public string ClientConfigCopyToolTip =>
-            !string.IsNullOrWhiteSpace(AccessToken) && !IsTokenPlainText
-                ? "点击复制配置（剪贴板内容将包含真实访问令牌）"
-                : "点击复制配置";
+        public string ClientConfigCopyToolTip => "复制不含真实令牌的配置模板";
 
         public string ClientConfigLanHint
         {
@@ -602,74 +602,88 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
             }
         }
 
+        public string ProbeMessage
+        {
+            get => _probeMessage;
+            private set => SetProperty(ref _probeMessage, value);
+        }
+        private string _probeMessage = string.Empty;
+        private CancellationTokenSource? _probeCancellation;
+
         private async Task TestConnectionAsync()
         {
-            if (!_serverManager.IsRunning)
+            if (!_serverManager.IsRunning) { ProbeMessage = "请先启用 MCP 服务。"; return; }
+            if (!int.TryParse(Port, out int port) || port is < 1024 or > 65535)
+            { ProbeMessage = "端口无效。"; return; }
+            _probeCancellation?.Cancel();
+            using var cancellation = new CancellationTokenSource();
+            _probeCancellation = cancellation;
+            ProbeMessage = "正在验证 MCP 连接…";
+            var result = await McpConnectionProbe.TestAsync(SharedHttpClient,
+                new Uri($"http://127.0.0.1:{port}/mcp"), AccessToken, cancellation.Token);
+            if (ReferenceEquals(_probeCancellation, cancellation))
             {
-                MessageBox.Show("MCP 服务当前未启动，请先启用服务。", "测试连接", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            RefreshLanIpIfNeeded();
-
-            if (!int.TryParse(Port, out int portNum) || portNum < 1024 || portNum > 65535)
-            {
-                MessageBox.Show("端口号无效，无法测试连接。", "测试连接", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var probeUrl = $"http://127.0.0.1:{portNum}/mcp";
-
-            try
-            {
-                using var req = new HttpRequestMessage(HttpMethod.Get, probeUrl);
-                if (!string.IsNullOrWhiteSpace(AccessToken))
-                {
-                    req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", AccessToken.Trim());
-                }
-
-                using var resp = await SharedHttpClient.SendAsync(req);
-                var statusCode = (int)resp.StatusCode;
-
-                if (resp.StatusCode == HttpStatusCode.Unauthorized)
-                {
-                    MessageBox.Show(
-                        "端点可达，但访问令牌不正确。\n请确认「访问令牌」与请求头中的 Bearer 一致。",
-                        "测试连接",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                    AddCallLog("system.ping", "令牌无效", $"HTTP {statusCode}");
-                    return;
-                }
-
-                if (resp.IsSuccessStatusCode)
-                {
-                    var suffix = AllowLanAccess ? "（仅验证本机监听；局域网可访问性请用其他设备确认）" : string.Empty;
-                    new ToastManager().Show($"端点可达（HTTP {statusCode}）{suffix}", ToastType.Success);
-                    AddCallLog("system.ping", "成功", $"HTTP {statusCode}");
-                    return;
-                }
-
-                if (statusCode is >= 400 and < 500)
-                {
-                    var note = resp.StatusCode == HttpStatusCode.MethodNotAllowed
-                        ? "端点可达（不支持 GET 探测，但服务在运行）"
-                        : $"端点有响应（HTTP {statusCode}）";
-                    var suffix = AllowLanAccess ? "（仅验证本机监听）" : string.Empty;
-                    MessageBox.Show($"{note}{suffix}", "测试连接", MessageBoxButton.OK, MessageBoxImage.Information);
-                    AddCallLog("system.ping", "成功", $"HTTP {statusCode}");
-                    return;
-                }
-
-                MessageBox.Show($"端点有响应但状态异常（HTTP {statusCode}）", "测试连接", MessageBoxButton.OK, MessageBoxImage.Warning);
-                AddCallLog("system.ping", "异常状态", $"HTTP {statusCode}");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"连接失败：{ex.Message}\n地址：{probeUrl}", "测试连接", MessageBoxButton.OK, MessageBoxImage.Warning);
-                AddCallLog("system.ping", "失败", ex.Message);
+                ProbeMessage = result.Message;
+                _probeCancellation = null;
             }
         }
+
+        public string[] ClientChoices { get; } = ["Claude Code", "Codex", "Cursor", "任意 MCP 客户端"];
+        private string _selectedClient = "Claude Code";
+        public string SelectedClient
+        {
+            get => _selectedClient;
+            set
+            {
+                if (SetProperty(ref _selectedClient, value))
+                {
+                    RefreshClientConfigJson();
+                    OnPropertyChanged(nameof(ShowClientCommand));
+                    OnPropertyChanged(nameof(ClientCommandHint));
+                    OnPropertyChanged(nameof(ClientConfigHint));
+                    OnPropertyChanged(nameof(AddClientLabel));
+                }
+            }
+        }
+        public bool ShowClientCommand => SelectedClient is "Claude Code" or "Codex";
+        public string ClientCommandHint => SelectedClient == "Codex"
+            ? "Codex 可使用以下命令添加连接。启用令牌时，请先设置 SHORTPAD_MCP_TOKEN 环境变量。"
+            : "Claude Code 可使用以下命令添加连接。含令牌时请先替换占位符。";
+        public string ClientCommand => int.TryParse(Port, out int port)
+            ? SelectedClient == "Codex"
+                ? McpClientConfig.CodexCommand(port, !string.IsNullOrWhiteSpace(AccessToken))
+                : McpClientConfig.ClaudeCommand(port, !string.IsNullOrWhiteSpace(AccessToken))
+            : string.Empty;
+        public ICommand CopyClientCommandCommand { get; }
+        public ICommand AddClientCommand { get; }
+        private bool _addingClient;
+        private string _clientInstallMessage = string.Empty;
+        public string ClientInstallMessage
+        {
+            get => _clientInstallMessage;
+            private set => SetProperty(ref _clientInstallMessage, value);
+        }
+        public string AddClientLabel => $"添加到 {SelectedClient}";
+        public string ClientConfigHint => SelectedClient switch
+        {
+            "Claude Code" => "也可将配置合并到 ~/.claude.json 的 mcpServers 或项目 .mcp.json。",
+            "Codex" => "也可将配置合并到 ~/.codex/config.toml。",
+            "Cursor" => "将配置合并到 ~/.cursor/mcp.json 或项目 .cursor/mcp.json。",
+            _ => "将 HTTP 地址和请求头填入支持 Streamable HTTP 的 MCP 客户端。"
+        };
+        private async Task AddClientAsync()
+        {
+            if (_addingClient) return;
+            if (!int.TryParse(Port, out int port)) { ClientInstallMessage = "端口无效。"; return; }
+            _addingClient = true;
+            try
+            {
+                ClientInstallMessage = "正在调用客户端 CLI…";
+                ClientInstallMessage = await McpClientInstaller.AddAsync(SelectedClient, port, AccessToken, CancellationToken.None);
+            }
+            finally { _addingClient = false; }
+        }
+        public ICommand CopySecretConfigCommand { get; }
 
         private void DisableAllActions()
         {
@@ -692,7 +706,7 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
         {
             byte[] bytes = RandomNumberGenerator.GetBytes(24);
             AccessToken = "sp_" + Convert.ToHexString(bytes).ToLowerInvariant();
-            IsTokenPlainText = true;
+            IsTokenPlainText = false;
         }
 
         private void ResetAdvancedSettings()
@@ -760,7 +774,8 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
 
         private void RefreshClientConfigJson()
         {
-            ClientConfigJson = BuildClientConfigJson(includeRealToken: IsTokenPlainText);
+            ClientConfigJson = BuildClientConfigJson(includeRealToken: false);
+            OnPropertyChanged(nameof(ClientCommand));
             OnPropertyChanged(nameof(ClientConfigCopyToolTip));
             OnPropertyChanged(nameof(ClientConfigLanHint));
             OnPropertyChanged(nameof(ClientConfigLanHintVisible));
@@ -768,32 +783,9 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
 
         private string BuildClientConfigJson(bool includeRealToken)
         {
-            var localUrl = $"http://127.0.0.1:{Port}/mcp";
-            var serverObj = new Dictionary<string, object>
-            {
-                ["url"] = localUrl
-            };
-
-            if (!string.IsNullOrWhiteSpace(AccessToken))
-            {
-                var tokenDisplay = includeRealToken ? AccessToken : "<YOUR_TOKEN>";
-                serverObj["headers"] = new Dictionary<string, string>
-                {
-                    ["Authorization"] = $"Bearer {tokenDisplay}"
-                };
-            }
-
-            var root = new Dictionary<string, object>
-            {
-                ["mcpServers"] = new Dictionary<string, object>
-                {
-                    ["shortpad"] = serverObj
-                }
-            };
-
-            return JsonSerializer.Serialize(root, new JsonSerializerOptions { WriteIndented = true });
+            if (!int.TryParse(Port, out int port) || port is < 1024 or > 65535) return string.Empty;
+            return McpClientConfig.Generate(SelectedClient, port, AccessToken, includeRealToken);
         }
-
         private void SyncServerState()
         {
             IsRunning = _serverManager.IsRunning;
@@ -878,6 +870,7 @@ namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
 
         public ValueTask DisposeAsync()
         {
+            _probeCancellation?.Cancel();
             _serverManager.StatusChanged -= ServerManager_StatusChanged;
             return ValueTask.CompletedTask;
         }

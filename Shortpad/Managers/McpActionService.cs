@@ -1,14 +1,17 @@
 ﻿using Shortpad.Contracts.Models;
 using Shortpad.Contracts.Mcp;
 using Shortpad.Database.Core;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Shortpad.Managers
 {
-    internal sealed class McpActionService : IMcpActionService
+    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession
     {
         private readonly ButtonDatabase _db = new();
         private readonly Func<ActionType, bool>? _isActionAllowed;
         private readonly Action<string, string, string>? _onCallLogged;
+        private readonly McpSearchSession _session;
 
         private static readonly char[] WordSeparators = { ' ', '\t', '-', '_', '.', '(', ')', '[', ']', '+', '/', '\\' };
 
@@ -18,7 +21,55 @@ namespace Shortpad.Managers
         {
             _isActionAllowed = isActionAllowed;
             _onCallLogged = onCallLogged;
+            _session = new McpSearchSession(
+                () => _db.GetAllButtons().Where(x => x.Data.ActionType.HasValue)
+                    .Select(x => Snapshot(x.Data, x.TableName)).ToArray(),
+                (id, table) => ReadSnapshot(id, table),
+                ExecuteSnapshot);
         }
+
+        private bool Allowed(ActionType type) => !IsBlockedActionType(type) &&
+            (_isActionAllowed?.Invoke(type) ?? true);
+
+        private McpActionSnapshot Snapshot(ButtonData data, string table)
+        {
+            var type = data.ActionType!.Value;
+            // Usage counters change on execution and are not part of action identity.
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1,
+                data.Data2, data.Data3, data.Description, data.CreateTime, data.LatestEditTime, type, table
+            });
+            return new(new ActionInfo(data.ButtonID, data.Title, table, type),
+                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type));
+        }
+
+        private McpActionSnapshot? ReadSnapshot(int id, string table)
+        {
+            if (!_db.GetAllTableNames().Contains(table, StringComparer.Ordinal)) return null;
+            var data = _db.GetButtonDataByID(id, table);
+            return data?.ActionType is null ? null : Snapshot(data, table);
+        }
+
+        private async Task<McpCommandResult> ExecuteSnapshot(McpActionSnapshot expected, CancellationToken ct)
+        {
+            var info = expected.Info;
+            if (!_db.GetAllTableNames().Contains(info.TableName, StringComparer.Ordinal))
+                return new("failed", "stale", "动作已删除。");
+            var data = _db.GetButtonDataByID(info.ButtonId, info.TableName);
+            if (data?.ActionType is null) return new("failed", "stale", "动作已删除。");
+            var current = Snapshot(data, info.TableName);
+            if (current.Fingerprint != expected.Fingerprint) return new("failed", "stale", "动作已更改。");
+            if (!current.Allowed) return new("failed", "forbidden", "动作未获准执行。");
+            ct.ThrowIfCancellationRequested();
+            await new ActionManager().DoActionAsync(data, info.TableName);
+            _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
+            return new("triggered", "ok", "已触发动作。");
+        }
+
+        public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8) => _session.Search(query, limit);
+        public Task<McpCommandResult> Run(string actionId, CancellationToken cancellationToken)
+            => _session.Run(actionId, cancellationToken);
 
         public IReadOnlyList<ActionInfo> SearchByName(string keyword)
         {

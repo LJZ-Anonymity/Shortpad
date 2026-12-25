@@ -10,6 +10,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- 基础样式 -->
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/BaseStyles.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/Expander/ExpanderStyles.xaml"/>
 
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/CustomContextMenuStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/ComboBox/ComboBoxStyle.xaml"/>

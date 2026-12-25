@@ -603,7 +603,11 @@ namespace Shortpad.Database.Core
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            return results;
+            return results.OrderBy(x =>
+            {
+                int score = Shortpad.Contracts.Mcp.McpSearchSession.MatchScore(x.Data.Title ?? "", keyword.Trim());
+                return score < 0 ? int.MaxValue : score;
+            }).ToList();
         }
 
         /// <summary>

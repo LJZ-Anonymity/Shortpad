@@ -90,16 +90,14 @@ namespace Shortpad.Mcp
                         .AddMcpServer(serverOptions =>
                         {
                             serverOptions.ServerInstructions =
-                                "这是 Shortpad 的动作控制服务。用户想打开某个文件、网站或应用时：" +
-                                "1) 用 shortpad_search_action 按名称搜索；" +
-                                "2) 用搜索结果中的 buttonId 和 tableName 调用 shortpad_run_action。" +
-                                "搜索不需要询问用户，搜不到时先换关键词重试。";
+                                "先用 shortpad_search 搜索允许执行的动作，再用 shortpad_run 传入选定结果的 actionId。" +
+                                "搜索不会执行动作。triggered 表示已触发。";
                         })
                         .WithHttpTransport(transportOptions =>
                         {
                             transportOptions.SessionMode = HttpServerSessionMode.Stateless;
                         })
-                        .WithToolsFromAssembly(typeof(ShortpadActionTools).Assembly);
+                        .WithToolsFromAssembly(typeof(ShortpadSearchTools).Assembly);
 
                     app = builder.Build();
 

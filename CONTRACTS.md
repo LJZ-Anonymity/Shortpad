@@ -1,4 +1,4 @@
-# 协议兼容说明
+﻿# 协议兼容说明
 
 本文件记录 `Shortpad.Contracts` 中**跨进程**契约的兼容承诺。仅当改动会影响到已发布的扩展宿主或外部调用方时才需要更新本文件；内部模型的重构不受此约束。
 
@@ -106,25 +106,13 @@
 
 ### 工具契约
 
-工具返回 JSON，字段使用 camelCase，枚举以字符串形式输出（`JsonStringEnumConverter`）。
+仅提供 `shortpad_search(query, limit=8)` 和 `shortpad_run(actionId)`。
 
-`shortpad_search_action(keyword)`：
+搜索返回结构化对象，包含 status、code、items。每项包含 actionId、name、type、executable。仅返回当前允许执行的动作，limit 限制在 1 到 50。相同名称的动作具有不同标识。空结果返回空列表。
 
-- 只查询动作，不执行动作，也不修改数据。
-- 返回 `{ success, count?, message, items }`，其中每个 item 是 `ActionInfo`：`buttonId`、`name`、`tableName`、`actionType`。
-- 空关键词返回 `success=false` 与空 `items`；搜索异常同样返回 `success=false`。
+执行必须使用搜索返回的原始 actionId。标识在服务实例内有效，最长五分钟。执行前重新检查动作内容和权限。动作删除、修改或服务重启后需要重新搜索。status 为 triggered 表示已触发，不能证明外部应用已完成操作。失败时 status 为 failed，code 可为 invalid_id、expired、stale、forbidden、cancelled 或 execution_failed。
 
-`shortpad_run_action(buttonId, tableName)`：
-
-- 返回 `{ success, actionName, tableName, message }`；`success=true` 表示动作已实际触发，不是排队状态。
-- 允许的动作类型：`OpenFile`、`OpenWebsite`、`OpenFiles`、`OpenUwpApp`、`OpenUri`。
-- 禁止 `LoadExtension`、`OpenActionPage` 以及所有未知类型；禁止原因在 `message` 中说明。
-- 无效的 `buttonId`（小于等于 0）、空 `tableName`、动作不存在和执行异常均返回 `success=false`，不抛出到传输层。
-
-工具名、JSON 字段名与类型、枚举字符串值、鉴权状态码与速率限制语义属于对外稳定面。新增可选字段可以保持兼容；若改动这些语义，必须同步更新本文件与 `McpServerSecurityTests` / `HostProtocolTests`。
-
-主程序与 `Shortpad.Mcp` 之间的进程内接口为 `Shortpad.Contracts.Mcp.IMcpActionService`（`SearchByName`、`GetById`、`RunAsync`）。`ActionInfo` 是只读摘要，不代表数据库行模型；该项依赖保持窄面，避免把 `ButtonData` 暴露给 MCP 服务。
-
+允许类型仍为 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri，并叠加用户设置的允许列表。鉴权和限流规则见上文。旧测试版工具已移除。客户端配置继续使用本地 /mcp 地址，工具调用改用上述两个名称和参数。
 ---
 
 ## 扩展 Id 与数据目录
