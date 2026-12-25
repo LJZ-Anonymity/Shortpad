@@ -38,8 +38,8 @@
             <Setter Property="Margin" Value="0,3,0,0"/>
         </Style>
         <Style x:Key="McpButton" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource ButtonBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SettingsButtonBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SettingsButtonBorderBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="MinHeight" Value="32"/>
@@ -66,15 +66,19 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="McpPrimaryButton" TargetType="Button" BasedOn="{StaticResource McpButton}">
-            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
+        <Style x:Key="McpPrimaryButton" TargetType="Button" BasedOn="{StaticResource BlueButton}">
+            <Setter Property="Height" Value="Auto"/>
+            <Setter Property="Width" Value="Auto"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="MinWidth" Value="72"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style x:Key="McpToggleButton" TargetType="ToggleButton">
-            <Setter Property="Background" Value="{DynamicResource ButtonBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SettingsButtonBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SettingsButtonBorderBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="MinWidth" Value="72"/>
@@ -89,7 +93,7 @@
                                               TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource SettingsButtonHoverBrush}"/></Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Surface" Property="Background" Value="{DynamicResource CheckedSceneButtonBrush}"/>
                                 <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
@@ -181,7 +185,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <TextBox Text="{Binding EndpointUrl, Mode=OneWay}" Style="{StaticResource McpCodeBox}" MinHeight="32" Margin="0,0,8,0" AutomationProperties.Name="本机端点"/>
                                 <Button Grid.Column="1" Style="{StaticResource McpButton}" Content="复制地址" Command="{Binding CopyEndpointCommand}" Margin="0,0,8,0"/>
-                                <Button Grid.Column="2" Style="{StaticResource McpPrimaryButton}" Content="测试连接" Command="{Binding TestConnectionCommand}"/>
+                                <Button x:Name="TestConnectionButton" Grid.Column="2" Style="{StaticResource McpPrimaryButton}" Content="测试连接" Command="{Binding TestConnectionCommand}"/>
                             </Grid>
                             <TextBlock Text="{Binding ProbeMessage}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             <TextBlock Text="{Binding LastError}" Foreground="{DynamicResource DeleteIconBrush}" TextWrapping="Wrap" ToolTip="{Binding LastError}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,6,0,0"/>
@@ -204,7 +208,7 @@
                         <TextBlock Text="{Binding ClientCommandHint}" Style="{StaticResource McpCaption}" Margin="0,4,0,7"/>
                         <TextBox Text="{Binding ClientCommand, Mode=OneWay}" Style="{StaticResource McpCodeBox}" AutomationProperties.Name="客户端添加命令"/>
                         <WrapPanel Margin="0,8,0,0">
-                            <Button Content="{Binding AddClientLabel}" Command="{Binding AddClientCommand}" Style="{StaticResource McpPrimaryButton}" Margin="0,0,8,4"/>
+                            <Button x:Name="AddClientButton" Content="{Binding AddClientLabel}" Command="{Binding AddClientCommand}" Style="{StaticResource McpPrimaryButton}" Margin="0,0,8,4"/>
                             <Button Content="复制命令" Command="{Binding CopyClientCommandCommand}" Style="{StaticResource McpButton}" Margin="0,0,8,4"/>
                         </WrapPanel>
                         <TextBlock Text="{Binding ClientInstallMessage}" TextWrapping="Wrap" Margin="0,6,0,0"/>

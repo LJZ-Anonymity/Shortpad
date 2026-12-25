@@ -59,6 +59,9 @@ public class SettingsNavigationSmokeTests
             string error = await stderr;
             Assert.True(process.ExitCode == 0, $"Exit {process.ExitCode}\n{output}\n{error}");
             Assert.Contains("PASS restore", output);
+            foreach (string name in new[] { "appearance-light.png", "appearance-dark.png" })
+                File.Copy(Path.Combine(stage, name), Path.Combine(AppContext.BaseDirectory, name), overwrite: true);
+
             File.Copy(Path.Combine(stage, "settings-preview.png"),
                 Path.Combine(AppContext.BaseDirectory, "settings-preview.png"), overwrite: true);
         }

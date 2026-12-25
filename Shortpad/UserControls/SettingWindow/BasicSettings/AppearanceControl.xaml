@@ -143,25 +143,25 @@
                                 <!-- 按钮大小 -->
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left">
                                     <Label Content="按钮大小：" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                    <Slider x:Name="ButtonSizeSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="40" Maximum="100" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
+                                    <Slider Style="{StaticResource SettingsSlider}" x:Name="ButtonSizeSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="40" Maximum="100" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
                                     <TextBox x:Name="ButtonSizeTextBox" Style="{StaticResource RoundedTextBox}" HorizontalAlignment="Left" Margin="245,2,0,0" TextAlignment="Right" VerticalAlignment="Top" Width="80" Text="{Binding ElementName=ButtonSizeSlider, Path=Value, Mode=TwoWay, StringFormat='{}{0:F1}'}"/>
                                 </Grid>
                                 <!-- 按钮间隙 -->
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,33,0,0">
                                     <Label Content="按钮间隙：" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                    <Slider x:Name="ButtonGapSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="10" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
+                                    <Slider Style="{StaticResource SettingsSlider}" x:Name="ButtonGapSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="10" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
                                     <TextBox x:Name="ButtonGapTextBox" Style="{StaticResource ResourceKey=RoundedTextBox}" HorizontalAlignment="Left" Margin="245,2,0,0" TextAlignment="Right" VerticalAlignment="Top" Width="80" Text="{Binding ElementName=ButtonGapSlider, Path=Value, Mode=TwoWay, StringFormat='{}{0:F1}'}"/>
                                 </Grid>
                                 <!-- 边框宽度 -->
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,66,0,0">
                                     <Label Content="边框宽度：" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                    <Slider x:Name="BorderWidthSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="15" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
+                                    <Slider Style="{StaticResource SettingsSlider}" x:Name="BorderWidthSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="15" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
                                     <TextBox x:Name="BorderWidthTextBox" Style="{StaticResource ResourceKey=RoundedTextBox}" HorizontalAlignment="Left" Margin="245,2,0,0" TextAlignment="Right" VerticalAlignment="Top" Width="80" Text="{Binding ElementName=BorderWidthSlider, Path=Value, Mode=TwoWay, StringFormat='{}{0:F1}'}"/>
                                 </Grid>
                                 <!-- 按钮圆角 -->
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,99,0,0">
                                     <Label Content="按钮圆角：" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                    <Slider x:Name="ButtonCornerRadiusSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="40" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
+                                    <Slider Style="{StaticResource SettingsSlider}" x:Name="ButtonCornerRadiusSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="40" TickFrequency="0.1" IsSnapToTickEnabled="True" Width="120" ValueChanged="Slider_ValueChanged"/>
                                     <TextBox x:Name="ButtonCornerRadiusTextBox" Style="{StaticResource ResourceKey=RoundedTextBox}" HorizontalAlignment="Left" Margin="245,2,0,0" TextAlignment="Right" VerticalAlignment="Top" Width="80" Text="{Binding ElementName=ButtonCornerRadiusSlider, Path=Value, Mode=TwoWay, StringFormat='{}{0:F1}'}"/>
                                 </Grid>
                             </Grid>
@@ -307,7 +307,7 @@
                                 <!-- 字体大小 -->
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,66,0,0">
                                     <Label Content="字体大小：" FontSize="14" VerticalAlignment="Top" HorizontalAlignment="Left"/>
-                                    <Slider x:Name="FontSizeSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Width="120" Minimum="4" Maximum="24" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged"/>
+                                    <Slider Style="{StaticResource SettingsSlider}" x:Name="FontSizeSlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Width="120" Minimum="4" Maximum="24" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged"/>
                                     <TextBox x:Name="FontSizeTextBox" Style="{StaticResource ResourceKey=RoundedTextBox}" HorizontalAlignment="Left" TextAlignment="Right" Margin="245,2,0,0" VerticalAlignment="Top" Width="80" Text="{Binding ElementName=FontSizeSlider, Path=Value, Mode=TwoWay, StringFormat='{}{0:F1}'}"/>
                                 </Grid>
                                 <!-- 字体粗细 -->
@@ -366,7 +366,7 @@
                                 <!-- 不透明度 -->
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,33,0,0">
                                     <Label Content="不透明度：" FontSize="14" VerticalAlignment="Top" HorizontalAlignment="Left"/>
-                                    <Slider x:Name="BackgroundImageOpacitySlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="1" TickFrequency="0.01" IsSnapToTickEnabled="True" Width="120" Value="{Binding ElementName=PreviewBackgroundImage, Path=Opacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ValueChanged="Slider_ValueChanged"/>
+                                    <Slider Style="{StaticResource SettingsSlider}" x:Name="BackgroundImageOpacitySlider" HorizontalAlignment="Left" Margin="106,6,0,0" VerticalAlignment="Top" Minimum="0" Maximum="1" TickFrequency="0.01" IsSnapToTickEnabled="True" Width="120" Value="{Binding ElementName=PreviewBackgroundImage, Path=Opacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ValueChanged="Slider_ValueChanged"/>
                                     <TextBox x:Name="BackgroundImageOpacityTextBox" Style="{StaticResource ResourceKey=RoundedTextBox}" HorizontalAlignment="Left" Margin="245,2,0,0" TextAlignment="Right" VerticalAlignment="Top" Width="80" Text="{Binding ElementName=PreviewBackgroundImage, Path=Opacity, Mode=TwoWay, StringFormat='{}{0:F2}'}"/>
                                 </Grid>
                             </Grid>

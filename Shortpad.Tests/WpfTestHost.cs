@@ -68,8 +68,9 @@ internal static class WpfTestHost
         // 与 App.xaml 的合并清单保持一致，缺一个都会让窗口 XAML 解析失败
         string[] dictionaries =
         {
-            "BaseStyles.xaml",
-            "CustomContextMenuStyle.xaml",
+            "Common/BaseStyles.xaml",
+            "Expander/ExpanderStyles.xaml",
+            "Common/ContextMenuStyles.xaml",
             "ComboBox/ComboBoxStyle.xaml",
             "ToggleButton/ToggleButton.xaml",
             "TextBlock/TextBlockStyles.xaml",
@@ -82,6 +83,7 @@ internal static class WpfTestHost
             "ToolTip/TooltipStyle.xaml",
             "Canvas/CanvasStyles.xaml",
             "Button/ButtonStyles.xaml",
+            "Settings/SettingsStyles.xaml",
             "Slider/SliderStyle.xaml",
             "Image/ImageStyles.xaml"
         };

@@ -46,9 +46,20 @@
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
 
     <!-- 按钮 -->
-    <SolidColorBrush x:Key="ButtonBrush" Color="#FF383D47"/>
-    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF8993A3"/>
-    <SolidColorBrush x:Key="ButtonHoverBrush" Color="#FF454E5E"/>
+    <SolidColorBrush x:Key="ButtonBrush" Color="#FF1C1C1C"/>
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="ButtonHoverBrush" Color="#FF2B2B2F"/>
+
+    <SolidColorBrush x:Key="SettingsButtonBrush" Color="#FF383D47"/>
+    <SolidColorBrush x:Key="SettingsButtonBorderBrush" Color="#FF8993A3"/>
+    <SolidColorBrush x:Key="SettingsButtonHoverBrush" Color="#FF454E5E"/>
+    <SolidColorBrush x:Key="BlueButtonBrush" Color="#FF315FC7"/>
+    <SolidColorBrush x:Key="BlueButtonHoverBrush" Color="#FF3A65CB"/>
+    <SolidColorBrush x:Key="BlueButtonPressedBrush" Color="#FF244AA8"/>
+    <SolidColorBrush x:Key="BlueButtonDisabledBrush" Color="#FF303A4C"/>
+    <SolidColorBrush x:Key="BlueButtonDisabledTextBrush" Color="#FF9DA9BD"/>
+    <SolidColorBrush x:Key="BlueButtonBorderBrush" Color="#FF54637C"/>
+    <SolidColorBrush x:Key="BlueButtonFocusBrush" Color="#FF9CB8FF"/>
 
     <!-- 场景Button -->
     <SolidColorBrush x:Key="CheckedHoverSceneButtonBrush" Color="#FF434343"/>
@@ -106,9 +117,28 @@
     <SolidColorBrush x:Key="CheckerLightBrush" Color="#FF4A4A4F"/>
     <SolidColorBrush x:Key="CheckerDarkBrush" Color="#FF2E2E32"/>
 
+    <Color x:Key="SettingsBackgroundColor">#FF202020</Color>
+    <Color x:Key="SettingsCardColor">#FF292929</Color>
+    <Color x:Key="SettingsBorderColor">#FF3D3D3D</Color>
+    <Color x:Key="SettingsTextColor">#FFF5F5F5</Color>
+    <Color x:Key="SettingsSecondaryColor">#FFBDBDBD</Color>
+    <Color x:Key="SettingsInputColor">#FF242424</Color>
+    <Color x:Key="SettingsInputBorderColor">#FF858585</Color>
+    <Color x:Key="SettingsInputHoverColor">#FFAAAAAA</Color>
+    <Color x:Key="SettingsButtonColor">#FF292929</Color>
+    <Color x:Key="SettingsButtonBorderColor">#FF858585</Color>
+    <Color x:Key="SettingsButtonHoverColor">#FF353535</Color>
+    <Color x:Key="SettingsPressedColor">#FF414141</Color>
+    <Color x:Key="SettingsTrackColor">#FF858585</Color>
+    <Color x:Key="SettingsThumbColor">#FF292929</Color>
+    <Color x:Key="SettingsThumbBorderColor">#FFAAAAAA</Color>
+
     <!-- 控件状态与辅助文字 -->
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFB8C0CC"/>
     <SolidColorBrush x:Key="ControlFocusBrush" Color="#FF89A9FF"/>
     <SolidColorBrush x:Key="ControlPressedBrush" Color="#FF515D70"/>
+    <SolidColorBrush x:Key="BlacklistFrameBrush" Color="#FF8993A3"/>
+    <SolidColorBrush x:Key="SliderThumbBrush" Color="#FF303A4C"/>
+    <SolidColorBrush x:Key="SliderThumbBorderBrush" Color="#FF89A9FF"/>
     <SolidColorBrush x:Key="SliderTrackBrush" Color="#FF8993A3"/>
 </ResourceDictionary>

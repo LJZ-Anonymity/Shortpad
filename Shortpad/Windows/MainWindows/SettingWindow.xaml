@@ -8,6 +8,28 @@
     MinWidth="863" MinHeight="480" Width="1211" Height="870"
     Loaded="SettingWindow_Loaded">
     <Window.Resources>
+        <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{DynamicResource SettingsBackgroundColor}"/>
+        <SolidColorBrush x:Key="MenuGridBrush" Color="{DynamicResource SettingsBackgroundColor}"/>
+        <SolidColorBrush x:Key="PopupSurfaceBrush" Color="{DynamicResource SettingsCardColor}"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource SettingsBorderColor}"/>
+        <SolidColorBrush x:Key="TextBrush" Color="{DynamicResource SettingsTextColor}"/>
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="{DynamicResource SettingsSecondaryColor}"/>
+        <SolidColorBrush x:Key="TextBoxBackgroundBrush" Color="{DynamicResource SettingsInputColor}"/>
+        <SolidColorBrush x:Key="TextBoxBorderBrush" Color="{DynamicResource SettingsInputBorderColor}"/>
+        <SolidColorBrush x:Key="TextBoxBorderHoverBrush" Color="{DynamicResource SettingsInputHoverColor}"/>
+        <SolidColorBrush x:Key="TextBoxForegroundBrush" Color="{DynamicResource SettingsTextColor}"/>
+        <SolidColorBrush x:Key="TextBoxCaretBrush" Color="{DynamicResource SettingsTextColor}"/>
+        <SolidColorBrush x:Key="ComboBoxBackgroundBrush" Color="{DynamicResource SettingsInputColor}"/>
+        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="{DynamicResource SettingsInputBorderColor}"/>
+        <SolidColorBrush x:Key="ComboBoxBorderHoverBrush" Color="{DynamicResource SettingsInputHoverColor}"/>
+        <SolidColorBrush x:Key="SettingsButtonBrush" Color="{DynamicResource SettingsButtonColor}"/>
+        <SolidColorBrush x:Key="SettingsButtonBorderBrush" Color="{DynamicResource SettingsButtonBorderColor}"/>
+        <SolidColorBrush x:Key="SettingsButtonHoverBrush" Color="{DynamicResource SettingsButtonHoverColor}"/>
+        <SolidColorBrush x:Key="ControlPressedBrush" Color="{DynamicResource SettingsPressedColor}"/>
+        <SolidColorBrush x:Key="SliderTrackBrush" Color="{DynamicResource SettingsTrackColor}"/>
+        <SolidColorBrush x:Key="SliderThumbBrush" Color="{DynamicResource SettingsThumbColor}"/>
+        <SolidColorBrush x:Key="SliderThumbBorderBrush" Color="{DynamicResource SettingsThumbBorderColor}"/>
+        <SolidColorBrush x:Key="BlacklistFrameBrush" Color="{DynamicResource SettingsInputBorderColor}"/>
         <Style x:Key="NavigationItemStyle" TargetType="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>

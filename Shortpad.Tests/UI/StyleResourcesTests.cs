@@ -51,7 +51,7 @@ public sealed class StyleResourcesTests
         var theme = LoadTheme(fileName);
         double Luminance(string key)
         {
-            var color = Assert.IsType<SolidColorBrush>(theme[key]).Color;
+            var color = key == "White" ? Colors.White : Assert.IsType<SolidColorBrush>(theme[key]).Color;
             static double Linear(byte channel)
             {
                 double value = channel / 255.0;
@@ -67,8 +67,11 @@ public sealed class StyleResourcesTests
         }
 
         Check("TextBrush", "ButtonBrush", 4.5);
+        Check("White", "BlueButtonBrush", 4.5);
+        Check("White", "BlueButtonHoverBrush", 4.5);
+        Check("White", "BlueButtonPressedBrush", 4.5);
         Check("TextSecondaryBrush", "PopupSurfaceBrush", 4.5);
-        Check("ButtonBorderBrush", "ButtonBrush", 3);
+        Check("SettingsButtonBorderBrush", "SettingsButtonBrush", 3);
         Check("TextBoxBorderBrush", "TextBoxBackgroundBrush", 3);
         Check("ComboBoxBorderBrush", "ComboBoxBackgroundBrush", 3);
         Check("CheckBoxBorderBrush", "CheckBoxBackgroundBrush", 3);

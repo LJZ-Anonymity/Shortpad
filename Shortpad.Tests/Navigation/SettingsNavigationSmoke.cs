@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -63,6 +64,48 @@ internal static class SettingsNavigationSmoke
                 var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bmp));
                 using var file = File.Create(Path.Combine(AppContext.BaseDirectory, "settings-preview.png"));
                 encoder.Save(file);
+                var appearance = list.Items.Cast<object>().Single(x => (string?)x.GetType().GetProperty("Title")?.GetValue(x) == "外观");
+                list.SelectedItem = appearance;
+                await Wait();
+                if (host.Content is not FrameworkElement page || page.GetType().Name != "AppearanceControl")
+                    throw new Exception("Appearance navigation failed");
+                var slider = (Slider)page.FindName("ButtonSizeSlider");
+                foreach (bool dark in new[] { false, true })
+                {
+                    AppThemeHelper.ApplyTheme(dark);
+                    await Wait();
+                    window.UpdateLayout();
+                    var background = ((SolidColorBrush)window.Background).Color;
+                    if (background != (dark ? Color.FromRgb(32, 32, 32) : Color.FromRgb(247, 247, 247)))
+                        throw new Exception("Settings background did not follow theme: " + background);
+                    var pageDpi = VisualTreeHelper.GetDpi(window);
+                    var pageBitmap = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth * pageDpi.DpiScaleX),
+                        (int)Math.Ceiling(window.ActualHeight * pageDpi.DpiScaleY), pageDpi.PixelsPerInchX, pageDpi.PixelsPerInchY, PixelFormats.Pbgra32);
+                    pageBitmap.Render(window);
+                    var pageEncoder = new PngBitmapEncoder();
+                    pageEncoder.Frames.Add(BitmapFrame.Create(pageBitmap));
+                    using (var image = File.Create(Path.Combine(AppContext.BaseDirectory, dark ? "appearance-dark.png" : "appearance-light.png")))
+                        pageEncoder.Save(image);
+                    double original = slider.Value;
+                    slider.Value = (slider.Minimum + slider.Maximum) / 2;
+                    await Wait();
+                    var track = (Track)slider.Template.FindName("PART_Track", slider);
+                    var center = track.Thumb.TranslatePoint(new Point(track.Thumb.ActualWidth / 2, 0), track).X;
+                    if (Math.Abs(center - track.ActualWidth / 2) > 2)
+                        throw new Exception($"Slider midpoint mismatch: {center}/{track.ActualWidth}");
+                    double midpoint = slider.Value;
+                    track.Thumb.RaiseEvent(new DragStartedEventArgs(0, 0));
+                    track.Thumb.RaiseEvent(new DragDeltaEventArgs(10, 0));
+                    track.Thumb.RaiseEvent(new DragCompletedEventArgs(10, 0, false));
+                    if (slider.Value <= midpoint) throw new Exception("Slider drag did not change value");
+                    double dragged = slider.Value;
+                    Slider.IncreaseSmall.Execute(null, slider);
+                    if (slider.Value <= dragged) throw new Exception("Slider keyboard command did not change value");
+                    slider.Value = original;
+                    await Wait();
+                }
+                AppThemeHelper.ApplyTheme(false);
+                Console.WriteLine("PASS appearance light/dark, midpoint, drag events and keyboard command");
                 using (var db = SettingDatabase.OpenConnection())
                 using (var cmd = db.CreateCommand())
                 {
