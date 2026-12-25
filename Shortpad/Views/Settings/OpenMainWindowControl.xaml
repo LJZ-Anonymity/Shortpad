@@ -44,8 +44,9 @@
                         <Button HorizontalAlignment="Left" VerticalAlignment="Center" Width="21" Height="17" Click="ClearDIY_ShortcutKeys" Margin="256,0,0,0"/>
                     </Grid>-->
                     <GroupBox Header="键盘弹出选项" Style="{DynamicResource ThemedGroupBox}" Margin="10,85,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-                        <Grid>
-                            <ComboBox x:Name="WindowStartupLocationComboBox" HorizontalAlignment="Left" Margin="95,14,0,0" VerticalAlignment="Top" Width="120" IsReadOnly="True" SelectionChanged="ComboBox_SelectionChanged">
+                        <StackPanel Orientation="Horizontal" Margin="10,10,10,8">
+                            <Label Content="弹出位置：" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="WindowStartupLocationComboBox" MinWidth="132" VerticalAlignment="Center" IsReadOnly="True" SelectionChanged="ComboBox_SelectionChanged">
                                 <ComboBoxItem>
                                     <TextBlock Text="系统默认" Margin="5,0"/>
                                 </ComboBoxItem>
@@ -62,8 +63,7 @@
                                     <TextBlock Text="上次弹出位置" Margin="5,0"/>
                                 </ComboBoxItem>
                             </ComboBox>
-                            <Label Content="弹出位置：" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top"/>
-                        </Grid>
+                        </StackPanel>
                     </GroupBox>
                 </Grid>
             </GroupBox>
