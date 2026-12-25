@@ -5,6 +5,9 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.Logging;
 using Shortpad.Contracts.Mcp;
 using Shortpad.Mcp.Tools;
 using System.Text;
@@ -31,7 +34,19 @@ namespace Shortpad.Mcp
         private IMcpActionService? _actionService;
         private WebApplication? _app;
         public event EventHandler? StatusChanged;
-        private McpServerManager() { }
+        private readonly bool _isolatedTestHost;
+        private McpServerManager(bool isolatedTestHost = false) { _isolatedTestHost = isolatedTestHost; }
+
+        internal static McpServerManager CreateIsolatedTestHost(IMcpActionService service)
+        {
+            var manager = new McpServerManager(true);
+            manager.ConfigureActionService(service);
+            return manager;
+        }
+
+        internal Uri? BoundTestEndpoint => !_isolatedTestHost ? null :
+            _app?.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses
+                .Select(address => new Uri(address.TrimEnd('/') + "/mcp")).SingleOrDefault();
 
         public McpServerStatus Status { get; private set; } = McpServerStatus.Stopped;
 
@@ -53,7 +68,7 @@ namespace Shortpad.Mcp
         public async Task StartAsync(McpServerOptions options, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(options);
-            if (options.Port is < 1024 or > 65535)
+            if ((options.Port is < 1024 or > 65535) && !(_isolatedTestHost && options.Port == 0 && !options.AllowLanAccess))
                 throw new ArgumentOutOfRangeException(nameof(options.Port), "端口号必须在 1024 到 65535 之间。");
 
             // 局域网模式下空令牌等同于完全无鉴权，任何人都能调用动作，因此在服务端硬性拒绝，
@@ -83,6 +98,7 @@ namespace Shortpad.Mcp
                 {
                     var host = options.AllowLanAccess ? "0.0.0.0" : "127.0.0.1";
                     var builder = WebApplication.CreateBuilder();
+                    if (_isolatedTestHost) builder.Logging.ClearProviders();
                     builder.WebHost.UseUrls($"http://{host}:{options.Port}");
 
                     builder.Services.AddSingleton<IMcpActionService>(actionService);

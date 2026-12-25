@@ -8,6 +8,27 @@ namespace Shortpad.Services.Mcp;
     {
         private static readonly object PermissionLock = new();
         private static HashSet<ActionType> _allowed = new();
+        private static Dictionary<string, string> _grants = new(StringComparer.Ordinal);
+
+        internal static void SetGrants(Dictionary<string, string> grants)
+        {
+            lock (PermissionLock) _grants = new(grants, StringComparer.Ordinal);
+        }
+
+        internal static void Revoke(string uid)
+        {
+            lock (PermissionLock) _grants.Remove(uid);
+        }
+
+        internal static bool HasGrant(string uid, string fingerprint)
+        {
+            lock (PermissionLock) return !string.IsNullOrWhiteSpace(uid) &&
+                _grants.TryGetValue(uid, out var allowed) && allowed == fingerprint;
+        }
+
+        internal static bool IsAllowed(ButtonData data) => data.ActionType is { } type &&
+            McpActionConsent.IsSupported(type) && IsAllowed(type) &&
+            HasGrant(data.ActionUid, McpActionConsent.Fingerprint(data));
 
         public static ObservableCollection<McpCallLogItem> RecentCallLogs { get; } = new();
 

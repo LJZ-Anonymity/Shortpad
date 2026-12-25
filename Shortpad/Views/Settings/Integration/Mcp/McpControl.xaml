@@ -240,6 +240,24 @@
                     <Border Style="{StaticResource McpPermissionRow}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource McpLabel}"><Run Text="打开文件或文件夹"/><Run Text="  · 高危" Foreground="{DynamicResource DeleteIconBrush}"/></TextBlock><TextBlock Text="触发配置中的本地路径、窗口或管理员选项。" Style="{StaticResource McpCaption}"/></StackPanel><CheckBox Grid.Column="1" IsChecked="{Binding OpenFileEnabled, Mode=TwoWay}" Tag="打开文件/文件夹" Click="DangerousActionCheckBox_Click" VerticalAlignment="Center" Margin="16,0,2,0" AutomationProperties.Name="允许打开文件或文件夹"/></Grid></Border>
                     <Border Style="{StaticResource McpPermissionRow}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource McpLabel}"><Run Text="打开多个文件"/><Run Text="  · 高危" Foreground="{DynamicResource DeleteIconBrush}"/></TextBlock><TextBlock Text="一次触发多个已配置的本地文件。" Style="{StaticResource McpCaption}"/></StackPanel><CheckBox Grid.Column="1" IsChecked="{Binding OpenFilesEnabled, Mode=TwoWay}" Tag="打开多个文件" Click="DangerousActionCheckBox_Click" VerticalAlignment="Center" Margin="16,0,2,0" AutomationProperties.Name="允许打开多个文件"/></Grid></Border>
                     <Border Style="{StaticResource McpPermissionRow}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource McpLabel}"><Run Text="执行 URI 协议"/><Run Text="  · 高危" Foreground="{DynamicResource DeleteIconBrush}"/></TextBlock><TextBlock Text="调用由外部应用注册的 URI 协议，例如 steam://。" Style="{StaticResource McpCaption}"/></StackPanel><CheckBox Grid.Column="1" IsChecked="{Binding OpenUriEnabled, Mode=TwoWay}" Tag="执行 URI 协议" Click="DangerousActionCheckBox_Click" VerticalAlignment="Center" Margin="16,0,2,0" AutomationProperties.Name="允许执行 URI 协议"/></Grid></Border>
+                    <Expander Style="{StaticResource ChevronExpander}" Header="单动作授权" Margin="0,12,0,0"
+                              Expanded="Consent_Expanded">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Text="同时满足类型开关和单动作授权才可执行。动作内容更改后需要重新授权。" Style="{StaticResource McpCaption}"/>
+                            <Button Content="刷新动作列表" Style="{StaticResource McpButton}" HorizontalAlignment="Left"
+                                    Click="RefreshConsent_Click" Margin="0,6,0,6"/>
+                            <ListBox ItemsSource="{Binding ActionConsents}" MaxHeight="240" Background="Transparent" BorderThickness="0"
+                                     AutomationProperties.Name="单动作授权列表">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding Granted, Mode=OneWay}" Click="Consent_Click" Margin="4,5">
+                                            <TextBlock TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Type, Mode=OneWay}"/></TextBlock>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
 

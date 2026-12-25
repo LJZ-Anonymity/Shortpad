@@ -6,6 +6,16 @@ namespace Shortpad.Database.Core
 {
     public static class ButtonDataHelper
     {
+        private static string ReadActionUid(SQLiteDataReader reader)
+        {
+            try
+            {
+                int index = reader.GetOrdinal("ActionUid");
+                return reader.IsDBNull(index) ? string.Empty : reader.GetString(index);
+            }
+            catch (IndexOutOfRangeException) { return string.Empty; }
+        }
+
         /// <summary>
         /// 从 SQLiteDataReader 中读取数据并构造 ButtonData 对象
         /// </summary>
@@ -24,6 +34,7 @@ namespace Shortpad.Database.Core
 
             return new ButtonData
             {
+                ActionUid = ReadActionUid(reader),
                 ButtonID = reader.IsDBNull(0) ? 0 : reader.GetInt32(0),
                 Title = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
                 Location = reader.IsDBNull(2) ? string.Empty : reader.GetString(2),

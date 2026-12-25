@@ -169,9 +169,13 @@ namespace Shortpad
                 Shortpad.Services.Mcp.McpRuntimeState.SetAllowed(
                     settings.AllowedActionTypes ?? new HashSet<ActionType>());
 
+                Shortpad.Services.Mcp.McpRuntimeState.SetGrants(
+                    await Task.Run(Shortpad.Database.SettingRepositories.McpConsentRepository.Read));
+
                 // 权限判断和日志回调全部指向 McpRuntimeState 静态快照
                 var service = new McpActionService(
                     isActionAllowed: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
+                    isActionGranted: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
                     onCallLogged: Shortpad.Services.Mcp.McpRuntimeState.AddLog);
 
                 McpServerManager.Instance.ConfigureActionService(service);

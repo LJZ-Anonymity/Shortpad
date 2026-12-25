@@ -1119,6 +1119,7 @@ namespace Shortpad.Windows.MainWindows
                     {
                         ButtonData newButtonData = new()
                         {
+                            ActionUid = button.ActionUid,
                             ButtonID = targetSceneData.SceneCount * 100 + button.ButtonID % 100,
                             Title = button.Title,
                             Location = button.Location,

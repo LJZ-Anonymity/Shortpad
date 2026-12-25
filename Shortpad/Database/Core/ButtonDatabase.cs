@@ -61,7 +61,8 @@ namespace Shortpad.Database.Core
                     CreateTime DATETIME,
                     LatestEditTime DATETIME,
                     ActionType TEXT,
-                    UsedTimes INTEGER
+                    UsedTimes INTEGER,
+                    ActionUid TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
                 );";
             using var command = new SQLiteCommand(createTableQuery, connection);
             command.ExecuteNonQuery();
@@ -285,6 +286,7 @@ namespace Shortpad.Database.Core
             var data1 = GetButtonDataByID(buttonID1, tableName1);
             if (data1 == null) return false; // 源格位为空，没有可移动的内容
 
+            if (buttonID1 == buttonID2 && tableName1 == tableName2) return false;
             var data2 = GetButtonDataByID(buttonID2, tableName2);
             bool targetOccupied = data2 != null;
 
@@ -306,6 +308,7 @@ namespace Shortpad.Database.Core
                 UtilityInsertOrReplace(connection, transaction, data2, tableName1);
             }
 
+            if (copy) data1.ActionUid = Guid.NewGuid().ToString("N");
             data1.ButtonID = buttonID2;
             data1.LatestEditTime = DateTime.Now;
             UtilityInsertOrReplace(connection, transaction, data1, tableName2);
@@ -328,10 +331,20 @@ namespace Shortpad.Database.Core
         {
             string quotedTable = QuoteIdentifier(tableName);
             string query = $@"INSERT OR REPLACE INTO {quotedTable}
-                (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes)
+                (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes, ActionUid)
                 VALUES
-                (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes)";
+                (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes, @ActionUid)";
             using var command = new SQLiteCommand(query, connection, transaction);
+            string uid = buttonData.ActionUid;
+            if (string.IsNullOrWhiteSpace(uid))
+            {
+                using var existing = new SQLiteCommand($"SELECT ActionUid FROM {quotedTable} WHERE ButtonID = @id", connection, transaction);
+                existing.Parameters.AddWithValue("@id", buttonData.ButtonID);
+                uid = existing.ExecuteScalar() as string;
+            }
+            if (string.IsNullOrWhiteSpace(uid)) uid = Guid.NewGuid().ToString("N");
+            buttonData.ActionUid = uid;
+            command.Parameters.AddWithValue("@ActionUid", uid);
             command.Parameters.AddWithValue("@ButtonID", buttonData.ButtonID);
             command.Parameters.AddWithValue("@Title", buttonData.Title);
             command.Parameters.AddWithValue("@Location", buttonData.Location);
@@ -374,10 +387,11 @@ namespace Shortpad.Database.Core
             using var transaction = connection.BeginTransaction();
             string quotedTargetTable = QuoteIdentifier(targetTable);
             string query = $@"INSERT INTO {quotedTargetTable} 
-                (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes)
+                (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes, ActionUid)
                 VALUES 
-                (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes)";
+                (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes, @ActionUid)";
             using var command = new SQLiteCommand(query, connection);
+            command.Parameters.AddWithValue("@ActionUid", string.IsNullOrWhiteSpace(buttonData.ActionUid) ? Guid.NewGuid().ToString("N") : buttonData.ActionUid);
             command.Parameters.AddWithValue("@ButtonID", buttonID);
             command.Parameters.AddWithValue("@Title", buttonData.Title);
             command.Parameters.AddWithValue("@Location", buttonData.Location);

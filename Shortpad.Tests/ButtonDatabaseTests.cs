@@ -48,6 +48,25 @@ public sealed class ButtonDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void ActionIdentity_SurvivesEditMoveAndSwap_ButCopyGetsNewIdentity()
+    {
+        using var db = CreateDatabase();
+        Insert(db, 100, "原动作");
+        string original = db.GetButtonDataByID(100, Table).ActionUid;
+        Assert.True(Guid.TryParseExact(original, "N", out _));
+        db.UpdateAction(new ButtonData { ButtonID = 100, Title = "编辑", ActionType = ActionType.OpenFile }, Table);
+        Assert.Equal(original, db.GetButtonDataByID(100, Table).ActionUid);
+        Assert.True(db.ExchangeButtonID(100, Table, 101, Table, copy: true));
+        string copy = db.GetButtonDataByID(101, Table).ActionUid;
+        Assert.NotEqual(original, copy);
+        Assert.True(db.ExchangeButtonID(100, Table, 102, Table, copy: false));
+        Assert.Equal(original, db.GetButtonDataByID(102, Table).ActionUid);
+        Assert.True(db.ExchangeButtonID(102, Table, 101, Table, copy: false));
+        Assert.Equal(original, db.GetButtonDataByID(101, Table).ActionUid);
+        Assert.Equal(copy, db.GetButtonDataByID(102, Table).ActionUid);
+    }
+
+    [Fact]
     public void ExchangeButtonID_SwapsBothSlots_WhenTargetOccupied()
     {
         using var db = CreateDatabase();

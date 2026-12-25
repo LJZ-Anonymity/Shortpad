@@ -1,0 +1,110 @@
+using System.Data.SQLite;
+using System.IO;
+using Shortpad.Contracts.Models;
+using Shortpad.Database.Upgrade.Versions;
+using Shortpad.Services.Mcp;
+using Shortpad.Database.Core;
+using Shortpad.Managers;
+using Shortpad.Helpers.Platform;
+using Xunit;
+
+namespace Shortpad.Tests;
+
+[Collection(SharedDatabaseCollection.Name)]
+public sealed class McpConsentTests
+{
+    [Fact]
+    public async Task RealActionService_RequiresCurrentIndividualConsent()
+    {
+        Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        using var db = new ButtonDatabase();
+        string table = "consenttest_" + Guid.NewGuid().ToString("N");
+        db.CreateButtonTable(table);
+        try
+        {
+            string title = "测试授权" + Guid.NewGuid().ToString("N");
+            using (var connection = db.OpenConnection())
+            using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, ActionType) VALUES (1, @title, 'OpenWebsite')", connection))
+            {
+                cmd.Parameters.AddWithValue("@title", title);
+                cmd.ExecuteNonQuery();
+            }
+            var data = db.GetButtonDataByID(1, table);
+            var grants = new Dictionary<string, string>();
+            int calls = 0;
+            var service = new McpActionService(_ => true, isActionGranted: d =>
+                grants.TryGetValue(d.ActionUid, out var fingerprint) && fingerprint == McpActionConsent.Fingerprint(d),
+                dispatch: (_, _, _) => { calls++; return Task.CompletedTask; });
+            Assert.Empty(service.Search(title));
+            grants[data.ActionUid] = McpActionConsent.Fingerprint(data);
+            string id = Assert.Single(service.Search(title)).ActionId;
+            grants.Clear();
+            Assert.Equal("forbidden", (await service.Run(id, default)).Code);
+            grants[data.ActionUid] = McpActionConsent.Fingerprint(data);
+            Assert.Equal("triggered", (await service.Run(id, default)).Status);
+            data.Data1 = "changed";
+            using (var connection = db.OpenConnection())
+            using (var cmd = new SQLiteCommand($"UPDATE {ButtonDatabase.QuoteIdentifier(table)} SET Data1 = 'changed' WHERE ButtonID = 1", connection))
+                cmd.ExecuteNonQuery();
+            Assert.Equal("stale", (await service.Run(id, default)).Code);
+            Assert.Empty(service.Search(title));
+            Assert.Equal(1, calls);
+        }
+        finally { db.DeleteButtonTable(table); }
+    }
+
+    [Fact]
+    public void Migration_AssignsDistinctIdsAndIsRepeatable()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".db");
+        string connectionString = "Data Source=" + path + ";Pooling=False";
+        SQLiteConnection Open() { var db = new SQLiteConnection(connectionString); db.Open(); return db; }
+        try
+        {
+            using (var db = Open())
+            using (var cmd = new SQLiteCommand("CREATE TABLE common (ButtonID INTEGER PRIMARY KEY, Title TEXT); INSERT INTO common VALUES (1,'a'),(2,'b');", db))
+                cmd.ExecuteNonQuery();
+            UpgradeSchema_3_to_4.Migrate(Open, ["common"]);
+            string[] Read()
+            {
+                using var db = Open();
+                using var cmd = new SQLiteCommand("SELECT ActionUid FROM common ORDER BY ButtonID", db);
+                using var reader = cmd.ExecuteReader();
+                var result = new List<string>();
+                while (reader.Read()) result.Add(reader.GetString(0));
+                return result.ToArray();
+            }
+            var ids = Read();
+            Assert.Equal(2, ids.Distinct().Count());
+            Assert.All(ids, id => Assert.True(Guid.TryParseExact(id, "N", out _)));
+            UpgradeSchema_3_to_4.Migrate(Open, ["common"]);
+            Assert.Equal(ids, Read());
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [Fact]
+    public void Consent_IsDefaultDeniedAndBoundToContentAndType()
+    {
+        var data = new ButtonData { ActionUid = Guid.NewGuid().ToString("N"), Title = "test", ActionType = ActionType.OpenWebsite, Data1 = "a" };
+        McpRuntimeState.SetAllowed([ActionType.OpenWebsite]);
+        McpRuntimeState.SetGrants(new());
+        try
+        {
+            Assert.False(McpRuntimeState.IsAllowed(data));
+            McpRuntimeState.SetGrants(new() { [data.ActionUid] = McpActionConsent.Fingerprint(data) });
+            Assert.True(McpRuntimeState.IsAllowed(data));
+            data.ButtonID++;
+            data.UsedTimes++;
+            Assert.True(McpRuntimeState.IsAllowed(data));
+            data.Data1 = "b";
+            Assert.False(McpRuntimeState.IsAllowed(data));
+            data.Data1 = "a";
+            data.ActionUid = Guid.NewGuid().ToString("N");
+            Assert.False(McpRuntimeState.IsAllowed(data));
+            data.ActionType = ActionType.LoadExtension;
+            Assert.False(McpRuntimeState.IsAllowed(data));
+        }
+        finally { McpRuntimeState.SetGrants(new()); McpRuntimeState.SetAllowed([]); }
+    }
+}

@@ -5,6 +5,7 @@
     /// </summary>
     public class ButtonData
     {
+        public string ActionUid { get; set; } = string.Empty; // 持久动作身份，复制时重新生成
         public int ButtonID { get; set; } // 动作ID，通常为Button的名称
         public string Title { get; set; } = string.Empty; // 动作名称
         public string Location { get; set; } = string.Empty; // 位置

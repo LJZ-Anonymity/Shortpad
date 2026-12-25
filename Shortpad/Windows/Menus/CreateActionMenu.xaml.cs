@@ -355,6 +355,7 @@ namespace Shortpad.Windows.Menus
 
             ButtonData buttonData1 = new()
             {
+                ActionUid = command.CommandType == InternalCommandType.CutAction ? buttonData.ActionUid : Guid.NewGuid().ToString("N"),
                 ButtonID = ButtonID,
                 Title = buttonData.Title,
                 Location = buttonData.Location,

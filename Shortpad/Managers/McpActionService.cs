@@ -1,6 +1,7 @@
 ﻿using Shortpad.Contracts.Models;
 using Shortpad.Contracts.Mcp;
 using Shortpad.Database.Core;
+using Shortpad.Services.Mcp;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -11,15 +12,21 @@ namespace Shortpad.Managers
         private readonly ButtonDatabase _db = new();
         private readonly Func<ActionType, bool>? _isActionAllowed;
         private readonly Action<string, string, string>? _onCallLogged;
+        private readonly Func<ButtonData, bool> _isActionGranted;
+        private readonly Func<ButtonData, string, CancellationToken, Task>? _dispatch;
         private readonly McpSearchSession _session;
 
         private static readonly char[] WordSeparators = { ' ', '\t', '-', '_', '.', '(', ')', '[', ']', '+', '/', '\\' };
 
         public McpActionService(
             Func<ActionType, bool>? isActionAllowed = null,
-            Action<string, string, string>? onCallLogged = null)
+            Action<string, string, string>? onCallLogged = null,
+            Func<ButtonData, bool>? isActionGranted = null,
+            Func<ButtonData, string, CancellationToken, Task>? dispatch = null)
         {
             _isActionAllowed = isActionAllowed;
+            _isActionGranted = isActionGranted ?? (_ => false);
+            _dispatch = dispatch;
             _onCallLogged = onCallLogged;
             _session = new McpSearchSession(
                 () => _db.GetAllButtons().Where(x => x.Data.ActionType.HasValue)
@@ -29,7 +36,7 @@ namespace Shortpad.Managers
         }
 
         private bool Allowed(ActionType type) => !IsBlockedActionType(type) &&
-            (_isActionAllowed?.Invoke(type) ?? true);
+            (_isActionAllowed?.Invoke(type) ?? false);
 
         private McpActionSnapshot Snapshot(ButtonData data, string table)
         {
@@ -37,11 +44,11 @@ namespace Shortpad.Managers
             // Usage counters change on execution and are not part of action identity.
             var bytes = JsonSerializer.SerializeToUtf8Bytes(new
             {
-                data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1,
+                data.ActionUid, data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1,
                 data.Data2, data.Data3, data.Description, data.CreateTime, data.LatestEditTime, type, table
             });
             return new(new ActionInfo(data.ButtonID, data.Title, table, type),
-                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type));
+                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) && _isActionGranted(data));
         }
 
         private McpActionSnapshot? ReadSnapshot(int id, string table)
@@ -62,9 +69,25 @@ namespace Shortpad.Managers
             if (current.Fingerprint != expected.Fingerprint) return new("failed", "stale", "动作已更改。");
             if (!current.Allowed) return new("failed", "forbidden", "动作未获准执行。");
             ct.ThrowIfCancellationRequested();
-            await new ActionManager().DoActionAsync(data, info.TableName);
+            if (_dispatch != null) await _dispatch(data, info.TableName, ct);
+            else await new ActionManager().DoActionAsync(data, info.TableName);
             _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
             return new("triggered", "ok", "已触发动作。");
+        }
+
+        internal static IReadOnlyList<McpConsentItem> ListConsentItems()
+        {
+            using var db = new ButtonDatabase();
+            var rows = db.GetAllButtons().Where(x => x.Data.ActionType is { } type &&
+                McpActionConsent.IsSupported(type) && Guid.TryParseExact(x.Data.ActionUid, "N", out _)).ToArray();
+            var unique = rows.GroupBy(x => x.Data.ActionUid, StringComparer.Ordinal)
+                .Where(g => g.Count() == 1).Select(g => g.Single().Data);
+            return unique.Select(data =>
+            {
+                string fingerprint = McpActionConsent.Fingerprint(data);
+                return new McpConsentItem(data.ActionUid, fingerprint, data.Title, data.ActionType!.Value,
+                    McpRuntimeState.HasGrant(data.ActionUid, fingerprint));
+            }).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
 
         public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8) => _session.Search(query, limit);
@@ -165,7 +188,7 @@ namespace Shortpad.Managers
                 return new ActionRunResult(false, $"动作类型 '{actionType}' 不允许通过 MCP 执行。");
             }
 
-            if (_isActionAllowed is not null && !_isActionAllowed(actionType))
+            if (!Allowed(actionType) || !_isActionGranted(data))
             {
                 _onCallLogged?.Invoke(data.Title, "拦截", $"动作类型 '{actionType}' 未在设置中启用");
                 return new ActionRunResult(false, $"动作类型 '{actionType}' 当前未在 MCP 设置中启用。");

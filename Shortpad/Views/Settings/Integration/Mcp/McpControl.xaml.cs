@@ -109,6 +109,27 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             _syncingToken = false;
         }
 
+        private void Consent_Expanded(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
+        private void RefreshConsent_Click(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
+
+        private void Consent_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel == null || sender is not CheckBox box ||
+                box.DataContext is not Shortpad.Services.Mcp.McpConsentItem item) return;
+            bool enable = box.IsChecked == true;
+            if (enable && MessageBox.Show($"允许 AI 触发“{item.Name}”吗？", "确认单动作授权",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                return;
+            }
+            if (!_viewModel.SetActionConsent(item, enable))
+            {
+                box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, item.Granted);
+                _viewModel.RefreshActionConsents();
+            }
+        }
+
         private void DangerousActionCheckBox_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not CheckBox { IsChecked: true } checkBox) return;

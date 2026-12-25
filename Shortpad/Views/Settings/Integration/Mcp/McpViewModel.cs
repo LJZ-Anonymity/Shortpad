@@ -53,6 +53,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             // 权限回调与日志回调全部转发到 McpRuntimeState（静态），不再依赖本 VM 实例
             var actionService = new McpActionService(
                 isActionAllowed: McpRuntimeState.IsAllowed,
+                isActionGranted: McpRuntimeState.IsAllowed,
                 onCallLogged: McpRuntimeState.AddLog);
 
             _serverManager = McpServerManager.Instance;
@@ -390,6 +391,35 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             }
         }
 
+        internal ObservableCollection<McpConsentItem> ConsentItems { get; } = new();
+        public ObservableCollection<McpConsentItem> ActionConsents => ConsentItems;
+
+        public void RefreshActionConsents()
+        {
+            try
+            {
+                var items = McpActionService.ListConsentItems();
+                ConsentItems.Clear();
+                foreach (var item in items) ConsentItems.Add(item);
+            }
+            catch { LastError = "读取单动作权限失败。"; }
+        }
+
+        public bool SetActionConsent(McpConsentItem item, bool enabled)
+        {
+            try
+            {
+                if (enabled && !McpActionService.ListConsentItems().Any(x =>
+                    x.Uid == item.Uid && x.Fingerprint == item.Fingerprint)) return false;
+                if (!enabled) McpRuntimeState.Revoke(item.Uid);
+                McpConsentRepository.Set(item.Uid, enabled ? item.Fingerprint : null);
+                McpRuntimeState.SetGrants(McpConsentRepository.Read());
+                RefreshActionConsents();
+                return true;
+            }
+            catch { LastError = "保存单动作权限失败。"; return false; }
+        }
+
         public ObservableCollection<McpCallLogItem> RecentCallLogs => McpRuntimeState.RecentCallLogs;
 
         #endregion
@@ -700,7 +730,11 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             OnPropertyChanged(nameof(OpenUwpAppEnabled));
             OnPropertyChanged(nameof(OpenUriEnabled));
 
+            McpRuntimeState.SetGrants(new());
+            try { McpConsentRepository.Clear(); }
+            catch { LastError = "清除单动作权限失败，请检查设置数据库。"; }
             OnPermissionChanged();
+            RefreshActionConsents();
         }
 
         private void GenerateRandomToken()

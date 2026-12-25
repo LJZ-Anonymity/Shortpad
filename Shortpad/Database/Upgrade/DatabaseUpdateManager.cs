@@ -28,7 +28,8 @@ namespace Shortpad.Database.Upgrade
             {
                 // 初始化所有从低到高的结构升级步骤
                 new UpgradeSchema_1_to_2(),
-                new UpgradeSchema_2_to_3()
+                new UpgradeSchema_2_to_3(),
+                new UpgradeSchema_3_to_4()
             }; // 升级步骤列表
 
             // 计算当前最新结构版本号
