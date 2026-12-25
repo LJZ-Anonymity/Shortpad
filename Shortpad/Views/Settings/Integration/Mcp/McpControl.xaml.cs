@@ -5,7 +5,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using System.Windows;
 
-namespace Shortpad.UserControls.SettingWindow.AuxiliaryFunctions
+namespace Shortpad.Views.Settings.Integration.Mcp
 {
     public partial class McpControl : UserControl
     {

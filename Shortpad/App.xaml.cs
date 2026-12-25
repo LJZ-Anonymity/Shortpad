@@ -166,13 +166,13 @@ namespace Shortpad
                 var settings = await Task.Run(McpSettingsRepository.GetSettings);
 
                 // 从数据库读取后，立即初始化运行时权限快照
-                Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.SetAllowed(
+                Shortpad.Services.Mcp.McpRuntimeState.SetAllowed(
                     settings.AllowedActionTypes ?? new HashSet<ActionType>());
 
                 // 权限判断和日志回调全部指向 McpRuntimeState 静态快照
                 var service = new McpActionService(
-                    isActionAllowed: Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.IsAllowed,
-                    onCallLogged: Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpRuntimeState.AddLog);
+                    isActionAllowed: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
+                    onCallLogged: Shortpad.Services.Mcp.McpRuntimeState.AddLog);
 
                 McpServerManager.Instance.ConfigureActionService(service);
 

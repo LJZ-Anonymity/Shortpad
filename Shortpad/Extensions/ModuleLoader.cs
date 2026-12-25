@@ -782,7 +782,7 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 退出码约定与 ExtensionHost/Program.cs 保持一致。
+        /// 退出码约定与 Shortpad.ExtensionHost/Program.cs 保持一致。
         /// </summary>
         private static string DescribeExitCode(int exitCode) => exitCode switch
         {
@@ -1044,8 +1044,8 @@ namespace Shortpad.Extensions
             string baseDir = AppContext.BaseDirectory;
             string[] debugBinRoots =
             {
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\ExtensionHost\bin\Debug")),
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\ExtensionHost\bin\Debug")),
+                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\Shortpad.ExtensionHost\bin\Debug")),
+                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\Shortpad.ExtensionHost\bin\Debug")),
             };
 
             string? best = null;

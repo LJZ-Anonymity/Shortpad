@@ -75,7 +75,7 @@
 5. 锁定时回到 `CommonState` 对应场景；鼠标在任务栏/桌面/普通窗口上分别使用对应场景类型；全屏或黑名单前台不得弹出主窗口。
 6. 动作页管理窗口与主窗口的按钮刷新必须与数据库变更同步，不依赖轮询计时器。
 
-自动化：`TestButtonHoverTests` 固定悬停状态与卸载复位；全局钩子、完整键盘/鼠标组合和真实焦点行为没有自动化，需要在目标机器人工验收。相关入口在 [App.xaml.cs](../../Shortpad/App.xaml.cs) 与 [OpenMainWindowGrid.xaml.cs](../../Shortpad/UserControls/SettingWindow/BasicSettings/OpenMainWindowGrid.xaml.cs)。
+自动化：`TestButtonHoverTests` 固定悬停状态与卸载复位；全局钩子、完整键盘/鼠标组合和真实焦点行为没有自动化，需要在目标机器人工验收。相关入口在 [App.xaml.cs](../../Shortpad/App.xaml.cs) 与 [OpenMainWindowControl.xaml.cs](../../Shortpad/Views/Settings/OpenMainWindowControl.xaml.cs)。
 
 ## 6. 设置窗口、主题与字体
 

@@ -17,7 +17,7 @@ using System.Windows;
 using System.Text;
 using System.IO;
 
-namespace Shortpad.UserControls.SettingWindow.BasicSettings
+namespace Shortpad.Views.Settings
 {
     public partial class AboutShortpadControl : UserControl
     {

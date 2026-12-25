@@ -1,7 +1,7 @@
 <UserControl
     xmlns:colorpicker="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
-    xmlns:local="clr-namespace:Shortpad.UserControls.SettingWindow.BasicSettings"
-    x:Class="Shortpad.UserControls.SettingWindow.BasicSettings.AppearanceControl"
+    xmlns:local="clr-namespace:Shortpad.Views.Settings"
+    x:Class="Shortpad.Views.Settings.AppearanceControl"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

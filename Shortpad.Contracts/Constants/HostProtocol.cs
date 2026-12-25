@@ -8,7 +8,7 @@ namespace Shortpad.Contracts.Constants
         public const int Version = 4;
 
         public const string PipePrefix = "Shortpad-ext-";
-        public const string HostExecutableName = "ExtensionHost.exe";
+        public const string HostExecutableName = "Shortpad.ExtensionHost.exe";
 
         // 统一错误码（宿主端与客户端共用）
         public const string ErrorVersionMismatch = "ERR_VERSION_MISMATCH";

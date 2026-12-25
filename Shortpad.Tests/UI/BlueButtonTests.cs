@@ -105,7 +105,7 @@ public sealed class BlueButtonTests
             resources.MergedDictionaries.Add(dictionary);
             try
             {
-                var control = new Shortpad.UserControls.SettingWindow.AuxiliaryFunctions.McpControl();
+                var control = new Shortpad.Views.Settings.Integration.Mcp.McpControl();
                 var button = Assert.IsType<Button>(control.FindName("TestConnectionButton"));
                 button.ApplyTemplate();
                 button.Measure(new Size(120, 40));

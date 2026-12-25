@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using Xunit;
+using Shortpad.Contracts.Constants;
 
 namespace Shortpad.Tests;
 
@@ -13,14 +14,17 @@ public class ExtensionHostProcessTests
 {
     private static string? FindHostExecutable()
     {
+        string bundled = Path.Combine(AppContext.BaseDirectory, HostProtocol.HostExecutableName);
+        if (File.Exists(bundled)) return bundled;
+
         // 从测试输出目录向上找到仓库根，再定位 Release/Debug 下的宿主
         string? dir = AppContext.BaseDirectory;
         for (int i = 0; i < 6 && dir is not null; i++)
         {
             foreach (string config in new[] { "Release", "Debug" })
             {
-                string candidate = Path.Combine(dir, "ExtensionHost", "bin", config,
-                    "net10.0-windows10.0.17763.0", "ExtensionHost.exe");
+                string candidate = Path.Combine(dir, "Shortpad.ExtensionHost", "bin", config,
+                    "net10.0-windows10.0.17763.0", HostProtocol.HostExecutableName);
                 if (File.Exists(candidate)) return candidate;
             }
             dir = Directory.GetParent(dir)?.FullName;
@@ -32,7 +36,7 @@ public class ExtensionHostProcessTests
     private static (int ExitCode, string Output) Run(params string[] args)
     {
         string exe = FindHostExecutable()
-            ?? throw new InvalidOperationException("未找到 ExtensionHost.exe，请先构建解决方案。");
+            ?? throw new InvalidOperationException("未找到 Shortpad.ExtensionHost.exe，请先构建解决方案。");
 
         var psi = new ProcessStartInfo(exe)
         {

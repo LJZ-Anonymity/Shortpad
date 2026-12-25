@@ -42,11 +42,11 @@
 	</PropertyGroup>
 
 	<PropertyGroup>
-		<ExtensionHostOutputDir>$(MSBuildThisFileDirectory)..\ExtensionHost\bin\$(Configuration)\$(TargetFramework)\</ExtensionHostOutputDir>
+		<ExtensionHostOutputDir>$(MSBuildThisFileDirectory)..\Shortpad.ExtensionHost\bin\$(Configuration)\$(TargetFramework)\</ExtensionHostOutputDir>
 	</PropertyGroup>
 
 	<Target Name="CopyHostAfterBuild" AfterTargets="Build">
-		<MSBuild Projects="$(MSBuildThisFileDirectory)..\ExtensionHost\ExtensionHost.csproj"
+		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.ExtensionHost\Shortpad.ExtensionHost.csproj"
 		         Targets="Build"
 		         Properties="Configuration=$(Configuration)" />
 		<ItemGroup>
@@ -58,7 +58,7 @@
 	</Target>
 
 	<Target Name="CopyHostAfterPublish" AfterTargets="Publish">
-		<MSBuild Projects="$(MSBuildThisFileDirectory)..\ExtensionHost\ExtensionHost.csproj"
+		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.ExtensionHost\Shortpad.ExtensionHost.csproj"
 		         Targets="Build"
 		         Properties="Configuration=$(Configuration)" />
 		<ItemGroup>

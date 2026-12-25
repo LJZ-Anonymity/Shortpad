@@ -27,7 +27,7 @@ using System.Text;
 using ImageMagick;
 using System.IO;
 
-namespace Shortpad.UserControls.SettingWindow.BasicSettings
+namespace Shortpad.Views.Settings
 {
     public partial class AppearanceControl : UserControl, INotifyPropertyChanged
     {

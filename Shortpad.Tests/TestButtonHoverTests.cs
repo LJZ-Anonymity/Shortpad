@@ -1,5 +1,5 @@
 using Shortpad.Helpers.UI;
-using Shortpad.UserControls.SettingWindow.BasicSettings;
+using Shortpad.Views.Settings;
 using Shortpad.Windows.MainWindows;
 using System.Windows;
 using System.Windows.Controls;

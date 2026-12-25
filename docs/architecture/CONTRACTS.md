@@ -9,7 +9,7 @@
 | 参与者 | 位置 | 通信方式 |
 | --- | --- | --- |
 | 主程序 | `Shortpad` | 命名管道 `Shortpad-ext-<Id>`，逐行 JSON |
-| 扩展宿主 | `ExtensionHost` | 同上 |
+| 扩展宿主 | `Shortpad.ExtensionHost` | 同上 |
 | MCP 客户端 | `Shortpad.Mcp` | 仅通过主程序提供的动作服务 |
 
 协议常量统一定义在 `Shortpad.Contracts/Constants/HostProtocol.cs`。

@@ -1,6 +1,6 @@
-using Shortpad.UserControls.SettingWindow.AuxiliaryFunctions;
-using Shortpad.UserControls.SettingWindow.BasicSettings;
-using Shortpad.UserControls.SettingWindow.Tools;
+using Shortpad.Views.Settings.Integration.Mcp;
+using Shortpad.Views.Settings;
+using Shortpad.Views.Settings.Integration.Extensions;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;

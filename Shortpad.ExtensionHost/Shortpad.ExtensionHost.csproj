@@ -6,8 +6,8 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<UseWPF>true</UseWPF>
-		<AssemblyName>ExtensionHost</AssemblyName>
-		<RootNamespace>ExtensionHost</RootNamespace>
+		<AssemblyName>Shortpad.ExtensionHost</AssemblyName>
+		<RootNamespace>Shortpad.ExtensionHost</RootNamespace>
 	</PropertyGroup>
 
 	<ItemGroup>

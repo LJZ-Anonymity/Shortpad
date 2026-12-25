@@ -13,6 +13,8 @@ using System.Windows;
 using System.Text;
 using System.IO;
 
+namespace Shortpad.ExtensionHost;
+
 internal static class Program
 {
     private static readonly TimeSpan ConnectionWaitTimeout = TimeSpan.FromSeconds(15); // 链接超时时长

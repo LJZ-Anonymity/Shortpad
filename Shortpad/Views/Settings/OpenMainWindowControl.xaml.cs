@@ -8,7 +8,7 @@ using System.Windows.Input;
 using Shortpad.Managers;
 using System.Windows;
 
-namespace Shortpad.UserControls.SettingWindow.BasicSettings
+namespace Shortpad.Views.Settings
 {
     public partial class OpenMainWindowControl : UserControl
     {

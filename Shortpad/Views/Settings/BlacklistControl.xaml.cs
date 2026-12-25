@@ -21,7 +21,7 @@ using Shortpad.Managers;
 using System.Windows;
 using System.IO;
 
-namespace Shortpad.UserControls.SettingWindow.BasicSettings
+namespace Shortpad.Views.Settings
 {
     public partial class BlacklistControl : UserControl
     {
