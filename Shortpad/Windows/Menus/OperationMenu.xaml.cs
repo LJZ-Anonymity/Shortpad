@@ -1,4 +1,4 @@
-using Shortpad.Windows.FloatingWindows;
+﻿using Shortpad.Windows.FloatingWindows;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.ToolWindows;
@@ -51,13 +51,11 @@ namespace Shortpad.Windows.Menus
         public OperationMenu(int buttonID, string tableName, Window window = null)
         {
             InitializeComponent(); // 初始化窗口
-            ChildGrid.Visibility = Visibility.Collapsed; // 隐藏悬浮子菜单
-            FirstChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-            SecondChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
             ButtonID = buttonID; // 设置当前按钮
             TableName = tableName; // 设置表名
             FatherWindow = window; // 设置父窗口
             InitializeMenu(); // 初始化菜单
+            InitializeSubmenus();
         }
 
         // 重写基类的窗口加载方法
@@ -65,32 +63,6 @@ namespace Shortpad.Windows.Menus
         {
             base.OnWindowLoaded(sender, e); // 调用基类方法处理动画
             base.SetWindowPositionNearMouse(); // 设置窗口位置
-            Dispatcher.BeginInvoke(new Action(SetChidGridsMargin), DispatcherPriority.Loaded);
-        }
-
-        // 设置子菜单位置
-        private void SetChidGridsMargin()
-        {
-            // 使用PointToScreen获取屏幕坐标，然后转换为相对于窗口的坐标
-            Point windowScreen = base.PointToScreen(new Point(0, 0));
-            if (FatherWindow is not FloatingActionWindow)
-            {
-                Point suspendActionScreen = SuspendAction.PointToScreen(new Point(0, 0));
-                Point floatActionButtonScreen = FloatActionButton.PointToScreen(new Point(0, 0));
-                Point suspendAction = new Point(suspendActionScreen.X - windowScreen.X, suspendActionScreen.Y - windowScreen.Y);
-                Point floatActionButton = new Point(floatActionButtonScreen.X - windowScreen.X, floatActionButtonScreen.Y - windowScreen.Y);
-                double deltaY1 = suspendAction.Y - floatActionButton.Y;
-                ChiildGrid1.Margin = new Thickness(219, 91 + deltaY1, 0, 0); // 设置子菜单位置
-            }
-
-            // 获取按钮的绝对位置
-            Point otherFunctionScreen = OtherFunction.PointToScreen(new Point(0, 0));
-            Point exportActionScreen = ExportAction.PointToScreen(new Point(0, 0));
-
-            Point otherFunctionPoint = new Point(otherFunctionScreen.X - windowScreen.X, otherFunctionScreen.Y - windowScreen.Y);
-            Point exportActionPoint = new Point(exportActionScreen.X - windowScreen.X, exportActionScreen.Y - windowScreen.Y);
-            double deltaY2 = otherFunctionPoint.Y - exportActionPoint.Y;
-            ChiildGrid2.Margin = new Thickness(219, 235 + deltaY2, 0, 0); // 设置子菜单位置
         }
 
         // 初始化菜单
@@ -126,7 +98,6 @@ namespace Shortpad.Windows.Menus
                 buttonData.ActionType != ActionType.LoadExtension)
             {
                 MainStackPanel.Children.Remove(OpenLocation); // 移除打开文件或文件夹按钮
-                MainGrid.Height -= 25;
             }
         }
 
@@ -136,7 +107,6 @@ namespace Shortpad.Windows.Menus
             if (!Clipboard.ContainsImage()) // 剪贴板不包含图像
             {
                 MainStackPanel.Children.Remove(PasteIcon); // 移除粘贴图标按钮
-                MainGrid.Height -= 25; // 设置网格高度
             }
         }
 
@@ -165,7 +135,6 @@ namespace Shortpad.Windows.Menus
             MainStackPanel.Children.Remove(CloseFloatButton); // 移除关闭浮动按钮
             MainStackPanel.Children.Remove(Rectangle1); // 移除分割线
             EditeInformation.Margin = new Thickness(0, 5, 0, 0); // 调整编辑信息按钮位置
-            MainGrid.Height -= 32; // 设置网格高度
         }
 
         /// <summary>
@@ -194,7 +163,6 @@ namespace Shortpad.Windows.Menus
 
             // 调整CloseFloatButton的位置和MainGrid的高度
             CloseFloatButton.Margin = new Thickness(0, 5, 0, 5);
-            MainGrid.Height = 35;
         }
 
         /// <summary>
@@ -205,7 +173,6 @@ namespace Shortpad.Windows.Menus
             MainStackPanel.Children.Remove(CloseFloatButton); // 移除关闭浮动按钮
             MainStackPanel.Children.Remove(Rectangle1); // 移除分割线
             EditeInformation.Margin = new Thickness(0, 5, 0, 0); // 调整编辑信息按钮位置
-            MainGrid.Height -= 32; // 设置网格高度
         }
 
         /// <summary>
@@ -215,7 +182,6 @@ namespace Shortpad.Windows.Menus
         {
             MainStackPanel.Children.Remove(SuspendAction); // 移除悬浮动按钮
             MainStackPanel.Children.Remove(Rectangle2); // 移除分割线
-            MainGrid.Height -= 32; // 设置网格高度
         }
 
         /// <summary>
@@ -851,74 +817,35 @@ namespace Shortpad.Windows.Menus
         // 重写基类的失焦处理方法
         protected override void HandleDeactivated()
         {
+            _submenus?.CloseAll();
             if (!close) return;
             WindowHelper.SetMainWindowFocused();
             base.HandleDeactivated();
         }
 
-        // 鼠标移入显示子菜单
-        private void SuspendAction_MouseEnter(object sender, MouseEventArgs e)
-        {
-            ChildGrid.Visibility = Visibility.Visible; // 显示子菜单
-        }
+        private OperationSubmenuController? _submenus;
+        private void Submenu_Enter(object sender, MouseEventArgs e) => _submenus?.Open(sender as Button, false);
+        private void Submenu_Leave(object sender, MouseEventArgs e) => _submenus?.ScheduleClose();
+        private void Submenu_Click(object sender, RoutedEventArgs e) => _submenus?.Open(sender as Button, true);
 
-        // 鼠标移出关闭子菜单
-        private void SuspendAction_MouseLeave(object sender, MouseEventArgs e)
+        private void InitializeSubmenus()
         {
-            if (ChildGrid.IsMouseOver) return;
-            ChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-        }
-
-        // 鼠标移出关闭子菜单
-        private void ChildGrid_MouseLeave(object sender, MouseEventArgs e)
-        {
-            if (!MainGrid.IsMouseOver && !ChildGrid.IsMouseOver && !OtherFunction.IsMouseOver)
-            {
-                ChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-            }
-        }
-
-        // 鼠标移入显示子菜单
-        private void OtherFunction_MouseEnter(object sender, MouseEventArgs e)
-        {
-            FirstChildGrid.Visibility = Visibility.Visible; // 显示子菜单
-        }
-
-        // 鼠标移出关闭子菜单
-        private void OtherFunction_MouseLeave(object sender, MouseEventArgs e)
-        {
-            if (FirstChildGrid.IsMouseOver) return;
-            FirstChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-        }
-
-        // 鼠标移入显示子菜单
-        private void CopyActionInfo_MouseEnter(object sender, MouseEventArgs e)
-        {
-            SecondChildGrid.Visibility = Visibility.Visible; // 显示子菜单
-        }
-
-        // 鼠标移出关闭子菜单
-        private void CopyActionInfo_MouseLeave(object sender, MouseEventArgs e)
-        {
-            if (!SecondChildGrid.IsMouseOver)
-            {
-                SecondChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-            }
-        }
-
-        // 鼠标移出关闭子菜单
-        private void SecondChildGrid_MouseLeave(object sender, MouseEventArgs e)
-        {
-            SecondChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-        }
-
-        // 鼠标移出关闭子菜单
-        private void FirstChildGrid_MouseLeave(object sender, MouseEventArgs e)
-        {
-            if (!MainGrid.IsMouseOver && !SecondChildGrid.IsMouseOver && !OtherFunction.IsMouseOver)
-            {
-                FirstChildGrid.Visibility = Visibility.Collapsed; // 隐藏子菜单
-            }
+            _submenus = new OperationSubmenuController();
+            _submenus.Register(SuspendAction,
+            [
+                new("悬浮此动作", Shortpad.UI.Media.LucideIcons.SquareChevronUp, FloatActionButton_Click),
+                new("悬浮动作页", Shortpad.UI.Media.LucideIcons.CircleChevronUp, FloatActionPageButton_Click)
+            ]);
+            _submenus.Register(OtherFunction,
+            [
+                new("导出动作", Shortpad.UI.Media.LucideIcons.File, ExportAction_Click),
+                new("查看信息", Shortpad.UI.Media.LucideIcons.Info, CheckImformation_Click),
+                new("复制", Shortpad.UI.Media.LucideIcons.Files, null,
+                [
+                    new("动作ID", Shortpad.UI.Media.LucideIcons.File, CopyActionID_Click),
+                    new("动作名称", Shortpad.UI.Media.LucideIcons.File, CopyActionName_Click)
+                ])
+            ]);
         }
 
         #endregion
@@ -928,6 +855,7 @@ namespace Shortpad.Windows.Menus
         // 关闭窗口前释放资源
         protected override void OnClosed(EventArgs e)
         {
+            _submenus?.Dispose();
             actionManager.Dispose();
             close = false; // 设置关闭标识符，避免已关闭后的延迟失焦回调再次处理
 

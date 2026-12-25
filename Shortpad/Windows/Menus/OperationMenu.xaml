@@ -1,4 +1,4 @@
-<local:BaseMenuWindow 
+﻿<local:BaseMenuWindow
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -15,11 +15,10 @@
     Background="{x:Null}"
     WindowStyle="None"
     Topmost="True"
-    Height="451"
-    Width="784"
+    SizeToContent="WidthAndHeight"
 >
     <Grid>
-        <Grid x:Name="MainGrid" Height="255" Width="204" Margin="15,13,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Grid x:Name="MainGrid" Width="204" Margin="15,13,15,15" HorizontalAlignment="Left" VerticalAlignment="Top">
             <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="5">
                 <Border.Effect>
                     <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="30" RenderingBias="Quality" ShadowDepth="1"/>
@@ -47,7 +46,7 @@
                         </Grid>
                     </Button>
                     <Rectangle x:Name="Rectangle2" Height="1" Fill="{DynamicResource SliderBrush}" Width="204" Margin="0,3"/>
-                    <Button x:Name="SuspendAction" Style="{StaticResource MenuButton}" ToolTip="悬浮动作" MouseEnter="SuspendAction_MouseEnter" MouseLeave="SuspendAction_MouseLeave">
+                    <Button x:Name="SuspendAction" Click="Submenu_Click" Style="{StaticResource MenuButton}" ToolTip="悬浮动作" MouseEnter="Submenu_Enter" MouseLeave="Submenu_Leave">
                         <Grid>
                             <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="悬浮"/>
@@ -85,7 +84,7 @@
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="粘贴图标"/>
                         </Grid>
                     </Button>
-                    <Button x:Name="OtherFunction" ToolTip="其它功能" Style="{StaticResource MenuButton}" MouseEnter="OtherFunction_MouseEnter" MouseLeave="OtherFunction_MouseLeave">
+                    <Button x:Name="OtherFunction" Click="Submenu_Click" ToolTip="其它功能" Style="{StaticResource MenuButton}" MouseEnter="Submenu_Enter" MouseLeave="Submenu_Leave">
                         <Grid>
                             <ui:IconImage Source="{x:Static icons:LucideIcons.Info}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="信息"/>
@@ -99,102 +98,6 @@
                     </Button>
                 </StackPanel>
             </Border>
-        </Grid>
-        <Grid x:Name="ChiildGrid1" Margin="219,79,0,0">
-            <Grid x:Name="ChildGrid" Margin="0" HorizontalAlignment="Left" VerticalAlignment="Top" MouseLeave="ChildGrid_MouseLeave">
-                <!-- 窗口阴影 -->
-                <Border CornerRadius="3" Background="{DynamicResource WindowBackgroundBrush}" Margin="5">
-                    <Border.Effect>
-                        <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="30" RenderingBias="Quality" ShadowDepth="1"/>
-                    </Border.Effect>
-                </Border>
-                <Border CornerRadius="3" Width="150" Background="{DynamicResource PopupSurfaceBrush}">
-                    <StackPanel>
-                        <Button x:Name="FloatActionButton" Style="{StaticResource MenuButton}" Margin="0,3,0,0" Click="FloatActionButton_Click">
-                            <Button.ToolTip>
-                                <StackPanel>
-                                    <TextBlock Text="将动作悬浮在桌面方便随身点击"/>
-                                    <!--<TextBlock Text="【面板窗口快速触发方式】右键拖拽 或Alt+左键拖拽悬浮。"/>-->
-                                </StackPanel>
-                            </Button.ToolTip>
-                            <Grid>
-                                <ui:IconImage Source="{x:Static icons:LucideIcons.SquareChevronUp}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="悬浮此动作"/>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="FloatActionPageButton" Margin="0,0,0,3" Style="{StaticResource MenuButton}" Click="FloatActionPageButton_Click">
-                            <Button.ToolTip>
-                                <StackPanel>
-                                    <TextBlock Text="悬浮动作所在动作页"/>
-                                    <!--<TextBlock Text="【面板窗口快速触发方式】Ctrl+右键点击动作页。"/>-->
-                                </StackPanel>
-                            </Button.ToolTip>
-                            <Grid>
-                                <ui:IconImage Source="{x:Static icons:LucideIcons.CircleChevronUp}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="悬浮动作页"/>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-                </Border>
-            </Grid>
-        </Grid>
-
-        <Grid x:Name="ChiildGrid2" Margin="219,211,0,0">
-            <Grid x:Name="FirstChildGrid" Margin="0" MouseLeave="FirstChildGrid_MouseLeave" VerticalAlignment="Top" HorizontalAlignment="Left">
-                <!-- 窗口阴影 -->
-                <Border CornerRadius="3" Background="{DynamicResource WindowBackgroundBrush}" Margin="5">
-                    <Border.Effect>
-                        <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="30" RenderingBias="Quality" ShadowDepth="1"/>
-                    </Border.Effect>
-                </Border>
-                <Border CornerRadius="3" Background="{DynamicResource PopupSurfaceBrush}">
-                    <StackPanel>
-                        <Button x:Name="ExportAction" Style="{StaticResource MenuButton}" ToolTip="导出动作定义到文件" Margin="0,3" Click="ExportAction_Click">
-                            <Grid>
-                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="导出动作"/>
-                            </Grid>
-                        </Button>
-                        <Rectangle Height="1" Fill="{DynamicResource SliderBrush}" Width="130"/>
-                        <Button x:Name="CheckImformation" Style="{StaticResource MenuButton}" ToolTip="查看动作信息" Margin="0,3,0,0" Click="CheckImformation_Click">
-                            <Grid>
-                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="查看信息"/>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="CopyActionInfo" Style="{StaticResource MenuButton}" Margin="0,0,0,3" MouseEnter="CopyActionInfo_MouseEnter" MouseLeave="CopyActionInfo_MouseLeave">
-                            <Grid>
-                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="复制"/>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-                </Border>
-            </Grid>
-            <Grid x:Name="SecondChildGrid" Margin="130,57,0,0" MouseLeave="SecondChildGrid_MouseLeave" VerticalAlignment="Top" HorizontalAlignment="Left">
-                <!-- 窗口阴影 -->
-                <Border CornerRadius="3" Background="{DynamicResource WindowBackgroundBrush}" Margin="5">
-                    <Border.Effect>
-                        <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="30" RenderingBias="Quality" ShadowDepth="1"/>
-                    </Border.Effect>
-                </Border>
-                <Border CornerRadius="3" Width="130" Background="{DynamicResource PopupSurfaceBrush}">
-                    <StackPanel>
-                        <Button x:Name="CopyActionID" Style="{StaticResource MenuButton}" ToolTip="复制动作的ID文字" Margin="0,3,0,0" Click="CopyActionID_Click">
-                            <Grid>
-                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="动作ID"/>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="CopyActionName" Style="{StaticResource MenuButton}" ToolTip="复制动作的名称文字" Margin="0,0,0,3" Click="CopyActionName_Click">
-                            <Grid>
-                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                                <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="动作名称"/>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-                </Border>
-            </Grid>
         </Grid>
     </Grid>
 </local:BaseMenuWindow>
