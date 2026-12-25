@@ -100,7 +100,7 @@ namespace Shortpad.Windows.Menus
         {
             if (buttonData.ActionType != ActionType.OpenFile &&
                 buttonData.ActionType != ActionType.OpenFiles &&
-                buttonData.ActionType != ActionType.LoadExtension)
+                buttonData.ActionType != ActionType.LoadPlugin)
             {
                 MainStackPanel.Children.Remove(OpenLocation); // 移除打开文件或文件夹按钮
             }
@@ -447,7 +447,7 @@ namespace Shortpad.Windows.Menus
                 switch (buttonData.ActionType)
                 {
                     case ActionType.OpenFile:
-                    case ActionType.LoadExtension:
+                    case ActionType.LoadPlugin:
                         OpenFileInExplorer(buttonData.Location);
                         break;
                     case ActionType.OpenFiles:

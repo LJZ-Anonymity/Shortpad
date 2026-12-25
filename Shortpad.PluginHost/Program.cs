@@ -1,6 +1,6 @@
 ﻿using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
-using Shortpad.Contracts.Extensions;
+using Shortpad.Contracts.Plugins;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Hosting;
 using Shortpad.Contracts.Models;
@@ -13,7 +13,7 @@ using System.Windows;
 using System.Text;
 using System.IO;
 
-namespace Shortpad.ExtensionHost;
+namespace Shortpad.PluginHost;
 
 internal static class Program
 {
@@ -31,46 +31,47 @@ internal static class Program
     public static int Main(string[] args)
     {
         HostLog.Init();
-        HostLog.Write("=== ExtensionHost 启动 ===");
+        HostLog.Write("=== PluginHost 启动 ===");
 
         if (args.Length < 4)
         {
-            HostLog.Write("参数不足，用法: ExtensionHost <modulePath> <pipeName> <extensionRoot> <extensionDataRoot>");
+            HostLog.Write("参数不足，用法: PluginHost <modulePath> <pipeName> <pluginRoot> <pluginDataRoot>");
             return 1;
         }
 
         string modulePath = args[0];
         string pipeName = args[1];
-        string extensionRootArg = args[2];
-        string extensionDataRootArg = args[3];
+        string pluginRootArg = args[2];
+        string pluginDataRootArg = args[3];
 
         HostLog.Write($"目标模块路径: {modulePath}");
         HostLog.Write($"管道名称: {pipeName}");
-        HostLog.Write($"扩展根目录参数: {extensionRootArg}");
-        HostLog.Write($"扩展数据根目录参数: {extensionDataRootArg}");
+        HostLog.Write($"插件根目录参数: {pluginRootArg}");
+        HostLog.Write($"插件数据根目录参数: {pluginDataRootArg}");
 
-        if (!TryValidateAbsoluteDirectoryArg(extensionRootArg, "扩展根目录", out string extensionRoot, out string rootErr))
+        if (!TryValidateAbsoluteDirectoryArg(pluginRootArg, "插件根目录", out string pluginRoot, out string rootErr))
         {
             HostLog.Write($"[参数非法] {rootErr}");
             return 1;
         }
 
-        if (!TryValidateAbsoluteDirectoryArg(extensionDataRootArg, "扩展数据根目录", out string extensionDataRoot, out string dataRootErr))
+        if (!TryValidateAbsoluteDirectoryArg(pluginDataRootArg, "插件数据根目录", out string pluginDataRoot, out string dataRootErr))
         {
             HostLog.Write($"[参数非法] {dataRootErr}");
             return 1;
         }
 
 #if DEBUG
-        string? overrideRoot = Environment.GetEnvironmentVariable("SHORTPAD_EXTENSION_ROOT");
+        string? overrideRoot = Environment.GetEnvironmentVariable("SHORTPAD_PLUGIN_ROOT")
+            ?? Environment.GetEnvironmentVariable("SHORTPAD_EXTENSION_ROOT");
         if (!string.IsNullOrWhiteSpace(overrideRoot))
         {
-            if (!TryValidateAbsoluteDirectoryArg(overrideRoot, "DEBUG 环境变量扩展根目录", out extensionRoot, out string dbgErr))
+            if (!TryValidateAbsoluteDirectoryArg(overrideRoot, "DEBUG 环境变量插件根目录", out pluginRoot, out string dbgErr))
             {
                 HostLog.Write($"[DEBUG 环境变量非法] {dbgErr}");
                 return 1;
             }
-            HostLog.Write($"[DEBUG] 使用环境变量覆盖扩展根目录: {extensionRoot}");
+            HostLog.Write($"[DEBUG] 使用环境变量覆盖插件根目录: {pluginRoot}");
         }
 #endif
 
@@ -82,12 +83,12 @@ internal static class Program
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 
-        // 连接建立前的 toast 缓存；由 ExtensionHostContext 负责路由
+        // 连接建立前的 toast 缓存；由 PluginHostContext 负责路由
         var pendingToasts = new ConcurrentQueue<ToastEvent>();
 
         // 加载模块
         HostLog.Write("正在加载模块...");
-        var loadResult = app.Dispatcher.Invoke(() => LoadModule(modulePath, extensionRoot));
+        var loadResult = app.Dispatcher.Invoke(() => LoadModule(modulePath, pluginRoot));
         if (!loadResult.Ok || loadResult.Module is null)
         {
             HostLog.Write($"[加载失败] code={loadResult.ErrorCode}, {loadResult.Error}");
@@ -98,10 +99,10 @@ internal static class Program
         HostLog.Write($"模块加载成功：Id={ext.Id}, Version={ext.Version}");
 
         // 创建 context（含数据目录）+ 预留 toast 路由
-        IExtensionHostContext context;
+        IPluginHostContext context;
         try
         {
-            context = CreateExtensionContext(ext, extensionDataRoot, pendingToasts);
+            context = CreatePluginContext(ext, pluginDataRoot, pendingToasts);
         }
         catch (Exception ex)
         {
@@ -137,7 +138,7 @@ internal static class Program
         app.Run();
 
         int exitCode = exitCodeTcs.Task.IsCompletedSuccessfully ? exitCodeTcs.Task.Result : 0;
-        HostLog.Write($"=== ExtensionHost 退出，ExitCode: {exitCode} ===");
+        HostLog.Write($"=== PluginHost 退出，ExitCode: {exitCode} ===");
         return exitCode;
     }
 
@@ -174,7 +175,7 @@ internal static class Program
         }
     }
 
-    private static ModuleLoadResult LoadModule(string modulePath, string extensionRoot)
+    private static ModuleLoadResult LoadModule(string modulePath, string pluginRoot)
     {
         try
         {
@@ -193,14 +194,14 @@ internal static class Program
                     null, LocalErrorModuleNotFound);
             }
 
-            if (!Directory.Exists(extensionRoot))
+            if (!Directory.Exists(pluginRoot))
             {
-                string detail = $"扩展根目录不存在: {extensionRoot}";
+                string detail = $"插件根目录不存在: {pluginRoot}";
                 HostLog.Write($"[加载失败] {detail}");
                 return new ModuleLoadResult(false, detail, null, LocalErrorRootMissing);
             }
 
-            if (!IsPathUnderRoot(fullPath, extensionRoot, out string pathError))
+            if (!IsPathUnderRoot(fullPath, pluginRoot, out string pathError))
             {
                 HostLog.Write($"[加载失败] {pathError}");
                 return new ModuleLoadResult(false, pathError, null, LocalErrorPathOutsideRoot);
@@ -226,7 +227,7 @@ internal static class Program
             try
             {
                 moduleType = asm.GetTypes().FirstOrDefault(t =>
-                    t.IsClass && !t.IsAbstract && typeof(IExtensionModule).IsAssignableFrom(t));
+                    t.IsClass && !t.IsAbstract && typeof(IPluginModule).IsAssignableFrom(t));
             }
             catch (ReflectionTypeLoadException rtle)
             {
@@ -236,32 +237,32 @@ internal static class Program
             }
 
             if (moduleType is null)
-                return new ModuleLoadResult(false, "未找到 IExtensionModule 实现。", null, LocalErrorNoImpl);
+                return new ModuleLoadResult(false, "未找到 IPluginModule 实现。", null, LocalErrorNoImpl);
 
-            IExtensionModule? ext;
+            IPluginModule? ext;
             try
             {
-                ext = Activator.CreateInstance(moduleType) as IExtensionModule;
+                ext = Activator.CreateInstance(moduleType) as IPluginModule;
             }
             catch (Exception ex)
             {
                 string detail = ex.InnerException?.Message ?? ex.Message;
                 HostLog.Write($"[加载失败] 实例化 {moduleType.FullName} 抛出: {detail}");
-                return new ModuleLoadResult(false, $"无法实例化扩展模块：{detail}",
+                return new ModuleLoadResult(false, $"无法实例化插件模块：{detail}",
                     null, LocalErrorInstantiation);
             }
 
             if (ext is null)
-                return new ModuleLoadResult(false, "无法实例化扩展模块（或未实现 IExtensionModule）。",
+                return new ModuleLoadResult(false, "无法实例化插件模块（或未实现 IPluginModule）。",
                     null, LocalErrorInstantiation);
 
-            // Id 校验（统一使用 HostProtocol.IsValidExtensionId）
+            // Id 校验（统一使用 HostProtocol.IsValidPluginId）
             string? id = ext.Id;
-            if (!HostProtocol.IsValidExtensionId(id))
+            if (!HostProtocol.IsValidPluginId(id))
             {
-                string detail = $"扩展 Id 非法: '{id}'";
+                string detail = $"插件 Id 非法: '{id}'";
                 HostLog.Write($"[加载失败] {detail}");
-                return new ModuleLoadResult(false, detail, null, HostProtocol.ErrorInvalidExtensionId);
+                return new ModuleLoadResult(false, detail, null, HostProtocol.ErrorInvalidPluginId);
             }
 
             // 最低宿主 API 版本校验
@@ -293,21 +294,21 @@ internal static class Program
 
     // ── context 创建 ────────────────────────────────────────────────
 
-    private static ExtensionHostContext CreateExtensionContext(
-        IExtensionModule ext, string extensionDataRoot, ConcurrentQueue<ToastEvent> pendingToasts)
+    private static PluginHostContext CreatePluginContext(
+        IPluginModule ext, string pluginDataRoot, ConcurrentQueue<ToastEvent> pendingToasts)
     {
-        string dataDir = HostProtocol.GetExtensionDataDirectory(extensionDataRoot, ext.Id);
+        string dataDir = HostProtocol.GetPluginDataDirectory(pluginDataRoot, ext.Id);
         Directory.CreateDirectory(dataDir);
-        HostLog.Write($"扩展数据目录: {dataDir}");
-        return new ExtensionHostContext(ext.Id, dataDir, pendingToasts);
+        HostLog.Write($"插件数据目录: {dataDir}");
+        return new PluginHostContext(ext.Id, dataDir, pendingToasts);
     }
 
     // ── 通信主循环 ─────────────────────────────────────────────────
 
     private static async Task<int> RunCommandLoopAsync(
         Application app,
-        IExtensionModule ext,
-        IExtensionHostContext context,
+        IPluginModule ext,
+        IPluginHostContext context,
         string pipeName,
         ConcurrentQueue<ToastEvent> pendingToasts)
     {
@@ -350,7 +351,7 @@ internal static class Program
             catch { }
         });
 
-        if (context is ExtensionHostContext ctx)
+        if (context is PluginHostContext ctx)
         {
             ctx.AttachOutbox(outbox.Writer);
             while (pendingToasts.TryDequeue(out var cached))
@@ -440,7 +441,7 @@ internal static class Program
         }
         finally
         {
-            if (context is ExtensionHostContext ctx2) ctx2.DetachOutbox();
+            if (context is PluginHostContext ctx2) ctx2.DetachOutbox();
             outbox.Writer.TryComplete();
             try { await writerTask.ConfigureAwait(false); } catch { }
             try { writer.Dispose(); } catch { }
@@ -474,7 +475,7 @@ internal static class Program
     // ── 命令执行 ──────────────────────────────────────────────────
 
     private static async Task<HostResult> ExecuteCommandAsync(
-        IExtensionModule ext, IExtensionHostContext context, HostEnvelope envelope)
+        IPluginModule ext, IPluginHostContext context, HostEnvelope envelope)
     {
         try
         {
@@ -536,7 +537,7 @@ internal static class Program
         return new HostResult(true);
     }
 
-    private static HostResult GetMetadata(IExtensionModule ext)
+    private static HostResult GetMetadata(IPluginModule ext)
     {
         try
         {
@@ -578,7 +579,7 @@ internal static class Program
             if (mod.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 return true;
 
-            error = $"模块路径不在扩展根目录内: module={mod}, root={root}";
+            error = $"模块路径不在插件根目录内: module={mod}, root={root}";
             return false;
         }
         catch (Exception ex)
@@ -684,19 +685,19 @@ internal static class Program
     }
 
     internal record ModuleLoadResult(
-        bool Ok, string? Error, IExtensionModule? Module, string? ErrorCode = null);
+        bool Ok, string? Error, IPluginModule? Module, string? ErrorCode = null);
 }
 
 // ── context 实现（宿主侧内部） ────────────────────────────────────
 
-internal sealed class ExtensionHostContext(
-    string extensionId, string dataDir,
-    ConcurrentQueue<ToastEvent> pending) : IExtensionHostContext
+internal sealed class PluginHostContext(
+    string pluginId, string dataDir,
+    ConcurrentQueue<ToastEvent> pending) : IPluginHostContext
 {
     private readonly Lock _outboxLock = new();
     private ChannelWriter<HostEnvelope>? _outboxWriter;
 
-    public string ExtensionId { get; } = extensionId;
+    public string PluginId { get; } = pluginId;
     public string DataDirectory { get; } = dataDir;
     public int HostApiVersion => HostProtocol.Version;
 
@@ -754,7 +755,7 @@ internal static class HostLog
         {
             _logDir = Path.Combine(AppContext.BaseDirectory, "logs");
             if (!Directory.Exists(_logDir)) Directory.CreateDirectory(_logDir);
-            _logFile = Path.Combine(_logDir, "ExtensionHost.log");
+            _logFile = Path.Combine(_logDir, "PluginHost.log");
         }
         catch { }
     }
@@ -809,5 +810,5 @@ internal static class HostLog
     }
 
     private static string ArchivePath(int index)
-        => Path.Combine(_logDir, $"ExtensionHost.log.{index}");
+        => Path.Combine(_logDir, $"PluginHost.log.{index}");
 }

@@ -15,6 +15,6 @@ namespace Shortpad.Contracts.Hosting
         /// <summary>
         /// 加载扩展
         /// </summary>
-        Task<HostResult> LoadExtensionAsync(string dllPath, CancellationToken cancellationToken = default);
+        Task<HostResult> LoadPluginAsync(string dllPath, CancellationToken cancellationToken = default);
     }
 }

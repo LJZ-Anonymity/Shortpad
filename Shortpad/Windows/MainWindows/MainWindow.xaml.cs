@@ -592,11 +592,11 @@ namespace Shortpad.Windows.MainWindows
             string buttonType = GetButtonType(button);
 
             // 检查动作是否为扩展类型
-            if (button.Tag is ButtonData buttonData && buttonData.ActionType == ActionType.LoadExtension)
+            if (button.Tag is ButtonData buttonData && buttonData.ActionType == ActionType.LoadPlugin)
             {
-                if (buttonManager.CheckExtensionHasContextMenu(button))  // 扩展是否支持右键菜单
+                if (buttonManager.CheckPluginHasContextMenu(button))  // 扩展是否支持右键菜单
                 {
-                    buttonManager.TryLoadExtensionContextMenu(button, buttonType, this);  // 尝试加载扩展菜单
+                    buttonManager.TryLoadPluginContextMenu(button, buttonType, this);  // 尝试加载扩展菜单
                     return;
                 }
             }

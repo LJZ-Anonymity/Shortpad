@@ -8,16 +8,25 @@ using Xunit;
 namespace Shortpad.Tests;
 
 /// <summary>
-/// 跨进程协议（主程序 ↔ ExtensionHost）的兼容性回归。
+/// 跨进程协议（主程序 ↔ PluginHost）的兼容性回归。
 /// 这些断言一旦失败，说明破坏的是已发布的契约，而不是内部实现。
 /// </summary>
 public class HostProtocolTests
 {
+    [Theory]
+    [InlineData("LoadExtension")]
+    [InlineData("LoadPlugin")]
+    public void LegacyAndCurrentPluginActionNames_AreReadable(string name)
+    {
+        Assert.True(ActionTypeNames.TryParse(name, out var type));
+        Assert.Equal(ActionType.LoadPlugin, type);
+        Assert.Equal(5, (int)type);
+    }
     [Fact]
     public void ProtocolVersion_IsExplicitlyPinned()
     {
         // 改动这里必须同时升级 Version，并确认旧宿主会被握手拒绝
-        Assert.Equal(4, HostProtocol.Version);
+        Assert.Equal(5, HostProtocol.Version);
     }
 
     [Fact]
@@ -76,9 +85,9 @@ public class HostProtocolTests
     [InlineData("a/b")]
     [InlineData("a\\b")]
     [InlineData("..%2Fetc")]
-    public void InvalidExtensionIds_AreRejected(string id)
+    public void InvalidPluginIds_AreRejected(string id)
     {
-        Assert.False(HostProtocol.IsValidExtensionId(id));
+        Assert.False(HostProtocol.IsValidPluginId(id));
     }
 
     [Theory]
@@ -86,17 +95,17 @@ public class HostProtocolTests
     [InlineData("my.ext")]
     [InlineData("my-ext.v2")]
     [InlineData("a1.b2.c3")]
-    public void ValidExtensionIds_AreAccepted(string id)
+    public void ValidPluginIds_AreAccepted(string id)
     {
-        Assert.True(HostProtocol.IsValidExtensionId(id));
+        Assert.True(HostProtocol.IsValidPluginId(id));
     }
 
     [Fact]
-    public void ExtensionDataDirectory_StaysInsideRoot()
+    public void PluginDataDirectory_StaysInsideRoot()
     {
         string root = Path.Combine(Path.GetTempPath(), "ext-root");
 
-        string dir = HostProtocol.GetExtensionDataDirectory(root, "demo");
+        string dir = HostProtocol.GetPluginDataDirectory(root, "demo");
 
         Assert.StartsWith(Path.GetFullPath(root), dir, StringComparison.OrdinalIgnoreCase);
         Assert.EndsWith("demo", dir, StringComparison.OrdinalIgnoreCase);
@@ -106,17 +115,17 @@ public class HostProtocolTests
     [InlineData("../outside")]
     [InlineData("..")]
     [InlineData("nested/../../outside")]
-    public void ExtensionDataDirectory_RejectsTraversal(string id)
+    public void PluginDataDirectory_RejectsTraversal(string id)
     {
         string root = Path.Combine(Path.GetTempPath(), "ext-root");
 
-        Assert.ThrowsAny<ArgumentException>(() => HostProtocol.GetExtensionDataDirectory(root, id));
+        Assert.ThrowsAny<ArgumentException>(() => HostProtocol.GetPluginDataDirectory(root, id));
     }
 
     [Fact]
     public void ExtensionDataDirectory_RejectsEmptyRoot()
     {
-        Assert.ThrowsAny<ArgumentException>(() => HostProtocol.GetExtensionDataDirectory("", "demo"));
+        Assert.ThrowsAny<ArgumentException>(() => HostProtocol.GetPluginDataDirectory("", "demo"));
     }
 
     [Fact]
@@ -131,7 +140,7 @@ public class HostProtocolTests
             HostProtocol.ErrorConnectionLost,
             HostProtocol.ErrorHandshakeFailed,
             HostProtocol.ErrorDeserialize,
-            HostProtocol.ErrorInvalidExtensionId,
+            HostProtocol.ErrorInvalidPluginId,
             HostProtocol.ErrorHostApiTooOld
         };
 

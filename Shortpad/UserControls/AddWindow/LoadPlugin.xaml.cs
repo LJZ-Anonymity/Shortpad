@@ -1,10 +1,10 @@
-using Shortpad.Contracts.Extensions;
+using Shortpad.Contracts.Plugins;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
-using Shortpad.Extensions;
+using Shortpad.Plugins;
 using Shortpad.Managers;
 using Microsoft.Win32;
 using Shortpad.Models;
@@ -17,7 +17,7 @@ namespace Shortpad.UserControls.AddWindow
     /// <summary>
     /// 扩展加载控件
     /// </summary>
-    public partial class LoadExtension : UserControl, IActionEditor
+    public partial class LoadPlugin : UserControl, IActionEditor
     {
         #region 字段和属性
         
@@ -28,7 +28,7 @@ namespace Shortpad.UserControls.AddWindow
         private bool isLoading = true; // 是否正在加载
 
         #region IActionEditor
-        public ActionType GetActionType() => ActionType.LoadExtension;
+        public ActionType GetActionType() => ActionType.LoadPlugin;
         public string GetLocation() => LocationTextBox.Text;
         public string GetData1() => "";
         public string GetData2() => "";
@@ -43,14 +43,14 @@ namespace Shortpad.UserControls.AddWindow
         /// <summary>
         /// 构造函数
         /// </summary>
-        public LoadExtension(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
+        public LoadPlugin(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
         {
             _addWindow = addWindow; // 保存 AddWindow 的引用
             InitializeComponent();
         }
 
         // 控件加载事件
-        private void LoadExtension_Loaded(object sender, System.Windows.RoutedEventArgs e)
+        private void LoadPlugin_Loaded(object sender, System.Windows.RoutedEventArgs e)
         {
             ExecuteChoiceAction(); // 根据上个窗口数据执行对应命令
             isLoading = false; // 加载完成
@@ -73,7 +73,7 @@ namespace Shortpad.UserControls.AddWindow
         private void LoadButtonInformation()
         {
             ButtonData buttonData = _buttonDb.GetButtonDataByID(_addWindow.ButtonID, _addWindow.TableName); // 获取按钮数据
-            if (buttonData.ActionType != ActionType.LoadExtension) return; // 验证动作类型
+            if (buttonData.ActionType != ActionType.LoadPlugin) return; // 验证动作类型
             UpdateUIFromButtonData(buttonData); // 更新UI
         }
 
@@ -88,7 +88,7 @@ namespace Shortpad.UserControls.AddWindow
             UpdateIconFromButtonData(buttonData); // 更新图标
             _addWindow.DescriptionTextBox.Text = buttonData.Description; // 设置描述
             _addWindow.UpdateTooltip(); // 更新提示
-            LoadExtensionInfo(_selectedPath, false); // 加载扩展信息，但不覆盖图标
+            LoadPluginInfo(_selectedPath, false); // 加载插件信息，但不覆盖图标
         }
 
         /// <summary>
@@ -121,7 +121,7 @@ namespace Shortpad.UserControls.AddWindow
         // 打开菜单
         private void OpenContextMenu(object sender, RoutedEventArgs e)
         {
-            LoadExtensionPopup.IsOpen = true; // 打开弹出菜单
+            LoadPluginPopup.IsOpen = true; // 打开弹出菜单
         }
 
         // 复制地址
@@ -131,24 +131,24 @@ namespace Shortpad.UserControls.AddWindow
             LocationTextBox.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
             try
             {
-                LoadExtensionInfo(LocationTextBox.Text); // 加载扩展信息
+                LoadPluginInfo(LocationTextBox.Text); // 加载插件信息
             }
             catch
             {
                 var toast = new ToastManager(); // 创建ToastManager
-                toast.Show("扩展信息加载失败", ToastType.Error); // 显示错误提示
+                toast.Show("插件信息加载失败", ToastType.Error); // 显示错误提示
             }
-            LoadExtensionPopup.IsOpen = false; // 关闭弹出菜单
+            LoadPluginPopup.IsOpen = false; // 关闭弹出菜单
         }
 
-        // 选择扩展按钮点击事件
+        // 选择插件按钮点击事件
         private void SelectExtensionButton_Click(object sender, RoutedEventArgs e)
         {
             var selectedPath = ShowFileDialog(); // 改为选择文件
             if (string.IsNullOrEmpty(selectedPath)) return;
 
             _selectedPath = selectedPath; // 设置选中的路径
-            LoadExtensionInfo(selectedPath); // 加载扩展信息
+            LoadPluginInfo(selectedPath); // 加载插件信息
             _addWindow.SaveButton.IsEnabled = true; // 如果文件夹里有.dll文件，则启用保存按钮
         }
 
@@ -162,22 +162,22 @@ namespace Shortpad.UserControls.AddWindow
 
             var dialog = new OpenFileDialog()
             {
-                Filter = "扩展模块 (*.dll)|*.dll",
+                Filter = "插件模块 (*.dll)|*.dll",
                 InitialDirectory = extensionsDir, // 默认路径（安装目录下的 Extensions）
-                Title = "选择扩展模块DLL文件"
+                Title = "选择插件模块DLL文件"
             };
             return dialog.ShowDialog() == true ? dialog.FileName : null; // 如果选择文件，则返回文件路径，否则返回null
         }
 
         /// <summary>
-        /// 加载扩展信息
+        /// 加载插件信息
         /// </summary>
-        private void LoadExtensionInfo(string dllPath, bool setIcon = true)
+        private void LoadPluginInfo(string dllPath, bool setIcon = true)
         {
             var toast = new ToastManager();
             if (!File.Exists(dllPath) || !dllPath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {
-                toast.Show("未找到扩展DLL文件", ToastType.Error); // 如果未找到扩展DLL文件，则显示错误提示
+                toast.Show("未找到插件DLL文件", ToastType.Error); // 如果未找到插件DLL文件，则显示错误提示
                 return;
             }
 
@@ -185,15 +185,15 @@ namespace Shortpad.UserControls.AddWindow
             {
                 var assembly = System.Reflection.Assembly.LoadFrom(dllPath);
                 var moduleType = assembly.GetTypes()
-                    .FirstOrDefault(t => typeof(IExtensionModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
+                    .FirstOrDefault(t => typeof(IPluginModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
 
                 if (moduleType == null)
                 {
-                    toast.Show("未找到有效的扩展模块类型", ToastType.Error); // 如果未找到有效的扩展模块类型，则显示错误提示
+                    toast.Show("未找到有效的插件模块类型", ToastType.Error); // 如果未找到有效的插件模块类型，则显示错误提示
                     return;
                 }
 
-                var module = (IExtensionModule)Activator.CreateInstance(moduleType); // 创建扩展模块实例
+                var module = (IPluginModule)Activator.CreateInstance(moduleType); // 创建插件模块实例
 
                 // 用模块属性更新UI
                 NameTextBlock.Text = module.Name;
@@ -205,22 +205,22 @@ namespace Shortpad.UserControls.AddWindow
                 _addWindow.DescriptionTextBox.Text = module.Description;
                 _addWindow.UpdateTooltip();
 
-                // 根据参数决定是否设置扩展模块图标
+                // 根据参数决定是否设置插件模块图标
                 if (setIcon)
                 {
-                    SetExtensionModuleImage(module);
+                    SetPluginModuleImage(module);
                 }
             }
             catch
             {
-                toast.Show("扩展信息加载失败！", ToastType.Error); // 如果加载扩展信息失败，则显示错误提示
+                toast.Show("插件信息加载失败！", ToastType.Error); // 如果加载插件信息失败，则显示错误提示
                 NameTextBlock.Text = "未知";
                 VersionTextBlock.Text = "未知";
                 AuthorTextBlock.Text = "未知";
                 DescriptionTextBlock.Text = "未知";
                 LocationTextBox.Text = dllPath;
                 _addWindow.TitleTextBox.Text = Path.GetFileNameWithoutExtension(dllPath);
-                _addWindow.DescriptionTextBox.Text = "运行扩展" + Path.GetFileNameWithoutExtension(dllPath);
+                _addWindow.DescriptionTextBox.Text = "运行插件" + Path.GetFileNameWithoutExtension(dllPath);
                 _addWindow.UpdateTooltip();
             }
         }
@@ -242,7 +242,7 @@ namespace Shortpad.UserControls.AddWindow
         // 地址栏文本变化事件
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _addWindow.UpdateSaveAvailability(ActionType.LoadExtension, LocationTextBox.Text);
+            _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, LocationTextBox.Text);
             if(string.IsNullOrWhiteSpace(LocationTextBox.Text))
             {
                 Grid1.Visibility = Visibility.Collapsed; // 隐藏Grid1
@@ -254,9 +254,9 @@ namespace Shortpad.UserControls.AddWindow
         }
 
         /// <summary>
-        /// 设置扩展模块图标
+        /// 设置插件模块图标
         /// </summary>
-        private void SetExtensionModuleImage(IExtensionModule module)
+        private void SetPluginModuleImage(IPluginModule module)
         {
             try
             {
@@ -331,20 +331,20 @@ namespace Shortpad.UserControls.AddWindow
         #region 保存和清理
 
         // 卸载时释放资源
-        private void LoadExtension_Unloaded(object sender, System.Windows.RoutedEventArgs e)
+        private void LoadPlugin_Unloaded(object sender, System.Windows.RoutedEventArgs e)
         {
             _addWindow = null; // 释放AddWindow的引用
-            ClearExtensionInfo(); // 清除扩展信息
+            ClearPluginInfo(); // 清除插件信息
         }
 
-        // 清除扩展信息
-        private void ClearExtensionInfo()
+        // 清除插件信息
+        private void ClearPluginInfo()
         {
             _selectedPath = null; // 清除选中的路径
-            NameTextBlock.Text = ""; // 清除扩展名称
-            VersionTextBlock.Text = ""; // 清除扩展版本
-            DescriptionTextBlock.Text = ""; // 清除扩展描述
-            AuthorTextBlock.Text = ""; // 清除扩展作者
+            NameTextBlock.Text = ""; // 清除插件名称
+            VersionTextBlock.Text = ""; // 清除插件版本
+            DescriptionTextBlock.Text = ""; // 清除插件描述
+            AuthorTextBlock.Text = ""; // 清除插件作者
         }
         #endregion
     }

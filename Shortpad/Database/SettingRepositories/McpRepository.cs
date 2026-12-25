@@ -89,7 +89,7 @@ namespace Shortpad.Database.SettingRepositories
 
             foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (Enum.TryParse<ActionType>(part, ignoreCase: true, out var parsed))
+                if (ActionTypeNames.TryParse(part, out var parsed))
                 {
                     result.Add(parsed);
                 }

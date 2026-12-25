@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Threading.Tasks;
 
-namespace Shortpad.Contracts.Extensions
+namespace Shortpad.Contracts.Plugins
 {
-    public interface IExtensionModule
+    public interface IPluginModule
     {
         /// <summary>
         /// 稳定标识（反向域名，如 com.shortpad.ext.hello）。用于数据目录、去重。
@@ -11,12 +11,12 @@ namespace Shortpad.Contracts.Extensions
         string Id { get; }
 
         /// <summary>
-        /// 扩展名称
+        /// 插件名称
         /// </summary>
         string Name { get; }
 
         /// <summary>
-        /// 扩展版本
+        /// 插件版本
         /// </summary>
         Version Version { get; }
 
@@ -26,12 +26,12 @@ namespace Shortpad.Contracts.Extensions
         string Author { get; }
 
         /// <summary>
-        /// 扩展描述
+        /// 插件描述
         /// </summary>
         string Description { get; }
 
         /// <summary>
-        /// 扩展图标数据
+        /// 插件图标数据
         /// </summary>
         byte[] IconData { get; }
 
@@ -45,7 +45,7 @@ namespace Shortpad.Contracts.Extensions
         /// </summary>
         int MinHostApiVersion { get; }
 
-        Task ActivateAsync(IExtensionHostContext context);
+        Task ActivateAsync(IPluginHostContext context);
         Task DeactivateAsync();
     }
 }

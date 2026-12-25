@@ -15,7 +15,7 @@ public sealed class ActionEditorValidationTests
     [InlineData(ActionType.OpenWebsite, "https://", false)]
     [InlineData(ActionType.OpenWebsite, " HTTP:// ", false)]
     [InlineData(ActionType.OpenWebsite, "https://example.com", true)]
-    [InlineData(ActionType.LoadExtension, "", false)]
+    [InlineData(ActionType.LoadPlugin, "", false)]
     public void ReadinessRejectsEmptyTargetsWithoutRequiringExistingFiles(ActionType type, string? location, bool expected) =>
         Assert.Equal(expected, ActionEditorValidation.IsReady(type, location));
 

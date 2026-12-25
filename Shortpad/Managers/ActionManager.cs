@@ -4,7 +4,7 @@ using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
-using Shortpad.Extensions;
+using Shortpad.Plugins;
 using Shortpad.Managers;
 using Shortpad.Models;
 using System.Windows;
@@ -66,8 +66,8 @@ namespace Shortpad.Managers
                     case ActionType.OpenUri:
                         await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenUri));
                         break;
-                    case ActionType.LoadExtension:
-                        await LoadExtensionAsync(data); // 改为异步加载，释放 UI 线程
+                    case ActionType.LoadPlugin:
+                        await LoadPluginAsync(data); // 改为异步加载，释放 UI 线程
                         break;
                     case ActionType.OpenActionPage:
                         OpenActionPage(data);
@@ -129,8 +129,8 @@ namespace Shortpad.Managers
             };
         }
 
-        // 将 LoadExtension 改为异步执行
-        private async Task LoadExtensionAsync(ButtonData data)
+        // 将 LoadPlugin 改为异步执行
+        private async Task LoadPluginAsync(ButtonData data)
         {
             string dllPath = data.Location;
             if (string.IsNullOrEmpty(dllPath) || !File.Exists(dllPath))

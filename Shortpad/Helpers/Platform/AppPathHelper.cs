@@ -70,12 +70,12 @@ namespace Shortpad.Helpers.Platform
         /// <summary>
         /// 扩展数据文件夹路径
         /// </summary>
-        public static string ExtensionDataFolder => Path.Combine(AppDataRoot, "ExtensionData");
+        public static string PluginDataFolder => Path.Combine(AppDataRoot, "ExtensionData");
 
         /// <summary>
         /// 扩展文件夹路径
         /// </summary>
-        public static string ExtensionFolder => Path.Combine(ProgramRoot, "Extensions");
+        public static string PluginFolder => Path.Combine(ProgramRoot, "Extensions");
 
         /// <summary>
         /// 确保目录存在，如果不存在则创建
@@ -103,8 +103,8 @@ namespace Shortpad.Helpers.Platform
                 BackgroundImagesFolder,
                 SharedAppearanceFolder,
                 TempDataFolder,
-                ExtensionDataFolder,
-                ExtensionFolder
+                PluginDataFolder,
+                PluginFolder
             }; // 所有目录
 
             foreach (var directory in directories) // 遍历并确保所有目录存在

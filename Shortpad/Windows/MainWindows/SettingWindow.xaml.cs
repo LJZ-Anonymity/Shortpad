@@ -1,6 +1,6 @@
 using Shortpad.Views.Settings.Integration.Mcp;
 using Shortpad.Views.Settings;
-using Shortpad.Views.Settings.Integration.Extensions;
+using Shortpad.Views.Settings.Integration.Plugins;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
@@ -256,8 +256,8 @@ namespace Shortpad.Windows.MainWindows
                 new(SettingsPageId.FunctionShortcuts, "基础设置", "功能快捷键", "全局 快捷键", LucideIcons.Settings, () => new FunctionShortcutKeysControl(this), Hidden: true),
                 new(SettingsPageId.Blacklist, "基础设置", "黑名单", "禁用 应用 全屏 白名单", LucideIcons.Ban, () => new BlacklistControl(this)),
                 new(SettingsPageId.Appearance, "基础设置", "外观", "主题 颜色 字体 背景 圆角", LucideIcons.Shirt, () => new AppearanceControl(this)),
-                new(SettingsPageId.Mcp, "扩展与集成", "MCP", "AI Codex Claude Cursor 连接 权限", LucideIcons.Link, () => new McpControl(), false),
-                new(SettingsPageId.Extensions, "扩展与集成", "扩展管理", "插件 工具 扩展", LucideIcons.LayoutGrid, () => new ExtensionManagementControl()),
+                new(SettingsPageId.Mcp, "插件与集成", "MCP", "AI Codex Claude Cursor 连接 权限", LucideIcons.Link, () => new McpControl(), false),
+                new(SettingsPageId.Plugins, "插件与集成", "插件管理", "插件 工具 扩展", LucideIcons.LayoutGrid, () => new PluginManagementControl()),
                 new(SettingsPageId.About, "关于", "关于 Shortpad", "版本 隐私 许可 备份 数据", LucideIcons.Info, () => new AboutShortpadControl(this), false)
             };
             _pageView = new ListCollectionView(_pages);

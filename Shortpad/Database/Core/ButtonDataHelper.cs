@@ -26,7 +26,7 @@ namespace Shortpad.Database.Core
             {
                 var rawActionType = reader.GetString(10);
                 if (!string.IsNullOrWhiteSpace(rawActionType) &&
-                    Enum.TryParse<ActionType>(rawActionType, ignoreCase: true, out var enumValue))
+                    ActionTypeNames.TryParse(rawActionType, out var enumValue))
                 {
                     parsedActionType = enumValue;
                 }

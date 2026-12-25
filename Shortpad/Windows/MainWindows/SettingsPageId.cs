@@ -11,7 +11,7 @@ namespace Shortpad.Windows.MainWindows
         About = 161,
         Privacy = 162,
         Mcp = 211,
-        Extensions = 311
+        Plugins = 311
     }
 
     public static class SettingsPageIds
@@ -26,7 +26,7 @@ namespace Shortpad.Windows.MainWindows
             161 => SettingsPageId.About,
             162 => SettingsPageId.Privacy,
             211 => SettingsPageId.Mcp,
-            311 => SettingsPageId.Extensions,
+            311 => SettingsPageId.Plugins,
             _ => SettingsPageId.Convention
         };
     }

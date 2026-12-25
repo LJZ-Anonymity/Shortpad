@@ -12,10 +12,10 @@ using System.IO.Pipes;
 using System.Text;
 using System.IO;
 
-namespace Shortpad.Extensions
+namespace Shortpad.Plugins
 {
     /// <summary>
-    /// 通过外部宿主进程加载扩展，防止扩展崩溃牵连主程序
+    /// 通过外部宿主进程加载插件，防止扩展崩溃牵连主程序
     /// 线程模型：
     /// - _lifecycleGate 串行化 LoadModule / UnloadModule / UnloadAll 的整个流程（允许长时间等待，但不在持锁期间 BeginInvoke/Invoke 到 UI）
     /// - _hostsLock 只保护 _hosts 字典的增删查，锁内不做任何 IO 或等待
@@ -32,7 +32,7 @@ namespace Shortpad.Extensions
         /// 键为模块**完整路径**（归一化后，Windows 下 OrdinalIgnoreCase）。
         /// 不再使用文件名作为键，避免同名 DLL 被互相覆盖。
         /// </summary>
-        private readonly Dictionary<string, ExtensionHostHandle> _hosts = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, PluginHostHandle> _hosts = new(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
         private readonly ToastManager _toast = new();
         private readonly object _hostsLock = new();
@@ -47,7 +47,7 @@ namespace Shortpad.Extensions
 
             if (!_lifecycleGate.Wait(GateWaitTimeout))
             {
-                _toast.Show("扩展正在加载或卸载，请稍后再试", ToastType.Warning);
+                _toast.Show("插件正在加载或卸载，请稍后再试", ToastType.Warning);
                 return;
             }
 
@@ -67,7 +67,7 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 卸载单个扩展的宿主进程。
+        /// 卸载单个插件的宿主进程。
         /// - 应用正在退出：交给 UnloadAll 处理，这里直接返回。
         /// - 拿不到 _lifecycleGate：说明有其它加载/卸载在进行，toast 提示后返回，
         ///   不再"绕过锁继续执行"（那样会与 LoadModule 并发修改 _hosts）。
@@ -79,17 +79,17 @@ namespace Shortpad.Extensions
 
             if (!_lifecycleGate.Wait(GateWaitTimeout))
             {
-                _toast.Show("扩展正在加载或卸载，请稍后再试", ToastType.Warning);
+                _toast.Show("插件正在加载或卸载，请稍后再试", ToastType.Warning);
                 return;
             }
 
             try
             {
-                ExtensionHostHandle? handle = RemoveHost(moduleName);
+                PluginHostHandle? handle = RemoveHost(moduleName);
                 if (handle is not null)
                 {
                     ShutdownHandles(
-                        new List<(string Name, ExtensionHostHandle Handle)> { (moduleName, handle) },
+                        new List<(string Name, PluginHostHandle Handle)> { (moduleName, handle) },
                         DateTime.UtcNow + ShutdownBudget);
                 }
             }
@@ -100,7 +100,7 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 关闭所有扩展宿主
+        /// 关闭所有插件宿主
         /// 整体受时间预算限制，内部异常全部吞掉，保证调用方（OnExit）能继续后续清理
         /// </summary>
         public void UnloadAll()
@@ -111,7 +111,7 @@ namespace Shortpad.Extensions
             bool gateHeld = _lifecycleGate.Wait(GateWaitTimeout);
             try
             {
-                List<(string Name, ExtensionHostHandle Handle)> snapshot;
+                List<(string Name, PluginHostHandle Handle)> snapshot;
                 lock (_hostsLock)
                 {
                     snapshot = _hosts.Select(kv => (Name: kv.Key, Handle: kv.Value)).ToList();
@@ -131,7 +131,7 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 读取指定扩展的缓存元数据。返回 null 表示当前没有活跃宿主，或元数据尚未取到。
+        /// 读取指定插件的缓存元数据。返回 null 表示当前没有活跃宿主，或元数据尚未取到。
         /// 不发起 IPC，纯内存读取，UI 列表可直接调用。
         /// </summary>
         public ModuleMetadata? TryGetCachedMetadata(string modulePath)
@@ -139,12 +139,12 @@ namespace Shortpad.Extensions
             if (string.IsNullOrEmpty(modulePath)) return null;
 
             string key = NormalizeHostKey(modulePath);
-            ExtensionHostHandle? handle = GetHost(key);
+            PluginHostHandle? handle = GetHost(key);
             return handle?.Metadata;
         }
 
         /// <summary>
-        /// 枚举所有活跃宿主的缓存元数据，供扩展列表使用。
+        /// 枚举所有活跃宿主的缓存元数据，供插件列表使用。
         /// 返回快照，调用方可以安全遍历。
         /// </summary>
         public IReadOnlyList<(string ModulePath, ModuleMetadata Metadata)> GetAllCachedMetadata()
@@ -159,28 +159,28 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 返回扩展的数据目录路径（不做删除）。UI 弹"是否保留数据"时用来显示路径。
+        /// 返回插件的数据目录路径（不做删除）。UI 弹"是否保留数据"时用来显示路径。
         /// 目录可能不存在（扩展从未激活过）。
         /// </summary>
-        public string GetExtensionDataPath(string extensionId)
-            => HostProtocol.GetExtensionDataDirectory(Shortpad.Helpers.Platform.AppPathHelper.ExtensionDataFolder, extensionId);
+        public string GetPluginDataPath(string pluginId)
+            => HostProtocol.GetPluginDataDirectory(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder, pluginId);
 
         /// <summary>
-        /// 卸载后按用户选择删除扩展的数据目录。
+        /// 卸载后按用户选择删除插件的数据目录。
         /// 调用方应在确认"不保留数据"后再调用；本方法吞掉异常（文件占用等），只记日志。
         /// </summary>
-        public void DeleteExtensionData(string extensionId)
+        public void DeletePluginData(string pluginId)
         {
-            if (!HostProtocol.IsValidExtensionId(extensionId))
+            if (!HostProtocol.IsValidPluginId(pluginId))
             {
-                Debug.WriteLine($"[ModuleLoader] 拒绝删除非法扩展 Id 的数据目录: '{extensionId}'");
+                Debug.WriteLine($"[ModuleLoader] 拒绝删除非法插件 Id 的数据目录: '{pluginId}'");
                 return;
             }
 
             try
             {
-                string deletedPath = HostProtocol.DeleteExtensionDataDirectory(
-                    Shortpad.Helpers.Platform.AppPathHelper.ExtensionDataFolder, extensionId);
+                string deletedPath = HostProtocol.DeletePluginDataDirectory(
+                    Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder, pluginId);
                 Debug.WriteLine($"[ModuleLoader] 已处理数据目录: {deletedPath}");
             }
             catch (Exception ex)
@@ -196,14 +196,14 @@ namespace Shortpad.Extensions
         private void LoadModuleCore(string modulePath)
         {
             string moduleKey = NormalizeHostKey(modulePath);
-            string extensionRoot = GetDefaultExtensionRoot();
-            if (!IsPathUnderRoot(moduleKey, extensionRoot))
+            string pluginRoot = GetDefaultPluginRoot();
+            if (!IsPathUnderRoot(moduleKey, pluginRoot))
             {
-                _toast.Show($"扩展模块不在扩展目录内（{extensionRoot}），已取消加载", ToastType.Warning);
+                _toast.Show($"插件模块不在插件目录内（{pluginRoot}），已取消加载", ToastType.Warning);
                 return;
             }
 
-            ExtensionHostHandle? existing = GetHost(moduleKey);
+            PluginHostHandle? existing = GetHost(moduleKey);
             if (existing is not null)
             {
                 bool alive = IsHandleAlive(existing);
@@ -237,11 +237,11 @@ namespace Shortpad.Extensions
         {
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
-            string extensionRoot = GetDefaultExtensionRoot();
-            string extensionDataRoot = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.ExtensionDataFolder);
+            string pluginRoot = GetDefaultPluginRoot();
+            string pluginDataRoot = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder);
 
-            Process process = StartHostProcess(hostPath, modulePath, pipeName, extensionRoot, extensionDataRoot);
-            ExtensionHostHandle? handle = null;
+            Process process = StartHostProcess(hostPath, modulePath, pipeName, pluginRoot, pluginDataRoot);
+            PluginHostHandle? handle = null;
             bool registered = false;
 
             try
@@ -254,7 +254,7 @@ namespace Shortpad.Extensions
 
                 if (!TryRegisterHost(moduleKey, handle))
                 {
-                    throw new InvalidOperationException("应用正在退出，已取消加载扩展");
+                    throw new InvalidOperationException("应用正在退出，已取消加载插件");
                 }
                 registered = true;
 
@@ -286,32 +286,32 @@ namespace Shortpad.Extensions
             string hostPath,
             string modulePath,
             string pipeName,
-            string extensionRoot,
-            string extensionDataRoot)
+            string pluginRoot,
+            string pluginDataRoot)
         {
             var psi = new ProcessStartInfo
             {
                 FileName = hostPath,
-                ArgumentList = { modulePath, pipeName, extensionRoot, extensionDataRoot },
+                ArgumentList = { modulePath, pipeName, pluginRoot, pluginDataRoot },
                 UseShellExecute = false,
                 CreateNoWindow = false,
                 WorkingDirectory = Path.GetDirectoryName(hostPath) ?? AppContext.BaseDirectory
             };
 
             var process = Process.Start(psi)
-                          ?? throw new InvalidOperationException("无法启动扩展宿主进程");
+                          ?? throw new InvalidOperationException("无法启动插件宿主进程");
 
             if (process.HasExited)
             {
                 string reason = DescribeProcessExit(process);
                 process.Dispose();
-                throw new InvalidOperationException($"扩展宿主启动失败：{reason}");
+                throw new InvalidOperationException($"插件宿主启动失败：{reason}");
             }
 
             return process;
         }
 
-        private static string GetDefaultExtensionRoot()
+        private static string GetDefaultPluginRoot()
             => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Extensions"));
 
         private static bool IsPathUnderRoot(string fullModulePath, string rootPath)
@@ -340,7 +340,7 @@ namespace Shortpad.Extensions
             try { exitCode = process.ExitCode; }
             catch { exitCode = -1; }
 
-            ExtensionHostHandle? removed = null;
+            PluginHostHandle? removed = null;
             bool shouldWarn = false;
 
             lock (_hostsLock)
@@ -369,7 +369,7 @@ namespace Shortpad.Extensions
         /// <summary>
         /// 向宿主发送 activate 并等待响应；失败抛异常，交由调用方决定是否重建。
         /// </summary>
-        private void ActivateHandle(ExtensionHostHandle handle)
+        private void ActivateHandle(PluginHostHandle handle)
         {
             var activateResult = SendCommand(handle, new HostCommand("activate"));
             if (!activateResult.Ok)
@@ -379,20 +379,20 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 读取扩展元数据并写入句柄缓存。
+        /// 读取插件元数据并写入句柄缓存。
         /// 只应在 StartNewHost 的初始化流程中调用一次；后续 UI 直接读 handle.Metadata。
         /// </summary>
-        private ModuleMetadata RequestMetadata(ExtensionHostHandle handle)
+        private ModuleMetadata RequestMetadata(PluginHostHandle handle)
         {
             var response = SendCommand(handle, new HostCommand("metadata"));
             if (!response.Ok)
             {
                 throw new InvalidOperationException(
-                    $"读取扩展元数据失败：{Brief(response.Error, "未知错误")}");
+                    $"读取插件元数据失败：{Brief(response.Error, "未知错误")}");
             }
 
             var meta = response.Metadata
-                       ?? throw new InvalidOperationException("扩展宿主未返回元数据");
+                       ?? throw new InvalidOperationException("插件宿主未返回元数据");
 
             // 版本号按字符串保存。格式无效时只记录警告，不阻止加载，原样显示即可
             if (!Version.TryParse(meta.Version, out _))
@@ -418,7 +418,7 @@ namespace Shortpad.Extensions
         /// 句柄可复用的前提之一：磁盘上的模块文件未被替换。
         /// 时间戳不同（或文件消失）时，旧进程可能仍在跑旧版本，必须重建。
         /// </summary>
-        private static bool IsModuleUnchanged(ExtensionHostHandle handle)
+        private static bool IsModuleUnchanged(PluginHostHandle handle)
         {
             try
             {
@@ -428,7 +428,7 @@ namespace Shortpad.Extensions
             catch { return false; }
         }
 
-        private ExtensionHostHandle? GetHost(string moduleKey)
+        private PluginHostHandle? GetHost(string moduleKey)
         {
             lock (_hostsLock)
             {
@@ -442,7 +442,7 @@ namespace Shortpad.Extensions
         /// 2) 不带扩展名的模块名（遍历匹配 ModulePath 的文件名）
         /// 外部调用方 UnloadModule(name) 不需要改签名。
         /// </summary>
-        private ExtensionHostHandle? RemoveHost(string moduleKeyOrName)
+        private PluginHostHandle? RemoveHost(string moduleKeyOrName)
         {
             lock (_hostsLock)
             {
@@ -468,7 +468,7 @@ namespace Shortpad.Extensions
             }
         }
 
-        private bool TryRegisterHost(string moduleKey, ExtensionHostHandle handle)
+        private bool TryRegisterHost(string moduleKey, PluginHostHandle handle)
         {
             lock (_hostsLock)
             {
@@ -478,7 +478,7 @@ namespace Shortpad.Extensions
             }
         }
 
-        private void RemoveHostIfCurrent(string moduleKey, ExtensionHostHandle handle)
+        private void RemoveHostIfCurrent(string moduleKey, PluginHostHandle handle)
         {
             lock (_hostsLock)
             {
@@ -493,7 +493,7 @@ namespace Shortpad.Extensions
         /// 丢弃已失效的句柄（连接断开 / 模块文件变更 / 握手失败后准备重建）。
         /// 连接已坏，没有优雅关闭的意义，直接强制释放。
         /// </summary>
-        private void DiscardHost(string moduleKey, ExtensionHostHandle handle)
+        private void DiscardHost(string moduleKey, PluginHostHandle handle)
         {
             RemoveHostIfCurrent(moduleKey, handle);
             ReleaseHandle(handle, graceful: false, deadline: DateTime.UtcNow);
@@ -508,7 +508,7 @@ namespace Shortpad.Extensions
         /// graceful=false：直接 Dispose（强制结束）。
         /// 调用方负责从 _hosts 中移除句柄。
         /// </summary>
-        private static void ReleaseHandle(ExtensionHostHandle handle, bool graceful, DateTime deadline)
+        private static void ReleaseHandle(PluginHostHandle handle, bool graceful, DateTime deadline)
         {
             string moduleName = Path.GetFileNameWithoutExtension(handle.ModulePath);
             bool processExited = IsProcessExited(handle.Process);
@@ -551,7 +551,7 @@ namespace Shortpad.Extensions
         /// 按时间预算关闭一组宿主：走优雅路径（deactivate → shutdown → 等待退出 → Dispose 兜底）。
         /// 单个宿主的异常只记录，不影响其它宿主。
         /// </summary>
-        private static void ShutdownHandles(List<(string Name, ExtensionHostHandle Handle)> items, DateTime deadline)
+        private static void ShutdownHandles(List<(string Name, PluginHostHandle Handle)> items, DateTime deadline)
         {
             if (items.Count == 0) return;
 
@@ -605,7 +605,7 @@ namespace Shortpad.Extensions
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[ModuleLoader] 关闭扩展 {name} 时出错: {ex}");
+                    Debug.WriteLine($"[ModuleLoader] 关闭插件 {name} 时出错: {ex}");
                     try { handle.Dispose(); } catch { }
                 }
             }
@@ -616,7 +616,7 @@ namespace Shortpad.Extensions
         /// 失败原因（超时 / 连接断开 / 进程已退出）只记录，由 ReleaseHandle 的
         /// WaitForProcessExit + Dispose 处理后续。
         /// </summary>
-        private static void TrySendBeforeDeadline(ExtensionHostHandle handle, string action, DateTime deadline)
+        private static void TrySendBeforeDeadline(PluginHostHandle handle, string action, DateTime deadline)
         {
             double remainingMs = (deadline - DateTime.UtcNow).TotalMilliseconds;
             if (remainingMs <= 0) return;
@@ -635,7 +635,7 @@ namespace Shortpad.Extensions
         /// <summary>
         /// 进程存活、管道连通、读取循环未结束，才认为句柄可复用
         /// </summary>
-        private static bool IsHandleAlive(ExtensionHostHandle handle)
+        private static bool IsHandleAlive(PluginHostHandle handle)
         {
             if (handle.ConnectionLost) return false;
             if (handle.Process is null || IsProcessExited(handle.Process)) return false;
@@ -692,17 +692,17 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>
-        /// 连接到扩展宿主，启动后台读循环，并完成版本握手。
+        /// 连接到插件宿主，启动后台读循环，并完成版本握手。
         /// 失败时释放自己创建的管道。
         /// 非静态：需要把同一个 ToastManager 实例注入句柄。
         /// </summary>
-        private ExtensionHostHandle ConnectToHost(string pipeName, Process process, string modulePath)
+        private PluginHostHandle ConnectToHost(string pipeName, Process process, string modulePath)
         {
             var client = new NamedPipeClientStream(
                 ".", pipeName, PipeDirection.InOut,
                 PipeOptions.Asynchronous | PipeOptions.WriteThrough);
 
-            ExtensionHostHandle? handle = null;
+            PluginHostHandle? handle = null;
 
             try
             {
@@ -714,20 +714,20 @@ namespace Shortpad.Extensions
                     while (!client.IsConnected && sw.ElapsedMilliseconds < timeoutMs)
                     {
                         if (IsProcessExited(process))
-                            throw new IOException($"扩展宿主已退出：{DescribeProcessExit(process)}");
+                            throw new IOException($"插件宿主已退出：{DescribeProcessExit(process)}");
                         try { client.Connect(200); } catch (TimeoutException) { }
                     }
                 }).GetAwaiter().GetResult();
 
                 if (!client.IsConnected)
-                    throw new TimeoutException("连接扩展宿主超时");
+                    throw new TimeoutException("连接插件宿主超时");
 
                 VerifyServerProcessId(client, process);
 
                 var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
                 var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
 
-                handle = new ExtensionHostHandle(modulePath, client, reader, writer, _toast)
+                handle = new PluginHostHandle(modulePath, client, reader, writer, _toast)
                 {
                     Process = process
                 };
@@ -756,7 +756,7 @@ namespace Shortpad.Extensions
         /// 连接建立后立即进行版本握手；不一致时抛出明确错误码。
         /// 必须在读循环启动之后调用，这样握手响应才能被投递到等待表。
         /// </summary>
-        private static void PerformHandshake(ExtensionHostHandle handle)
+        private static void PerformHandshake(PluginHostHandle handle)
         {
             var payload = JsonSerializer.SerializeToElement(new HandshakeRequest(HostProtocol.Version));
             var result = SendCommand(
@@ -778,25 +778,25 @@ namespace Shortpad.Extensions
         private static string DescribeProcessExit(Process process)
         {
             try { return DescribeExitCode(process.ExitCode); }
-            catch { return "退出原因未知，详见 logs/ExtensionHost.log"; }
+            catch { return "退出原因未知，详见 logs/PluginHost.log"; }
         }
 
         /// <summary>
-        /// 退出码约定与 Shortpad.ExtensionHost/Program.cs 保持一致。
+        /// 退出码约定与 Shortpad.PluginHost/Program.cs 保持一致。
         /// </summary>
         private static string DescribeExitCode(int exitCode) => exitCode switch
         {
-            1 => "宿主参数错误或发生致命异常，详见 logs/ExtensionHost.log",
-            2 => "扩展模块加载失败，可能与主程序版本不匹配，详见 logs/ExtensionHost.log",
-            3 => "宿主通信异常，详见 logs/ExtensionHost.log",
-            _ => $"退出码 {exitCode}，详见 logs/ExtensionHost.log"
+            1 => "宿主参数错误或发生致命异常，详见 logs/PluginHost.log",
+            2 => "插件模块加载失败，可能与主程序版本不匹配，详见 logs/PluginHost.log",
+            3 => "宿主通信异常，详见 logs/PluginHost.log",
+            _ => $"退出码 {exitCode}，详见 logs/PluginHost.log"
         };
 
         /// <summary>
         /// 单条读循环：解析信封后按 Kind 分发。
         /// 对端关闭（ReadLine 返回 null）时明确退出；反序列化失败仅记录并继续。
         /// </summary>
-        private static async Task ReadLoopAsync(ExtensionHostHandle handle)
+        private static async Task ReadLoopAsync(PluginHostHandle handle)
         {
             CancellationToken token = handle.ReadLoopToken;
 
@@ -816,7 +816,7 @@ namespace Shortpad.Extensions
 
                     if (line == null)
                     {
-                        Debug.WriteLine("[ModuleLoader] 扩展宿主关闭了管道");
+                        Debug.WriteLine("[ModuleLoader] 插件宿主关闭了管道");
                         break;
                     }
 
@@ -867,7 +867,7 @@ namespace Shortpad.Extensions
             finally
             {
                 handle.ConnectionLost = true;
-                handle.FailAllPending(new IOException("扩展宿主连接已断开"));
+                handle.FailAllPending(new IOException("插件宿主连接已断开"));
                 try { handle.CancelReadLoop(); } catch { }
             }
         }
@@ -876,7 +876,7 @@ namespace Shortpad.Extensions
         /// 响应投递：解析成功则完成对应等待者；解析失败也立即以错误结束等待者，
         /// 避免只能等到超时。未知或过期的 RequestId 记日志后丢弃。
         /// </summary>
-        private static void DispatchResponse(ExtensionHostHandle handle, HostEnvelope envelope)
+        private static void DispatchResponse(PluginHostHandle handle, HostEnvelope envelope)
         {
             HostResult? result = null;
             string? parseError = null;
@@ -910,7 +910,7 @@ namespace Shortpad.Extensions
         }
 
         /// <summary>事件分发：Toast 走枚举 + 同一 ToastManager 实例</summary>
-        private static void DispatchEvent(ExtensionHostHandle handle, HostEnvelope envelope)
+        private static void DispatchEvent(PluginHostHandle handle, HostEnvelope envelope)
         {
             switch (envelope.Type)
             {
@@ -956,22 +956,22 @@ namespace Shortpad.Extensions
         /// - 超时 / 异常时从等待表移除；此后到达的同 ID 响应会被丢弃并记日志
         /// </summary>
         private static HostResult SendCommand(
-            ExtensionHostHandle handle,
+            PluginHostHandle handle,
             HostCommand command,
             int timeoutMs = CommandTimeoutMs)
         {
             if (handle.ConnectionLost)
-                throw new IOException("扩展宿主连接已断开");
+                throw new IOException("插件宿主连接已断开");
 
             if (handle.Process is not null && IsProcessExited(handle.Process))
-                throw new IOException($"扩展宿主已退出：{DescribeProcessExit(handle.Process)}");
+                throw new IOException($"插件宿主已退出：{DescribeProcessExit(handle.Process)}");
 
             string requestId = Guid.NewGuid().ToString("N");
             var tcs = new TaskCompletionSource<HostResult>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
 
             if (!handle.TryRegisterPending(requestId, tcs))
-                throw new IOException("扩展宿主连接已断开");
+                throw new IOException("插件宿主连接已断开");
 
             try
             {
@@ -986,7 +986,7 @@ namespace Shortpad.Extensions
                 lock (handle.WriteLock)
                 {
                     if (handle.ConnectionLost)
-                        throw new IOException("扩展宿主连接已断开");
+                        throw new IOException("插件宿主连接已断开");
                     handle.Writer.WriteLine(line);
                 }
 
@@ -994,7 +994,7 @@ namespace Shortpad.Extensions
                 {
                     // 先从等待表移除，避免晚到的响应错误投递
                     handle.RemovePending(requestId);
-                    throw new TimeoutException("扩展宿主响应超时");
+                    throw new TimeoutException("插件宿主响应超时");
                 }
 
                 // GetAwaiter().GetResult() 会解包异常，保持原始类型
@@ -1031,12 +1031,12 @@ namespace Shortpad.Extensions
 #endif
 
             throw new FileNotFoundException(
-                $"未找到扩展宿主 {exeName}，请确认它和主程序在同一目录。");
+                $"未找到插件宿主 {exeName}，请确认它和主程序在同一目录。");
         }
 
 #if DEBUG
         /// <summary>
-        /// 开发期查找：到 ExtensionHost 项目的 bin\Debug 下，遍历所有子目录（不写死 TFM）。
+        /// 开发期查找：到 PluginHost 项目的 bin\Debug 下，遍历所有子目录（不写死 TFM）。
         /// 存在多个候选时，取最近生成的那个。
         /// </summary>
         private static string? FindDebugHostExecutable(string exeName)
@@ -1044,8 +1044,8 @@ namespace Shortpad.Extensions
             string baseDir = AppContext.BaseDirectory;
             string[] debugBinRoots =
             {
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\Shortpad.ExtensionHost\bin\Debug")),
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\Shortpad.ExtensionHost\bin\Debug")),
+                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\Shortpad.PluginHost\bin\Debug")),
+                Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\Shortpad.PluginHost\bin\Debug")),
             };
 
             string? best = null;
@@ -1083,20 +1083,20 @@ namespace Shortpad.Extensions
         /// <summary>
         /// 宿主句柄。请求等待表 + 写锁 + 读循环取消令牌。
         /// </summary>
-        private sealed class ExtensionHostHandle : IDisposable
+        private sealed class PluginHostHandle : IDisposable
         {
             /// <summary>写锁等待上限，超过后放弃获取，避免释放路径被卡死</summary>
             private static readonly TimeSpan WriteLockWaitTimeout = TimeSpan.FromMilliseconds(1000);
             private readonly ConcurrentDictionary<string, TaskCompletionSource<HostResult>> _pending = new();
             private readonly CancellationTokenSource _cts = new();
             /// <summary>
-            /// 扩展元数据。RequestMetadata 成功后写入一次，之后只读。
+            /// 插件元数据。RequestMetadata 成功后写入一次，之后只读。
             /// 卸载或重建句柄时随句柄一起丢弃。
             /// </summary>
             public ModuleMetadata? Metadata { get; set; }
             private int _disposed;
 
-            public ExtensionHostHandle(
+            public PluginHostHandle(
                 string modulePath,
                 NamedPipeClientStream pipe,
                 StreamReader reader,
@@ -1179,7 +1179,7 @@ namespace Shortpad.Extensions
 
                 ConnectionLost = true;
                 CancelReadLoop();
-                FailAllPending(new ObjectDisposedException(nameof(ExtensionHostHandle)));
+                FailAllPending(new ObjectDisposedException(nameof(PluginHostHandle)));
 
                 // 先结束进程并断开管道，使正在阻塞的写入尽快失败，从而释放写锁
                 try { Process?.Kill(true); } catch { }

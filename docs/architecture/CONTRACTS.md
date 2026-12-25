@@ -1,6 +1,6 @@
-﻿# 协议兼容说明
+# 协议兼容说明
 
-本文件记录 `Shortpad.Contracts` 中**跨进程**契约的兼容承诺。仅当改动会影响到已发布的扩展宿主或外部调用方时才需要更新本文件；内部模型的重构不受此约束。
+本文件记录 `Shortpad.Contracts` 中**跨进程**契约的兼容承诺。仅当改动会影响到已发布的插件宿主或外部调用方时才需要更新本文件；内部模型的重构不受此约束。
 
 ---
 
@@ -8,8 +8,8 @@
 
 | 参与者 | 位置 | 通信方式 |
 | --- | --- | --- |
-| 主程序 | `Shortpad` | 命名管道 `Shortpad-ext-<Id>`，逐行 JSON |
-| 扩展宿主 | `Shortpad.ExtensionHost` | 同上 |
+| 主程序 | `Shortpad` | 命名管道 `Shortpad-plugin-<Id>`，逐行 JSON |
+| 插件宿主 | `Shortpad.PluginHost` | 同上 |
 | MCP 客户端 | `Shortpad.Mcp` | 仅通过主程序提供的动作服务 |
 
 协议常量统一定义在 `Shortpad.Contracts/Constants/HostProtocol.cs`。
@@ -18,7 +18,7 @@
 
 ## 版本号
 
-`HostProtocol.Version` 当前为 **4**。
+`HostProtocol.Version` 当前为 **5**。
 
 - 握手阶段双方交换版本，不一致时主程序拒绝启动该宿主，并返回 `ERR_VERSION_MISMATCH`。
 - **提高版本的时机**：字段类型变化、字段语义变化、必填字段新增、枚举成员顺序变化、流水号或信封结构变化。
@@ -30,7 +30,7 @@
 
 ## 宿主生命周期与失败路径
 
-宿主进程的启动参数为 `<modulePath> <pipeName> <extensionRoot> <extensionDataRoot>`，其中两个目录必须是绝对路径。
+宿主进程的启动参数为 `<modulePath> <pipeName> <pluginRoot> <pluginDataRoot>`，其中两个目录必须是绝对路径。
 
 退出码约定：
 
@@ -40,9 +40,9 @@
 | 1 | 参数不足或目录参数非法 |
 | 2 | 模块加载失败（含版本不相容、Id 非法） |
 
-加载阶段的兼容性检查按顺序执行：先校验扩展 Id，再校验 `MinHostApiVersion`。失败时分别返回 `ERR_INVALID_EXTENSION_ID` 与 `ERR_HOST_API_TOO_OLD`，并写入日志，便于区分"扩展写错了"和"宿主太旧"。
+加载阶段的兼容性检查按顺序执行：先校验插件 Id，再校验 `MinHostApiVersion`。失败时分别返回 `ERR_INVALID_PLUGIN_ID` 与 `ERR_HOST_API_TOO_OLD`，并写入日志，便于区分"扩展写错了"和"宿主太旧"。
 
-**进程隔离不等于权限沙箱。** 宿主是独立进程，但扩展代码以完整用户权限运行，可以访问文件系统和注册表。这里的隔离用于崩溃隔离与生命周期管理，不能当作安全边界；加载扩展前应确认来源可信。
+**进程隔离不等于权限沙箱。** 宿主是独立进程，但插件代码以完整用户权限运行，可以访问文件系统和注册表。这里的隔离用于崩溃隔离与生命周期管理，不能当作安全边界；加载插件前应确认来源可信。
 
 ---
 
@@ -86,7 +86,7 @@
 
 错误码是字符串常量，已有值不得改变含义，可以新增：
 
-`ERR_VERSION_MISMATCH`、`ERR_INVALID_ENVELOPE`、`ERR_UNKNOWN_COMMAND`、`ERR_COMMAND_TIMEOUT`、`ERR_CONNECTION_LOST`、`ERR_HANDSHAKE_FAILED`、`ERR_DESERIALIZE`、`ERR_INVALID_EXTENSION_ID`、`ERR_HOST_API_TOO_OLD`
+`ERR_VERSION_MISMATCH`、`ERR_INVALID_ENVELOPE`、`ERR_UNKNOWN_COMMAND`、`ERR_COMMAND_TIMEOUT`、`ERR_CONNECTION_LOST`、`ERR_HANDSHAKE_FAILED`、`ERR_DESERIALIZE`、`ERR_INVALID_PLUGIN_ID`、`ERR_HOST_API_TOO_OLD`
 
 `HostProtocolTests` 会检查错误码互不重复。
 
@@ -115,9 +115,9 @@
 允许类型仍为 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri，并叠加用户设置的类型允许列表和单动作内容授权。鉴权和限流规则见上文。旧测试版工具已移除。客户端配置继续使用本地 /mcp 地址，工具调用改用上述两个名称和参数。
 ---
 
-## 扩展 Id 与数据目录
+## 插件 Id 与数据目录
 
-- 扩展 Id 只允许字母数字与 `.` / `-` 分隔，且不能是 `.` 或 `..`。
+- 插件 Id 只允许字母数字与 `.` / `-` 分隔，且不能是 `.` 或 `..`。
 - 扩展数据目录必须落在给定根目录内，越界时抛异常而不是静默降级。
 - 路径约定：`Local` 用于数据库/缓存，`Roaming` 用于配置 JSON，两端都通过 `HostProtocol.GetExtensionDataDirectory` 计算，避免各写一份。
 
@@ -127,7 +127,7 @@
 
 ## 版本演进规则
 
-- 扩展宿主协议版本以 `HostProtocol.Version` 为唯一来源，当前为 **4**；`HostProtocolTests` 固定该值。
+- 插件宿主协议版本以 `HostProtocol.Version` 为唯一来源，当前为 **5**；`HostProtocolTests` 固定该值。
 - 字段类型、字段语义、必填字段新增、枚举成员顺序变化、信封或流水号结构变化必须提升版本；新增可选字段、新增错误码、内部重构无需提升。
 - 信封中的 `MessageKind` 按数字序列化（0=Request，1=Response，2=Event），不能直接改为字符串；确需改变时视为协议版本变更。
 - MCP 工具契约目前没有独立版本号，采用向后兼容演进：只追加可选字段，不改变已有字段含义、工具名称或成功/失败判定。破坏性改动必须记录在本文件并增加对应测试。
@@ -139,7 +139,7 @@
 当前实现是 Windows 专用：
 
 - 主程序目标框架为 `net10.0-windows10.0.17763.0`，使用 WPF、Win32 全局鼠标/键盘钩子与托盘、`ShellExecute`、COM（`IWshRuntimeLibrary`）以及 `System.Data.SQLite` 的原生库。动作执行还依赖 `.lnk` / `.url` 的 Windows 快捷方式解析和 `explorer.exe shell:AppsFolder\…` 启动 UWP 应用。
-- 扩展宿主通过 Windows 命名管道通信；`Shortpad.Mcp` 的 HTTP/MCP 层本身可移植，但动作执行由主程序提供，仍依赖上述 Windows 能力。
+- 插件宿主通过 Windows 命名管道通信；`Shortpad.Mcp` 的 HTTP/MCP 层本身可移植，但动作执行由主程序提供，仍依赖上述 Windows 能力。
 - 数据层（SQLite 表结构、WAL 快照与迁移台账）以及协议 JSON/契约类型是跨平台可复用的部分；跨平台实现需要替换全局输入、窗口识别、托盘、UWP 启动与命名管道的平台适配层，不能假设这些接口在 macOS/Linux 上同名可用。
 
 ## 可移植组件（2026-12-25）
@@ -147,3 +147,9 @@
 - Shortpad.Search 提供搜索匹配和限量排序。Windows 动作与应用提供者留在主程序。
 - Shortpad.Input 包含纯输入判定、轮盘状态机与路由。现有 SharpHook 继续运行。
 - Shortpad.Platform 包含启动契约和只读窗口上下文快照。Shortpad.Contracts 为原启动类型提供类型转发。Windows 进程启动与 WPF 仍由主程序实现。
+
+## 插件命名迁移
+
+协议 5 使用 `Shortpad.Contracts.Plugins.IPluginModule` 和 `IPluginHostContext`，宿主产物为 `Shortpad.PluginHost.exe`。旧二进制需要按新契约重新编译。数据库中的 `LoadExtension` 仍按 `LoadPlugin` 读取，动作枚举数值和插件 Id 保持稳定。
+
+为保留已有安装与配置，磁盘上的 `Extensions` 和 `ExtensionData/<Id>` 目录继续使用原名称，不自动搬移或删除。备份归档仍识别原目录名。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`，旧 `SHORTPAD_EXTENSION_ROOT` 仅作为后备读取。

@@ -59,10 +59,10 @@
                     </Grid>
                 </Button>
                 <Rectangle Height="1" Fill="{DynamicResource SliderBrush}"/>
-                <Button Click="LoadExtension" Style="{StaticResource MenuButton}" Margin="0,3,0,0">
+                <Button Click="LoadPlugin" Style="{StaticResource MenuButton}" Margin="0,3,0,0">
                     <Grid>
                         <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                        <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="加载扩展"/>
+                        <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="加载插件"/>
                     </Grid>
                 </Button>
                 <Button x:Name="CreateOpenFileActionButton" Click="CreatOpenFileAction" Style="{StaticResource MenuButton}">

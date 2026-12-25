@@ -10,8 +10,22 @@
         OpenFiles,     // 打开多个文件
         OpenUwpApp,    // 打开UWP应用
         OpenUri,       // 执行 URI 协议命令（weixin://、steam:// 等）
-        LoadExtension, // 加载扩展程序
+        LoadPlugin, // 加载插件
         OpenActionPage // 打开动作页面
+    }
+
+    public static class ActionTypeNames
+    {
+        // Existing databases and MCP settings may contain the former enum name.
+        public static bool TryParse(string? value, out ActionType type)
+        {
+            if (string.Equals(value, "LoadExtension", StringComparison.OrdinalIgnoreCase))
+            {
+                type = ActionType.LoadPlugin;
+                return true;
+            }
+            return Enum.TryParse(value, true, out type) && Enum.IsDefined(type);
+        }
     }
 
     /*
@@ -28,7 +42,7 @@
      *   Data1：使用浏览器类型（0~7）
      *   Data2：自定义浏览器地址
      *
-     * LoadExtension：
+     * LoadPlugin：
      *   Location：扩展程序的绝对路径
      *
      * OpenUri：

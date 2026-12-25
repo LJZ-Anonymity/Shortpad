@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Shortpad.Contracts.Extensions;
+using Shortpad.Contracts.Plugins;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.MainWindows;
@@ -13,7 +13,7 @@ using Shortpad.Windows.Menus;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Data;
-using Shortpad.Extensions;
+using Shortpad.Plugins;
 using Shortpad.Helpers.UI;
 using Shortpad.Windows;
 using Shortpad.Models;
@@ -797,13 +797,13 @@ namespace Shortpad.Managers
         }
 
         /// <summary>
-        /// 加载扩展模块实例
+        /// 加载插件模块实例
         /// </summary>
-        private IExtensionModule LoadExtensionModule(Button button)
+        private IPluginModule LoadPluginModule(Button button)
         {
             try
             {
-                if (button.Tag is not ButtonData buttonData || buttonData.ActionType != ActionType.LoadExtension)
+                if (button.Tag is not ButtonData buttonData || buttonData.ActionType != ActionType.LoadPlugin)
                     return null;
 
                 if (string.IsNullOrEmpty(buttonData.Location) || !File.Exists(buttonData.Location))
@@ -812,12 +812,12 @@ namespace Shortpad.Managers
                 var assembly = System.Reflection.Assembly.LoadFrom(buttonData.Location);
 
                 var moduleType = assembly.GetTypes()
-                    .FirstOrDefault(t => typeof(IExtensionModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
+                    .FirstOrDefault(t => typeof(IPluginModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
 
                 if (moduleType == null)
                     return null;
 
-                return (IExtensionModule)Activator.CreateInstance(moduleType);
+                return (IPluginModule)Activator.CreateInstance(moduleType);
             }
             catch
             {
@@ -828,16 +828,16 @@ namespace Shortpad.Managers
         /// <summary>
         /// 检查扩展是否支持右键菜单
         /// </summary>
-        public bool CheckExtensionHasContextMenu(Button button) => LoadExtensionModule(button)?.HasContextMenu ?? false;
+        public bool CheckPluginHasContextMenu(Button button) => LoadPluginModule(button)?.HasContextMenu ?? false;
 
         /// <summary>
-        /// 尝试加载扩展的右键菜单
+        /// 尝试加载插件的右键菜单
         /// </summary>
-        public void TryLoadExtensionContextMenu(Button button, string tableName, Window sourceWindow)
+        public void TryLoadPluginContextMenu(Button button, string tableName, Window sourceWindow)
         {
             try
             {
-                if (button.Tag is not ButtonData buttonData || buttonData.ActionType != ActionType.LoadExtension)
+                if (button.Tag is not ButtonData buttonData || buttonData.ActionType != ActionType.LoadPlugin)
                     return;
 
                 if (string.IsNullOrEmpty(buttonData.Location) || !File.Exists(buttonData.Location))

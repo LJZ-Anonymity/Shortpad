@@ -53,7 +53,7 @@ namespace Shortpad.Windows.AddWindows
          * 2：打开文件
          * 3：打开文件夹
          * 4：打开网址
-         * 5：加载扩展
+         * 5：加载插件
          */
 
         /// <summary>
@@ -133,8 +133,8 @@ namespace Shortpad.Windows.AddWindows
                     break; // 选择网址
                 case 5:
                     ChoiceComboBox.SelectedIndex = 2;
-                    ActionInfoGrid.Children.Add(new LoadExtension(this)); // 添加 LoadExtension 控件到布局中
-                    break; // 加载扩展
+                    ActionInfoGrid.Children.Add(new LoadPlugin(this)); // 添加 LoadPlugin 控件到布局中
+                    break; // 加载插件
                 default:
                     break; // 其他情况
             }
@@ -157,10 +157,10 @@ namespace Shortpad.Windows.AddWindows
                     ChoiceComboBox.SelectedIndex = 1;
                     ActionInfoGrid.Children.Add(new OpenWebsite(this)); // 添加 OpenWebsite 控件到布局中
                     break;
-                case ActionType.LoadExtension:
+                case ActionType.LoadPlugin:
                     ChoiceComboBox.SelectedIndex = 2;
-                    ActionInfoGrid.Children.Add(new LoadExtension(this)); // 添加 LoadExtension 控件到布局中
-                    break; // 加载扩展
+                    ActionInfoGrid.Children.Add(new LoadPlugin(this)); // 添加 LoadPlugin 控件到布局中
+                    break; // 加载插件
                 default:
                     break; // 其他情况
             }
@@ -390,9 +390,9 @@ namespace Shortpad.Windows.AddWindows
                     SetWindowHeight(1); // 设置窗口高度
                     break; // 选择应用程序
                 case 2:
-                    ActionInfoGrid.Children.Add(new LoadExtension(this)); // 添加 LoadExtension 控件到布局中
+                    ActionInfoGrid.Children.Add(new LoadPlugin(this)); // 添加 LoadPlugin 控件到布局中
                     SetWindowHeight(0); // 设置窗口高度
-                    break; // 加载扩展
+                    break; // 加载插件
                 default:
                     {
                         var toast = new ToastManager(); // 创建 ToastManager 实例
@@ -457,10 +457,10 @@ namespace Shortpad.Windows.AddWindows
 
         /*
         /// <summary>
-        /// 专门加载扩展模块图标的方法
+        /// 专门加载插件模块图标的方法
         /// </summary>
-        /// <param name="module">扩展模块</param>
-        public void SetExtensionModuleImage(IExtensionModule module)
+        /// <param name="module">插件模块</param>
+        public void SetPluginModuleImage(IPluginModule module)
         {
             try
             {

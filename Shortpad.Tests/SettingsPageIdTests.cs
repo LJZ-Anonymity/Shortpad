@@ -14,7 +14,7 @@ public class SettingsPageIdTests
     [InlineData(161, SettingsPageId.About)]
     [InlineData(162, SettingsPageId.Privacy)]
     [InlineData(211, SettingsPageId.Mcp)]
-    [InlineData(311, SettingsPageId.Extensions)]
+    [InlineData(311, SettingsPageId.Plugins)]
     [InlineData(0, SettingsPageId.Convention)]
     [InlineData(-1, SettingsPageId.Convention)]
     [InlineData(999, SettingsPageId.Convention)]

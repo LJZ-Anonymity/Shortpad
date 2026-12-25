@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.12.12412.261
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.ExtensionHost", "Shortpad.ExtensionHost\Shortpad.ExtensionHost.csproj", "{8710376F-3224-CBDB-816B-B7CAEE3EAFE7}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.PluginHost", "Shortpad.PluginHost\Shortpad.PluginHost.csproj", "{8710376F-3224-CBDB-816B-B7CAEE3EAFE7}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad", "Shortpad\Shortpad.csproj", "{3EACF558-781E-BB45-7841-2490EE6845B2}"
 EndProject

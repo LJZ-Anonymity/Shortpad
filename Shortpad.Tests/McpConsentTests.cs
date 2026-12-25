@@ -102,7 +102,7 @@ public sealed class McpConsentTests
             data.Data1 = "a";
             data.ActionUid = Guid.NewGuid().ToString("N");
             Assert.False(McpRuntimeState.IsAllowed(data));
-            data.ActionType = ActionType.LoadExtension;
+            data.ActionType = ActionType.LoadPlugin;
             Assert.False(McpRuntimeState.IsAllowed(data));
         }
         finally { McpRuntimeState.SetGrants(new()); McpRuntimeState.SetAllowed([]); }

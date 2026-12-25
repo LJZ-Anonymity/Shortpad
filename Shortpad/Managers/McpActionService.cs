@@ -216,7 +216,7 @@ namespace Shortpad.Managers
             ActionType.OpenUwpApp or
             ActionType.OpenUri => false,
 
-            ActionType.LoadExtension or
+            ActionType.LoadPlugin or
             ActionType.OpenActionPage => true,
 
             _ => true
