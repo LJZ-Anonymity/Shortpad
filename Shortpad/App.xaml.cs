@@ -442,9 +442,8 @@ namespace Shortpad
             if (!CanProcessHook()) return;
 
             var openMainWindowConditions = AppStateManager.OpenMainWindowConditions;
-            if (GetCtrlKeyState() &&
-                ((e.Data.Button == MouseButton.Button2 && openMainWindowConditions.OpenMainWindowByCtrl_RightMouseClick) ||
-                 (e.Data.Button == MouseButton.Button3 && openMainWindowConditions.OpenMainWindowByCtrl_MiddleMouseClick)))
+            if (LegacyTriggerPolicy.CtrlMouseToggle(ToTriggerButton(e.Data.Button), GetCtrlKeyState(),
+                TriggerOptions(openMainWindowConditions)))
             {
                 HideOrShowMainWindow();
                 return;
@@ -456,12 +455,24 @@ namespace Shortpad
         /// <summary>
         /// 判断指定的鼠标按键在当前设置下是否属于“唤出键”（在外部点击时应直接显示主窗口）
         /// </summary>
-        private bool IsTriggerKeyForOutside(MouseButton button, OpenMainWindow conditions)
+        private static TriggerMouseButton ToTriggerButton(MouseButton button) => button switch
         {
-            return (button == MouseButton.Button5 && conditions.OpenMainWindowByX2MouseClick) ||
-                   (button == MouseButton.Button4 && conditions.OpenMainWindowByX1MouseClick) ||
-                   (button == MouseButton.Button3 && conditions.OpenMainWindowByMiddleMouseClick);
-        }
+            MouseButton.Button2 => TriggerMouseButton.Right,
+            MouseButton.Button3 => TriggerMouseButton.Middle,
+            MouseButton.Button4 => TriggerMouseButton.X1,
+            MouseButton.Button5 => TriggerMouseButton.X2,
+            _ => TriggerMouseButton.Other
+        };
+
+        private static LegacyTriggerOptions TriggerOptions(OpenMainWindow o) => new(
+            o.OpenMainWindowByMiddleMouseClick, o.OpenMainWindowByMiddleMouseClickLonger,
+            o.OpenMainWindowByRightMouseClickLonger, o.OpenMainWindowByRightMouseClick_Move,
+            o.OpenMainWindowByX1MouseClick, o.OpenMainWindowByX2MouseClick,
+            o.OpenMainWindowByCtrl, o.OpenMainWindowByCtrl_RightMouseClick,
+            o.OpenMainWindowByCtrl_MiddleMouseClick);
+
+        private bool IsTriggerKeyForOutside(MouseButton button, OpenMainWindow conditions) =>
+            LegacyTriggerPolicy.IsOutsideTrigger(ToTriggerButton(button), TriggerOptions(conditions));
 
         /// <summary>
         /// 检测鼠标点击是否在MainWindow外部
@@ -631,7 +642,7 @@ namespace Shortpad
             if (AppStateManager.MousePressStartTime.HasValue)
             {
                 TimeSpan duration = DateTime.Now - AppStateManager.MousePressStartTime.Value;
-                if (duration.TotalMilliseconds >= conventions.LongPressThreshold)
+                if (LegacyTriggerPolicy.LongPress(duration.TotalMilliseconds, conventions.LongPressThreshold))
                 {
                     HideOrShowMainWindow();
                     AppStateManager.MousePressStartTime = null; // 清空防止重复触发
@@ -644,7 +655,7 @@ namespace Shortpad
             if (AppStateManager.KeyPressStartTime.HasValue)
             {
                 TimeSpan duration = DateTime.Now - AppStateManager.KeyPressStartTime.Value;
-                if (duration.TotalMilliseconds >= conventions.LongPressThreshold)
+                if (LegacyTriggerPolicy.LongPress(duration.TotalMilliseconds, conventions.LongPressThreshold))
                 {
                     HideOrShowMainWindow();
                     AppStateManager.KeyPressStartTime = null; // 清空防止重复触发
@@ -668,7 +679,7 @@ namespace Shortpad
             double offsetX = currentPosition.X - AppStateManager.StartPosition.X; // 计算水平偏移量
             double offsetY = currentPosition.Y - AppStateManager.StartPosition.Y; // 计算垂直偏移量
             double distance = Math.Sqrt(offsetX * offsetX + offsetY * offsetY); // 计算移动距离
-            if (distance > conventions.MouseMovePixels) // 如果移动距离大于设置像素值
+            if (LegacyTriggerPolicy.MouseMoved(distance, conventions.MouseMovePixels)) // 如果移动距离大于设置像素值
             {
                 HideOrShowMainWindow();
             }
@@ -709,32 +720,17 @@ namespace Shortpad
         /// </summary>
         private void ProcessMouseButtonPress(MouseButton button, OpenMainWindow conditions)
         {
-            switch (button)
+            switch (LegacyTriggerPolicy.MouseDown(ToTriggerButton(button), TriggerOptions(conditions)))
             {
-                case MouseButton.Button2: // 右键
-                    if (conditions.OpenMainWindowByRightMouseClick_Move)
-                    {
-                        RecordMousePosition();
-                        _ = PrepareMainWindowAsync(startTimer: true);
-                    }
-                    else if (conditions.OpenMainWindowByRightMouseClickLonger)
-                    {
-                        _ = PrepareMainWindowAsync(startTimer: true);
-                    }
+                case MouseDownDecision.PrepareWithMoveTimer:
+                    RecordMousePosition();
+                    _ = PrepareMainWindowAsync(startTimer: true);
                     break;
-                case MouseButton.Button3: // 中键
-                    if (conditions.OpenMainWindowByMiddleMouseClick)
-                        _ = PrepareMainWindowAsync();
-                    else if (conditions.OpenMainWindowByMiddleMouseClickLonger)
-                        _ = PrepareMainWindowAsync(startTimer: true);
+                case MouseDownDecision.PrepareWithTimer:
+                    _ = PrepareMainWindowAsync(startTimer: true);
                     break;
-                case MouseButton.Button4: // X1
-                    if (conditions.OpenMainWindowByX1MouseClick)
-                        _ = PrepareMainWindowAsync();
-                    break;
-                case MouseButton.Button5: // X2
-                    if (conditions.OpenMainWindowByX2MouseClick)
-                        _ = PrepareMainWindowAsync();
+                case MouseDownDecision.Prepare:
+                    _ = PrepareMainWindowAsync();
                     break;
             }
         }
@@ -745,11 +741,8 @@ namespace Shortpad
         private void ProcessMouseButtonRelease(MouseButton button, OpenMainWindow conditions, Convention conventions, TimeSpan pressDuration)
         {
             // 如果按住时长超过了长按阈值，则不走短按唤出的逻辑
-            if (pressDuration.TotalMilliseconds > conventions.LongPressThreshold) return;
-            bool isMiddleClick = button == MouseButton.Button3 && conditions.OpenMainWindowByMiddleMouseClick;
-            bool isXClick = (button == MouseButton.Button4 && conditions.OpenMainWindowByX1MouseClick) ||
-                            (button == MouseButton.Button5 && conditions.OpenMainWindowByX2MouseClick);
-            if (isMiddleClick || isXClick)
+            if (LegacyTriggerPolicy.MouseRelease(ToTriggerButton(button), TriggerOptions(conditions),
+                pressDuration.TotalMilliseconds, conventions.LongPressThreshold))
             {
                 if (_isOpenKeyClickedOutside)
                 {
@@ -767,17 +760,10 @@ namespace Shortpad
         /// </summary>
         private void ProcessControlKeyPress(KeyCode keyCode, OpenMainWindow conditions)
         {
-            if (IsCtrlKey(keyCode) &&
-                (conditions.OpenMainWindowByCtrl_MiddleMouseClick ||
-                 conditions.OpenMainWindowByCtrl_RightMouseClick ||
-                 conditions.OpenMainWindowByCtrl))
-            {
-                var win = AppStateManager.MainWindowInstance;
-                if (win == null || win.IsHiddenOrInvisible)
-                {
-                    _ = PrepareMainWindowAsync();
-                }
-            }
+            var win = AppStateManager.MainWindowInstance;
+            if (LegacyTriggerPolicy.PrepareOnCtrl(IsCtrlKey(keyCode), win == null || win.IsHiddenOrInvisible,
+                TriggerOptions(conditions)))
+                _ = PrepareMainWindowAsync();
         }
 
         /// <summary>
@@ -785,12 +771,9 @@ namespace Shortpad
         /// </summary>
         private void ProcessControlKeyRelease(KeyCode keyCode, OpenMainWindow conditions, Convention conventions, TimeSpan pressDuration)
         {
-            if (IsCtrlKey(keyCode) &&
-                conditions.OpenMainWindowByCtrl &&
-                pressDuration.TotalMilliseconds <= conventions.LongPressThreshold)
-            {
+            if (LegacyTriggerPolicy.CtrlRelease(IsCtrlKey(keyCode), false, TriggerOptions(conditions),
+                pressDuration.TotalMilliseconds, conventions.LongPressThreshold))
                 HideOrShowMainWindow();
-            }
         }
 
         // 记录鼠标位置
