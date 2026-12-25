@@ -14,6 +14,25 @@ public sealed class SearchEngineTests
             => candidates;
     }
 
+    private sealed class CancelingProvider(CancellationTokenSource source) : ISearchProvider<string>
+    {
+        public string Id => "canceling";
+        public IEnumerable<SearchCandidate<string>> GetCandidates(string query, CancellationToken cancellationToken)
+        {
+            yield return new("1", "Editor", "", "first");
+            source.Cancel();
+            yield return new("2", "Editor", "", "second");
+        }
+    }
+
+    [Fact]
+    public void CancellationDuringEnumeration_DiscardsPartialResults()
+    {
+        using var source = new CancellationTokenSource();
+        var engine = new SearchEngine<string>([new CancelingProvider(source)]);
+        Assert.Empty(engine.Query("editor", 5, source.Token));
+    }
+
     [Fact]
     public void TopK_IsStableAndDeduplicatesProviderIds()
     {
@@ -28,7 +47,7 @@ public sealed class SearchEngineTests
         Assert.Equal(2, hits.Select(x => x.Id).Distinct().Count());
         Assert.Equal(hits.Select(x => x.Id), engine.Query("editor", 2, default).Select(x => x.Id));
         Assert.Empty(engine.Query(" ", 5, default));
-        Assert.Throws<OperationCanceledException>(() => engine.Query("editor", 2, new CancellationToken(true)));
+        Assert.Empty(engine.Query("editor", 2, new CancellationToken(true)));
     }
 
     [Theory]

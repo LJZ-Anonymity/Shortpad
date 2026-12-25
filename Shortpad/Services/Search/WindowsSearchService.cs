@@ -1,7 +1,7 @@
 ﻿using Shortpad.Managers.Platform;
-using System.Windows.Media;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
+using System.Windows.Media;
 using Shortpad.Search;
 
 namespace Shortpad.Services.Search;
@@ -21,7 +21,7 @@ internal sealed class ActionSearchProvider(
     {
         foreach (var (data, table) in read(query, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested) yield break;
             yield return new($"{table.Length}:{table}:{data.ButtonID}", data.Title, "Shortpad动作", new(data, table, null));
         }
     }
@@ -35,7 +35,7 @@ internal sealed class ApplicationSearchProvider(Func<IReadOnlyList<ApplicationSe
     {
         foreach (var app in snapshot())
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested) yield break;
             yield return new(app.Location, app.Name, "应用", new(null, null, new(app.Location, app.IsUwp, app.Icon, app.Info)));
         }
     }
@@ -51,7 +51,7 @@ internal sealed class OpenWindowProvider(Func<CancellationToken, IReadOnlyList<O
     {
         foreach (var window in snapshot(cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested) yield break;
             yield return new($"{window.Handle}:{window.ProcessId}", window.Title, "窗口 · " + window.ProcessName,
                 new(null, null, null, window), [window.ProcessName]);
         }

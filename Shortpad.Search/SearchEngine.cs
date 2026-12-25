@@ -87,10 +87,10 @@ public sealed class SearchEngine<T>(IEnumerable<ISearchProvider<T>> providers)
         var byId = new Dictionary<string, SearchResult<T>>(StringComparer.Ordinal);
         foreach (var provider in _providers)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested) return [];
             foreach (var candidate in provider.GetCandidates(query, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested) return [];
                 int? score = SearchMatcher.Score(candidate.Title, query, candidate.Aliases);
                 if (score == null) continue;
                 string id = provider.Id.Length + ":" + provider.Id + ":" + candidate.Id;
@@ -110,6 +110,7 @@ public sealed class SearchEngine<T>(IEnumerable<ISearchProvider<T>> providers)
                 }
             }
         }
-        return top.ToArray();
+        // Superseded UI queries are normal. Never publish a partial result.
+        return cancellationToken.IsCancellationRequested ? [] : top.ToArray();
     }
 }

@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Diagnostics;
 using System.Text;
 
 namespace Shortpad.Services.Search;
@@ -44,8 +44,7 @@ internal static class OpenWindowSearch
             windows.Add(new(handle, pid, title, name));
             return true;
         }, 0);
-        token.ThrowIfCancellationRequested();
-        return windows;
+        return token.IsCancellationRequested ? [] : windows;
     }
 
     internal static bool Activate(OpenWindowTarget target)
