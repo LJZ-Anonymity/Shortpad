@@ -65,7 +65,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             // 只有"停止态 + 有未保存配置改动"才提示
             if (!_viewModel.HasUnsavedConfigChanges || _viewModel.IsRunning) return;
 
-            var result = MessageBox.Show(
+            var result = Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
                 "有未保存的配置改动（端口 / 令牌 / 局域网 / 速率）。\n\n" +
                 "【是】保存并关闭\n【否】放弃改动并关闭\n【取消】返回继续编辑",
                 "未保存的配置",
@@ -117,7 +117,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (_viewModel == null || sender is not CheckBox box ||
                 box.DataContext is not Shortpad.Services.Mcp.McpConsentItem item) return;
             bool enable = box.IsChecked == true;
-            if (enable && MessageBox.Show($"允许 AI 触发“{item.Name}”吗？", "确认单动作授权",
+            if (enable && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"允许 AI 触发“{item.Name}”吗？", "确认单动作授权",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
@@ -137,7 +137,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
             if (_confirmedDangerousActions.Contains(displayName)) return;
 
-            var result = MessageBox.Show(
+            var result = Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
                 $"“{displayName}”属于高危动作，开启后可能对本地文件或系统状态造成不可逆影响。\n\n确定要启用吗？",
                 "高危动作确认",
                 MessageBoxButton.YesNo,

@@ -565,7 +565,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 if (McpServerManager.RequiresAccessToken(record.AllowLanAccess, record.AccessToken))
                 {
                     RollbackEnabled();
-                    MessageBox.Show(
+                    Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
                         "开启「允许局域网访问」前必须先设置访问令牌，否则同一网络内的设备可以无需认证调用 Shortpad。\n\n请先点击「生成令牌」，再启用服务。",
                         "需要访问令牌",
                         MessageBoxButton.OK,
@@ -589,7 +589,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                     SyncServerState();
                     LastError = ex.Message;
                     AddCallLog("system.start", "失败", ex.Message);
-                    MessageBox.Show($"MCP 服务启动失败：\n{ex.Message}", "启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"MCP 服务启动失败：\n{ex.Message}", "启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
                     RollbackEnabled();
                     return;
                 }
@@ -717,7 +717,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             {
                 if (SelectedClient != "Codex") return;
                 bool hasToken = !string.IsNullOrWhiteSpace(AccessToken);
-                if (hasToken && MessageBox.Show(
+                if (hasToken && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
                     "将把访问令牌保存为当前 Windows 用户的 SHORTPAD_MCP_TOKEN 环境变量，可能覆盖同名变量。Codex 需完全退出后重新打开以继承变量。是否继续？",
                     "接入 Codex", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 {
@@ -762,7 +762,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void ResetAdvancedSettings()
         {
-            var result = MessageBox.Show(
+            var result = Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
                 "确定要恢复默认设置吗？\n\n" +
                 "端口、局域网访问、访问令牌和速率限制都会被重置为默认值。\n" +
                 "注意：仅重置界面上的值，需要重新启动服务或关闭窗口保存后才会生效。",
