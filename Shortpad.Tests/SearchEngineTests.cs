@@ -1,4 +1,4 @@
-using Shortpad.Search;
+﻿using Shortpad.Search;
 using Shortpad.Services.Search;
 using Shortpad.Contracts.Models;
 using Xunit;
@@ -54,9 +54,11 @@ public sealed class SearchEngineTests
         var service = new WindowsSearchService(
             (_, _) => [(new ButtonData { ButtonID = 7, Title = "Editor" }, "_global")],
             () => [new("Editor", "fake-app", false)]);
-        var hits = service.Query("editor", default);
-        Assert.Equal(2, hits.Count);
-        Assert.Single(hits.Where(x => x.Value.Action?.ButtonID == 7));
-        Assert.Single(hits.Where(x => x.Value.Application?.Location == "fake-app"));
+        var actions = service.Query("editor", default);
+        Assert.Single(actions);
+        Assert.Equal(7, actions[0].Value.Action?.ButtonID);
+        var apps = service.Query("#editor", default);
+        Assert.Single(apps);
+        Assert.Equal("fake-app", apps[0].Value.Application?.Location);
     }
 }

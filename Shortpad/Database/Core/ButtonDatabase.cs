@@ -1,4 +1,4 @@
-using Shortpad.Contracts.Models;
+﻿using Shortpad.Contracts.Models;
 using Shortpad.Helpers.Platform;
 using Shortpad.Database.Core;
 using System.Windows.Input;
@@ -66,6 +66,7 @@ namespace Shortpad.Database.Core
                 );";
             using var command = new SQLiteCommand(createTableQuery, connection);
             command.ExecuteNonQuery();
+            Services.Search.WindowsSearchService.InvalidateActions();
         }
 
         /// <summary>
@@ -147,6 +148,7 @@ namespace Shortpad.Database.Core
             buttonData.LatestEditTime = DateTime.Now;
             UtilityInsertOrReplace(connection, transaction, buttonData, tableName);
             transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
 
             ActionPageDatabase db3 = new();
             db3.UpdateActionPageLastEditTime(tableName, buttonData.ButtonID / 100);
@@ -180,6 +182,7 @@ namespace Shortpad.Database.Core
             string quotedTable = QuoteIdentifier(tableName);
             using var command = new SQLiteCommand($"DROP TABLE IF EXISTS {quotedTable}", connection);
             command.ExecuteNonQuery();
+            Services.Search.WindowsSearchService.InvalidateActions();
         }
 
         /// <summary>
@@ -216,6 +219,7 @@ namespace Shortpad.Database.Core
                 UpdateButtonID(connection, tableName, button.ButtonID, newButtonID);
             }
             transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
         }
 
         /// <summary>
@@ -245,6 +249,7 @@ namespace Shortpad.Database.Core
             using var transaction = connection.BeginTransaction();
             DeleteAction(buttonID, tableName, connection, transaction, updatePageTime: false);
             transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
 
             var db3 = new ActionPageDatabase();
             db3.UpdateActionPageLastEditTime(tableName, buttonID / 100);
@@ -314,6 +319,7 @@ namespace Shortpad.Database.Core
             UtilityInsertOrReplace(connection, transaction, data1, tableName2);
 
             transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
 
             // 事务提交后再刷新动作页时间戳，避免把无关的库写进同一事务
             var db3 = new ActionPageDatabase();
@@ -406,6 +412,7 @@ namespace Shortpad.Database.Core
             command.Parameters.AddWithValue("@UsedTimes", buttonData.UsedTimes);
             command.ExecuteNonQuery();
             transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
 
             DeleteAction(buttonID, sourceTable);
         }
@@ -474,6 +481,7 @@ namespace Shortpad.Database.Core
                 UpdateButtonID(connection, prefix, buttonData.ButtonID, newButtonID); // 更新 ButtonID
             }
             transaction.Commit(); // 提交事务
+            Services.Search.WindowsSearchService.InvalidateActions();
 
             ActionPageDatabase db3 = new(); // 实例化 ActionPageDatabase
             db3.UpdateActionPageLastEditTime(prefix, a1); // 更新动作页面的最后编辑时间
@@ -720,6 +728,7 @@ namespace Shortpad.Database.Core
                 cmd.ExecuteNonQuery();
             }
             transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
         }
 
         /// <summary>

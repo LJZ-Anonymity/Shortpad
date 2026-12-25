@@ -1,4 +1,4 @@
-using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
+﻿using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
@@ -45,10 +45,13 @@ namespace Shortpad.Windows.MainWindows
         private readonly Action<string>? _bingSearch;
         private readonly bool _activateOnLoad;
         private bool _isLoaded = false;
+        private bool _isClosing;
         private readonly DebouncedQueryCoordinator<IReadOnlyList<SearchResult<WindowSearchTarget>>> _searchQueries = new();
         private readonly WindowsSearchService? _searchService;
         private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
         private bool _observingApplications;
+        private readonly Dictionary<string, Button> _resultButtons = new();
+        private bool _helpHeld;
         private TextComposition? _activeComposition;
         public Button targetButton;
         public SearchWindow() : this(LookupActions, null, null, null, true)
@@ -72,6 +75,8 @@ namespace Shortpad.Windows.MainWindows
             _bingSearch = bingSearch;
             _activateOnLoad = activateOnLoad;
             InitializeComponent();
+            ScopePicker.ItemsSource = ScopedSearchQuery.Prefixes;
+            Deactivated += (_, _) => HideHeldHelp();
             TextCompositionManager.AddPreviewTextInputStartHandler(SearchBox, CompositionStarted);
             TextCompositionManager.AddPreviewTextInputUpdateHandler(SearchBox, CompositionUpdated);
             TextCompositionManager.AddPreviewTextInputHandler(SearchBox, CompositionCompleted);
@@ -99,6 +104,8 @@ namespace Shortpad.Windows.MainWindows
             }), System.Windows.Threading.DispatcherPriority.Render); // 刷新布局
 
             _isLoaded = true;
+            if (_searchService != null)
+                _ = WarmSearchAsync();
             if (_activateOnLoad) Activate();
         }
 
@@ -114,14 +121,15 @@ namespace Shortpad.Windows.MainWindows
                 SearchGoogleCommandButton
             }; // 按钮列表
 
-            bool isSearchBoxEmpty = string.IsNullOrWhiteSpace(SearchBox.Text) || SearchBox.Text == "开始搜索..."; // 是否搜索框为空
+            bool isSearchBoxEmpty = string.IsNullOrWhiteSpace(SearchBox.Text) || SearchBox.Text == PlaceholderText ||
+                ScopedSearchQuery.Parse(SearchBox.Text).Scope != SearchScope.Actions; // 是否搜索框为空
             buttons.ForEach(button => button.Visibility = isSearchBoxEmpty ? Visibility.Collapsed : Visibility.Visible); // 更新按钮可见性
         }
 
         // 当窗口失去焦点时关闭窗口。
         private void SearchWindow_Deactivated(object sender, EventArgs e)
         {
-            if (!AppStateManager.SearchWindowPinned && !buttonManager.isClosing)
+            if (!_isClosing && _isLoaded && !AppStateManager.SearchWindowPinned && !buttonManager.isClosing)
                 Close();
         }
 
@@ -159,6 +167,12 @@ namespace Shortpad.Windows.MainWindows
                 new(x.Data, x.TableName, null))).ToArray();
         }
 
+        private static async Task WarmSearchAsync()
+        {
+            try { await WindowsSearchService.WarmActionsAsync(); }
+            catch (Exception ex) { Debug.WriteLine($"Action index failed: {ex.GetType().Name}"); }
+        }
+
         private async Task ObserveApplicationsAsync()
         {
             if (_observingApplications || _searchService?.UsesSystemApplications != true) return;
@@ -166,7 +180,7 @@ namespace Shortpad.Windows.MainWindows
             try
             {
                 await WindowsSearchService.EnsureApplicationsAsync();
-                if (_isLoaded && !string.IsNullOrWhiteSpace(SearchBox.Text))
+                if (_isLoaded && ScopedSearchQuery.Parse(SearchBox.Text).Scope == SearchScope.Applications)
                     await RefreshSearchAsync();
             }
             catch (Exception ex) { Debug.WriteLine($"Application index failed: {ex.GetType().Name}"); }
@@ -179,11 +193,18 @@ namespace Shortpad.Windows.MainWindows
 
             UpdateButtonVisibility();
             UpdateSearchUrl();
-            ClearSearchResultButtons(); // 旧查询的按钮不再可点击
             string keyword = SearchBox.Text;
-            if (string.IsNullOrWhiteSpace(keyword) || keyword == PlaceholderText)
+            var scope = ScopedSearchQuery.Parse(keyword);
+            foreach (var button in _resultButtons.Values) button.IsEnabled = false;
+            SearchHelp.Visibility = (_helpHeld || scope.Scope == SearchScope.Help) ? Visibility.Visible : Visibility.Collapsed;
+            ScopePicker.Visibility = scope.Scope == SearchScope.ScopePicker ? Visibility.Visible : Visibility.Collapsed;
+            if (ScopePicker.Visibility == Visibility.Visible && ScopePicker.SelectedIndex < 0) ScopePicker.SelectedIndex = 0;
+            if (scope.Scope != SearchScope.Actions)
+                SetWebButtonsVisible(false);
+            if (string.IsNullOrWhiteSpace(keyword) || keyword == PlaceholderText || scope.Text.Length == 0)
             {
                 _searchQueries.Cancel();
+                ClearSearchResultButtons();
                 return;
             }
 
@@ -195,9 +216,10 @@ namespace Shortpad.Windows.MainWindows
                     if (_isLoaded && SearchBox.Text == keyword)
                     {
                         AddResultButtons(results);
-                        _ = ObserveApplicationsAsync();
+                        if (scope.Scope == SearchScope.Applications)
+                            _ = ObserveApplicationsAsync();
                     }
-                });
+                }, immediate: scope.Scope == SearchScope.Actions && _searchService?.HasWarmActions == true);
             }
             catch (Exception ex)
             {
@@ -307,12 +329,41 @@ namespace Shortpad.Windows.MainWindows
         // 添加搜索结果按钮
         private void AddResultButtons(IReadOnlyList<SearchResult<WindowSearchTarget>> results)
         {
-            foreach (var result in results.Reverse())
+            var ids = results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (string id in _resultButtons.Keys.Where(id => !ids.Contains(id)).ToArray())
             {
+                var old = _resultButtons[id];
+                stackPanel.Children.Remove(old);
+                old.Click -= Button_Click;
+                old.MouseRightButtonDown -= Button_MouseRightButtonDown;
+                _resultButtons.Remove(id);
+            }
+            int position = 0;
+            foreach (var result in results)
+            {
+                if (_resultButtons.TryGetValue(result.Id, out var existing) && Equals(existing.Tag, ResultTag(result.Value)))
+                {
+                    existing.IsEnabled = true;
+                    int current = stackPanel.Children.IndexOf(existing);
+                    if (current != position) { stackPanel.Children.Remove(existing); stackPanel.Children.Insert(position, existing); }
+                    position++;
+                    continue;
+                }
+                if (existing != null)
+                {
+                    stackPanel.Children.Remove(existing);
+                    existing.Click -= Button_Click;
+                    existing.MouseRightButtonDown -= Button_MouseRightButtonDown;
+                }
                 var target = result.Value;
                 var data = target.Action ?? new ButtonData { Title = result.Title };
-                var btn = CreateSearchResultButton(data, result.Subtitle);
-                if (target.Application is { } app)
+                var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.Icon);
+                if (target.Window is { } window)
+                {
+                    btn.Tag = window;
+                    btn.MouseRightButtonDown -= Button_MouseRightButtonDown;
+                }
+                else if (target.Application is { } app)
                 {
                     btn.Tag = app;
                     btn.MouseRightButtonDown -= Button_MouseRightButtonDown;
@@ -322,13 +373,25 @@ namespace Shortpad.Windows.MainWindows
                     btn.Name = $"{target.Table}{data.ButtonID}";
                     btn.Tag = new Tuple<string, ButtonData>(target.Table!, data);
                 }
-                stackPanel.Children.Insert(0, btn);
+                _resultButtons[result.Id] = btn;
+                stackPanel.Children.Insert(position++, btn);
             }
+        }
+
+        private static object? ResultTag(WindowSearchTarget target) => target.Window as object ??
+            (object?)target.Application ?? (target.Action == null ? null : Tuple.Create(target.Table!, target.Action));
+
+        private void SetWebButtonsVisible(bool visible)
+        {
+            foreach (var button in new[] { RunasCommandButton, OpenUrlCommandButton, SearchBingCommandButton,
+                         SearchBilibiliCommandButton, SearchGoogleCommandButton })
+                button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // 清除所有搜索结果按钮
         private void ClearSearchResultButtons()
         {
+            _resultButtons.Clear();
             stackPanel.Children.OfType<Button>()
                 .Where(btn => btn.Tag?.ToString() != "DefaultButton")
                 .ToList()
@@ -344,10 +407,10 @@ namespace Shortpad.Windows.MainWindows
         /// 创建搜索结果按钮
         /// </summary>
         /// <param name="data"> 按钮数据 </param>
-        private Button CreateSearchResultButton(ButtonData data, string subtitle)
+        private Button CreateSearchResultButton(ButtonData data, string subtitle, ImageSource? icon = null)
         {
             Grid grid = new();
-            grid.Children.Add(CreateImage(data.ImagePath)); // 添加图像
+            grid.Children.Add(CreateImage(data.ImagePath, icon)); // 添加图像
             grid.Children.Add(CreateSearchResultTextBlock(data)); // 添加标题文本块
             grid.Children.Add(CreateTagTextBlock(subtitle)); // 添加标签文本块
             Button btn = new()
@@ -365,17 +428,23 @@ namespace Shortpad.Windows.MainWindows
         /// 创建图像
         /// </summary>
         /// <param name="imagePath"> 图像路径 </param>
-        private Image CreateImage(string imagePath)
+        private Image CreateImage(string imagePath, ImageSource? icon = null)
         {
-            ImageSource? source = null;
+            ImageSource? source = icon;
             try
             {
-                source = ButtonManager.LoadIconSource(imagePath, 16); // 兼容历史 PNG 路径并复用图标缓存
+                if (source == null && !string.IsNullOrWhiteSpace(imagePath))
+                    source = ButtonManager.LoadIconSource(imagePath, 16); // 兼容历史 PNG 路径并复用图标缓存
             }
             catch
             {
             }
 
+            if (source == null)
+            {
+                try { source = new BitmapImage(new Uri("pack://application:,,,/Resources/Images/States/app_enabled.png")); }
+                catch { }
+            }
             return new Image
             {
                 Source = source,
@@ -421,7 +490,7 @@ namespace Shortpad.Windows.MainWindows
             TextBlockHelper.SetHighlight(textBlock, new HighlightTextData
             {
                 Text = data.Title,
-                Keyword = SearchBox.Text.Trim()
+                Keyword = ScopedSearchQuery.Parse(SearchBox.Text).Text
             });
             return textBlock;
         }
@@ -430,6 +499,13 @@ namespace Shortpad.Windows.MainWindows
         private async void Button_Click(object sender, RoutedEventArgs e)
         {
             Button btn = (Button)sender;
+            if (!btn.IsEnabled) return;
+            if (btn.Tag is OpenWindowTarget window)
+            {
+                if (!OpenWindowSearch.Activate(window))
+                    actionManager.ShowToast("窗口已关闭或无法激活", ToastType.Warning);
+                return;
+            }
             if (btn.Tag is ApplicationSearchTarget app)
             {
                 if (_launchApplication != null) { await _launchApplication(app); return; }
@@ -442,6 +518,18 @@ namespace Shortpad.Windows.MainWindows
                 return;
             }
             var tag = (Tuple<string, ButtonData>)btn.Tag; // 提取表名和按钮数据
+            if (_searchService != null && _execute == null)
+            {
+                using var db = new ButtonDatabase();
+                var current = db.GetButtonDataByID(tag.Item2.ButtonID, tag.Item1);
+                if (current == null || current.ActionUid != tag.Item2.ActionUid ||
+                    current.LatestEditTime != tag.Item2.LatestEditTime)
+                {
+                    WindowsSearchService.InvalidateActions();
+                    _ = RefreshSearchAsync();
+                    return;
+                }
+            }
             string tableName = tag.Item1; // 表名
             ButtonData data = tag.Item2; // 按钮数据
             if (_execute != null) await _execute(data, tableName);
@@ -451,6 +539,7 @@ namespace Shortpad.Windows.MainWindows
         // 右键菜单
         private void Button_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (sender is not Button { IsEnabled: true, Tag: Tuple<string, ButtonData> }) return;
             targetButton = (Button)sender;
             var tag = (Tuple<string, ButtonData>)targetButton.Tag; // 提取表名和按钮数据
             var data = (ButtonData)tag.Item2; // 按钮数据
@@ -510,6 +599,7 @@ namespace Shortpad.Windows.MainWindows
             // Let the IME process Enter while composing. Do not mark the key handled.
             if (_activeComposition != null || e.Key == Key.ImeProcessed) return;
 
+            if (ScopedSearchQuery.Parse(SearchBox.Text).Scope != SearchScope.Actions) return;
             if (e.Key == Key.Enter && !string.IsNullOrEmpty(SearchBox.Text)) 
             {
                 if (_bingSearch != null) _bingSearch(SearchBox.Text);
@@ -519,23 +609,96 @@ namespace Shortpad.Windows.MainWindows
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
+            if (_activeComposition != null || e.Key == Key.ImeProcessed)
+            {
+                base.OnPreviewKeyDown(e);
+                return;
+            }
+            if (e.Key == Key.F1)
+            {
+                _helpHeld = true;
+                SearchHelp.Visibility = Visibility.Visible;
+                e.Handled = true;
+                return;
+            }
+            if (ScopePicker.Visibility == Visibility.Visible && e.Key is Key.Up or Key.Down or Key.Enter)
+            {
+                if (e.Key == Key.Enter) SelectScope();
+                else ScopePicker.SelectedIndex = Math.Clamp(ScopePicker.SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, ScopePicker.Items.Count - 1);
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
-                Close();
+                if (ScopedSearchQuery.Parse(SearchBox.Text).Scope is SearchScope.ScopePicker or SearchScope.Help)
+                    SearchBox.Text = "";
+                else Close();
                 return;
             }
+            if (e.Key is Key.Down or Key.Up && SearchHelp.Visibility != Visibility.Visible)
+            {
+                var buttons = _resultButtons.Values.Where(b => b.IsEnabled)
+                    .OrderBy(b => stackPanel.Children.IndexOf(b)).ToList();
+                if (buttons.Count > 0)
+                {
+                    int index = buttons.FindIndex(b => b.IsKeyboardFocusWithin);
+                    int next = e.Key == Key.Down ? Math.Min(index + 1, buttons.Count - 1) : index - 1;
+                    if (next < 0) SearchBox.Focus(); else buttons[next].Focus();
+                    e.Handled = true;
+                    return;
+                }
+            }
             base.OnPreviewKeyDown(e);
+        }
+
+        private void SelectScope()
+        {
+            if (ScopePicker.SelectedItem is not SearchPrefix prefix) return;
+            SearchBox.Text = prefix.Alias + " ";
+            SearchBox.CaretIndex = SearchBox.Text.Length;
+            SearchBox.Focus();
+        }
+
+        private void ScopePicker_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => SelectScope();
+
+        private void HideHeldHelp()
+        {
+            _helpHeld = false;
+            SearchHelp.Visibility = ScopedSearchQuery.Parse(SearchBox.Text).Scope == SearchScope.Help
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        protected override void OnPreviewKeyUp(KeyEventArgs e)
+        {
+            if (e.Key == Key.F1)
+            {
+                HideHeldHelp();
+                e.Handled = true;
+                return;
+            }
+            base.OnPreviewKeyUp(e);
+        }
+
+        protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+        {
+            if (e.NewFocus is not DependencyObject next || Window.GetWindow(next) != this) HideHeldHelp();
+            base.OnLostKeyboardFocus(e);
         }
 
         // 清理资源
         protected override void OnClosing(CancelEventArgs e)
         {
+            _isClosing = true;
             base.OnClosing(e);
             if (e.Cancel)
+            {
+                _isClosing = false;
                 return;
+            }
 
             _isLoaded = false;
+            HideHeldHelp();
             _searchQueries.Cancel();
             ClearSearchResultButtons(); // 解绑并清除按钮
             stackPanel.Children.Clear(); // 清除所有子元素

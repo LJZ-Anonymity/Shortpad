@@ -1,26 +1,25 @@
+﻿using Shortpad.Managers.Platform;
+using System.Windows.Media;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
-using Shortpad.Managers.Platform;
-using Shortpad.Models;
 using Shortpad.Search;
 
 namespace Shortpad.Services.Search;
 
-internal sealed record ApplicationSearchTarget(string Location, bool IsUwp);
-internal sealed record WindowSearchTarget(ButtonData? Action, string? Table, ApplicationSearchTarget? Application);
+internal sealed record ApplicationSearchTarget(string Location, bool IsUwp, ImageSource? Icon = null);
+internal sealed record WindowSearchTarget(ButtonData? Action, string? Table, ApplicationSearchTarget? Application,
+    OpenWindowTarget? Window = null);
 
 internal sealed class ActionSearchProvider(
     Func<string, CancellationToken, List<(ButtonData Data, string TableName)>> read) : ISearchProvider<WindowSearchTarget>
 {
     public string Id => "actions";
-
     public IEnumerable<SearchCandidate<WindowSearchTarget>> GetCandidates(string query, CancellationToken cancellationToken)
     {
         foreach (var (data, table) in read(query, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return new($"{table.Length}:{table}:{data.ButtonID}", data.Title, "Shortpad动作",
-                new(data, table, null));
+            yield return new($"{table.Length}:{table}:{data.ButtonID}", data.Title, "Shortpad动作", new(data, table, null));
         }
     }
 }
@@ -29,46 +28,64 @@ internal sealed class ApplicationSearchProvider(Func<IReadOnlyList<ApplicationSe
     : ISearchProvider<WindowSearchTarget>
 {
     public string Id => "applications";
-
     public IEnumerable<SearchCandidate<WindowSearchTarget>> GetCandidates(string query, CancellationToken cancellationToken)
     {
         foreach (var app in snapshot())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return new(app.Location, app.Name, "应用", new(null, null, new(app.Location, app.IsUwp)));
+            yield return new(app.Location, app.Name, "应用", new(null, null, new(app.Location, app.IsUwp, app.Icon)));
         }
     }
 }
 
-internal sealed record ApplicationSearchTargetInfo(string Name, string Location, bool IsUwp);
+internal sealed record ApplicationSearchTargetInfo(string Name, string Location, bool IsUwp, ImageSource? Icon = null);
+
+internal sealed class OpenWindowProvider(Func<CancellationToken, IReadOnlyList<OpenWindowTarget>> snapshot)
+    : ISearchProvider<WindowSearchTarget>
+{
+    public string Id => "windows";
+    public IEnumerable<SearchCandidate<WindowSearchTarget>> GetCandidates(string query, CancellationToken cancellationToken)
+    {
+        foreach (var window in snapshot(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new($"{window.Handle}:{window.ProcessId}", window.Title, "窗口 · " + window.ProcessName,
+                new(null, null, null, window), [window.ProcessName]);
+        }
+    }
+}
 
 internal sealed class WindowsSearchService
 {
+    private static readonly SearchSnapshotCache<List<(ButtonData Data, string TableName)>> Actions = new(token =>
+    {
+        using var database = new ButtonDatabase();
+        return database.GetAllButtons(token);
+    });
+
     private static readonly Lazy<Task<IReadOnlyList<ApplicationSearchTargetInfo>>> Applications = new(() => Task.Run(async () =>
     {
         var apps = await new AppManager().LoadAllApplicationsAsync();
         return (IReadOnlyList<ApplicationSearchTargetInfo>)apps.Select(app =>
-            new ApplicationSearchTargetInfo(app.Name, app.Location, app.Tag == "[Windows 商店应用]")).ToArray();
+            new ApplicationSearchTargetInfo(app.Name, app.Location, app.Tag == "[Windows 商店应用]", app.Icon)).ToArray();
     }));
 
-    private readonly SearchEngine<WindowSearchTarget> _engine;
+    private readonly SearchEngine<WindowSearchTarget> actions, applications, windows;
     internal bool UsesSystemApplications { get; }
 
     internal WindowsSearchService(Func<string, CancellationToken, List<(ButtonData Data, string TableName)>>? read = null,
-        Func<IReadOnlyList<ApplicationSearchTargetInfo>>? applications = null)
+        Func<IReadOnlyList<ApplicationSearchTargetInfo>>? applications = null,
+        Func<CancellationToken, IReadOnlyList<OpenWindowTarget>>? windows = null)
     {
         UsesSystemApplications = applications == null;
-        _engine = new SearchEngine<WindowSearchTarget>([
-            new ActionSearchProvider(read ?? ReadActions),
-            new ApplicationSearchProvider(applications ?? ReadyApplications)
-        ]);
+        this.actions = new([new ActionSearchProvider(read ?? ((_, token) => Actions.Get(token)))]);
+        this.applications = new([new ApplicationSearchProvider(applications ?? ReadyApplications)]);
+        this.windows = new([new OpenWindowProvider(windows ?? OpenWindowSearch.Snapshot)]);
     }
 
-    private static List<(ButtonData Data, string TableName)> ReadActions(string _, CancellationToken token)
-    {
-        using var database = new ButtonDatabase();
-        return database.GetAllButtons(token);
-    }
+    internal bool HasWarmActions => Actions.IsReady;
+    internal static void InvalidateActions() => Actions.Invalidate();
+    internal static Task WarmActionsAsync() => Task.Run(() => Actions.Get(CancellationToken.None));
 
     private static IReadOnlyList<ApplicationSearchTargetInfo> ReadyApplications()
     {
@@ -78,6 +95,15 @@ internal sealed class WindowsSearchService
 
     internal static Task EnsureApplicationsAsync() => Applications.Value;
 
-    internal IReadOnlyList<SearchResult<WindowSearchTarget>> Query(string query, CancellationToken token)
-        => _engine.Query(query, 50, token);
+    internal IReadOnlyList<SearchResult<WindowSearchTarget>> Query(string input, CancellationToken token)
+    {
+        var query = ScopedSearchQuery.Parse(input);
+        return query.Scope switch
+        {
+            SearchScope.Actions => actions.Query(query.Text, 50, token),
+            SearchScope.Applications => applications.Query(query.Text, 50, token),
+            SearchScope.Windows => windows.Query(query.Text, 50, token),
+            _ => []
+        };
+    }
 }

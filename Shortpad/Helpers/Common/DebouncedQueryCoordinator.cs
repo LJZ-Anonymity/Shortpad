@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -26,7 +26,7 @@ namespace Shortpad.Helpers.Common
         internal async Task RunAsync(
             string keyword,
             Func<string, CancellationToken, TResult> lookup,
-            Action<TResult> publish)
+            Action<TResult> publish, bool immediate = false)
         {
             CancellationTokenSource source;
             long generation;
@@ -40,7 +40,7 @@ namespace Shortpad.Helpers.Common
             var token = source.Token;
             try
             {
-                await _delay(token);
+                if (!immediate) await _delay(token);
                 await _gate.WaitAsync(token);
                 TResult result;
                 try

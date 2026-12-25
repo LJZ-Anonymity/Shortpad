@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -136,7 +136,7 @@ public sealed class SearchWindowInteractionTests
         appWindow.Show();
         try
         {
-            ((TextBox)appWindow.FindName("SearchBox")).Text = "Editor";
+            ((TextBox)appWindow.FindName("SearchBox")).Text = "#Editor";
             var panel = (StackPanel)appWindow.FindName("stackPanel");
             await Until(() => panel.Children.OfType<Button>().Any(b => b.Tag is ApplicationSearchTarget));
             var app = panel.Children.OfType<Button>().Single(b => b.Tag is ApplicationSearchTarget);
