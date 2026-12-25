@@ -51,6 +51,9 @@ using Shortpad.Mcp;
 using SharpHook;
 using System.IO;
 
+using Shortpad.Platform.Files;
+using Shortpad.Services.Files;
+
 namespace Shortpad
 {
     public partial class App : Application
@@ -77,11 +80,32 @@ namespace Shortpad
 
         #endregion
 
+        private FileImportPipe? _fileImportPipe;
+        private int _fileImportOpen;
+
+        private bool QueueFileImport(string path)
+        {
+            if (Interlocked.CompareExchange(ref _fileImportOpen, 1, 0) != 0) return false;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { new FileImportWindow(path).ShowDialog(); }
+                catch (Exception ex) { AppLog.Error("文件导入窗口失败", ex); }
+                finally { Interlocked.Exchange(ref _fileImportOpen, 0); }
+            }));
+            return true;
+        }
+
         #region 启动与初始化
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e); // 调用基类方法
+            if (!FileImportPath.TryParseArguments(e.Args, out string? importPath))
+            {
+                MessageBox.Show("文件导入参数无效。", "Shortpad");
+                Shutdown(2);
+                return;
+            }
 
             AppLog.Init();
             AppLog.Info($"程序启动，版本 {VersionHelper.CurrentVersion}");
@@ -109,7 +133,7 @@ namespace Shortpad
 
                 // 单实例检测必须最先执行，且不能用任何依赖主题或数据库的 UI：
                 // 否则第二个实例会在提示"已在运行"之前就去跑数据库升级。
-                if (!EnsureSingleInstance()) return;
+                if (!EnsureSingleInstance(importPath)) return;
 
                 // 配置导入在单实例检查之后、数据库升级之前应用；
                 // 失败时服务会回滚并记录日志，不阻断正常启动。
@@ -130,6 +154,9 @@ namespace Shortpad
                 _ = InitializeMCPAsync(); // 初始化 MCP 服务
                 this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
 
+                _fileImportPipe = new FileImportPipe(QueueFileImport);
+                _fileImportPipe.Start();
+                if (importPath != null) QueueFileImport(importPath);
                 AppLog.Info("启动初始化完成");
             }
             catch (Exception ex)
@@ -213,11 +240,20 @@ namespace Shortpad
         /// 互斥锁，确保单例运行。
         /// 仅在当前进程是新实例时返回 true；已有实例时提示并退出，返回 false。
         /// </summary>
-        private bool EnsureSingleInstance()
+        private bool EnsureSingleInstance(string? importPath)
         {
             string mutexName = VersionHelper.CurrentVersion; // 互斥锁唯一标识
             bool isNewInstance = SingleInstanceManager.CheckForOtherInstances(mutexName, out _); // 检查是否是新实例
             if (isNewInstance) return true;
+
+            if (importPath != null)
+            {
+                bool forwarded = Task.Run(() => FileImportPipe.ForwardAsync(importPath)).GetAwaiter().GetResult();
+                if (!forwarded)
+                    MessageBox.Show("无法转发文件。请确认 Shortpad 已更新并运行、文件存在，且没有其他导入窗口。", "Shortpad");
+                Environment.Exit(forwarded ? 0 : 1);
+                return false;
+            }
 
             AppLog.Warn("检测到已有实例在运行，当前实例退出");
 
@@ -1153,6 +1189,7 @@ namespace Shortpad
             });
 
             SafeCleanup("释放应用状态", AppStateManager.Dispose);
+            SafeCleanup("关闭文件导入管道", () => _fileImportPipe?.Dispose());
             SafeCleanup("释放单实例互斥锁", SingleInstanceManager.ReleaseMutex);
 
             AppLog.Info("程序退出");

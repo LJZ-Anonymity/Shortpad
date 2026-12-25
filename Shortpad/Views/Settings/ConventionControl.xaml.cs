@@ -14,6 +14,21 @@ namespace Shortpad.Views.Settings
 {
     public partial class ConventionControl : UserControl, INotifyPropertyChanged
     {
+        private void EnableFileVerb_Click(object sender, RoutedEventArgs e) => SetFileVerb(true);
+        private void DisableFileVerb_Click(object sender, RoutedEventArgs e) => SetFileVerb(false);
+        private void SetFileVerb(bool enabled)
+        {
+            try
+            {
+                string executable = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定程序路径。");
+                FileVerbStatus.Text = Shortpad.Services.Files.ExplorerFileVerb.SetEnabled(enabled, executable);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException or ArgumentException or InvalidOperationException)
+            {
+                FileVerbStatus.Text = "操作失败，请检查当前用户的注册表权限和程序路径。";
+            }
+        }
+
         private const string DefaultTrayIconPathRunning = "pack://application:,,,/Resources/Images/States/app_enabled.png"; // 运行时托盘图标路径
         private const string DefaultTrayIconPathPaused = "pack://application:,,,/Resources/Images/States/app_disabled.png"; // 暂停时托盘图标路径
         private WeakReference<Shortpad.Windows.MainWindows.SettingWindow> weakSettingWindow; // 弱引用设置窗口

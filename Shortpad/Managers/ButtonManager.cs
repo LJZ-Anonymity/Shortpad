@@ -227,19 +227,7 @@ namespace Shortpad.Managers
                     iconPath = iconManager.SaveIconToFile(iconSource);
             }
 
-            string fileName = Path.GetFileNameWithoutExtension(filePath);
-            ButtonData buttonData = new ButtonData
-            {
-                ButtonID = buttonId,
-                Title = fileName,
-                Location = filePath,
-                ImagePath = iconPath,
-                Data1 = false.ToString(),
-                Data2 = true.ToString(),
-                Data3 = 0.ToString(),
-                Description = $"打开文件: {fileName}",
-                ActionType = ActionType.OpenFile,
-            };
+            ButtonData buttonData = Shortpad.Services.Files.FileActionFactory.Create(filePath, buttonId, iconPath);
             ActionSaveHelper.SaveAction(buttonData, tableName, notify: false);
             RefreshButtonDisplay(button, buttonData, buttonSize, titleMaxWidth);
         }

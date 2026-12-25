@@ -154,6 +154,28 @@ namespace Shortpad.Database.Core
             db3.UpdateActionPageLastEditTime(tableName, buttonData.ButtonID / 100);
         }
 
+        // The write transaction and INSERT OR IGNORE prevent overwriting a slot
+        // changed after the picker displayed it.
+        internal string TryInsertFileAction(ButtonData data, string table)
+        {
+            using var connection = OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            string quoted = QuoteIdentifier(table);
+            using (var duplicate = new SQLiteCommand(
+                $"SELECT 1 FROM {quoted} WHERE Title = @title COLLATE NOCASE OR Location = @path COLLATE NOCASE LIMIT 1",
+                connection, transaction))
+            {
+                duplicate.Parameters.AddWithValue("@title", data.Title);
+                duplicate.Parameters.AddWithValue("@path", data.Location);
+                if (duplicate.ExecuteScalar() != null) return "duplicate";
+            }
+            if (UtilityInsertOrReplace(connection, transaction, data, table, overwrite: false) != 1)
+                return "occupied";
+            transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
+            return "saved";
+        }
+
         /// <summary>
         /// 通过Button前缀读取对应表格中所有ButtonData
         /// </summary>
@@ -333,10 +355,10 @@ namespace Shortpad.Database.Core
         /// <summary>
         /// 在给定事务内写入动作数据，供交换等需要原子性的流程复用。
         /// </summary>
-        private static void UtilityInsertOrReplace(SQLiteConnection connection, SQLiteTransaction transaction, ButtonData buttonData, string tableName)
+        private static int UtilityInsertOrReplace(SQLiteConnection connection, SQLiteTransaction transaction, ButtonData buttonData, string tableName, bool overwrite = true)
         {
             string quotedTable = QuoteIdentifier(tableName);
-            string query = $@"INSERT OR REPLACE INTO {quotedTable}
+            string query = $@"INSERT OR {(overwrite ? "REPLACE" : "IGNORE")} INTO {quotedTable}
                 (ButtonID, Title, Location, ImagePath, Data1, Data2, Data3, Description, CreateTime, LatestEditTime, ActionType, UsedTimes, ActionUid)
                 VALUES
                 (@ButtonID, @Title, @Location, @ImagePath, @Data1, @Data2, @Data3, @Description, @CreateTime, @LatestEditTime, @ActionType, @UsedTimes, @ActionUid)";
@@ -363,7 +385,7 @@ namespace Shortpad.Database.Core
             command.Parameters.AddWithValue("@LatestEditTime", buttonData.LatestEditTime);
             command.Parameters.AddWithValue("@ActionType", buttonData.ActionType);
             command.Parameters.AddWithValue("@UsedTimes", buttonData.UsedTimes);
-            command.ExecuteNonQuery();
+            return command.ExecuteNonQuery();
         }
 
         /// <summary>
