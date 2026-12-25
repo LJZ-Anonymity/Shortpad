@@ -1,10 +1,24 @@
 using Shortpad.Helpers.Common;
+using Shortpad.Input;
 using Xunit;
 
 namespace Shortpad.Tests;
 
 public sealed class InputRoutingTests
 {
+    [Fact]
+    public void WindowContext_IsDeniedUntilPublished_AndInvalidationClearsIdentity()
+    {
+        var store = new WindowContextSnapshotStore();
+        IWindowContextSource source = store;
+        Assert.False(source.Read().Allowed);
+        var snapshot = new WindowContextSnapshot(123, 7, true, "scene");
+        store.Publish(snapshot);
+        Assert.Same(snapshot, source.Read());
+        store.Invalidate(8);
+        Assert.Equal(new WindowContextSnapshot(0, 8, false, null), source.Read());
+    }
+
     [Fact]
     public void LegacyDecisions_MatchPreviousBranches_ForAllSettings()
     {

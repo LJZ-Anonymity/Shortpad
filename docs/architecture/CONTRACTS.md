@@ -94,13 +94,13 @@
 
 ## MCP 对外接口
 
-`Shortpad.Mcp` 通过 HTTP 向 MCP 客户端暴露两个工具，服务端实现位于 `Shortpad.Mcp/McpServerManager.cs` 与 `Shortpad.Mcp/Tools/ShortpadActionTools.cs`。
+`Shortpad.Mcp` 通过 HTTP 向 MCP 客户端暴露两个工具，服务端实现位于 `Shortpad.Mcp/McpServerManager.cs` 与 `Shortpad.Mcp/Tools/ShortpadSearchTools.cs`。
 
 ### 服务端约束
 
 - 默认端口 `37125`；有效端口范围 `1024`–`65535`。默认只监听 `127.0.0.1`，开启局域网访问时监听 `0.0.0.0`。
 - 开启局域网访问必须同时提供非空访问令牌；这项检查在服务端执行，不依赖界面提示。
-- 端点为 `/mcp`，使用无状态 HTTP 会话；非本地访问必须带 `Authorization: Bearer <token>`。令牌无效或缺失返回 HTTP 401，正文为 `{"error":"Unauthorized","message":"无效或缺失 Bearer 访问令牌。"}`。
+- 端点为 `/mcp`，使用无状态 HTTP 会话；配置令牌后所有访问必须带 `Authorization: Bearer <token>`。令牌无效或缺失返回 HTTP 401，正文为 `{"error":"Unauthorized","message":"无效或缺失 Bearer 访问令牌。"}`。
 - 默认每分钟最多 `60` 次请求（`RateLimitPerMinute`）；超限返回 HTTP 429，正文为 `{"error":"Too Many Requests","message":"已达到每分钟最大执行次数限制。"}`。
 - 令牌不得写入日志或错误信息。
 
@@ -112,7 +112,7 @@
 
 执行必须使用搜索返回的原始 actionId。标识在服务实例内有效，最长五分钟。执行前重新检查动作内容和权限。动作删除、修改或服务重启后需要重新搜索。status 为 triggered 表示已触发，不能证明外部应用已完成操作。失败时 status 为 failed，code 可为 invalid_id、expired、stale、forbidden、cancelled 或 execution_failed。
 
-允许类型仍为 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri，并叠加用户设置的允许列表。鉴权和限流规则见上文。旧测试版工具已移除。客户端配置继续使用本地 /mcp 地址，工具调用改用上述两个名称和参数。
+允许类型仍为 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri，并叠加用户设置的类型允许列表和单动作内容授权。鉴权和限流规则见上文。旧测试版工具已移除。客户端配置继续使用本地 /mcp 地址，工具调用改用上述两个名称和参数。
 ---
 
 ## 扩展 Id 与数据目录
@@ -141,3 +141,9 @@
 - 主程序目标框架为 `net10.0-windows10.0.17763.0`，使用 WPF、Win32 全局鼠标/键盘钩子与托盘、`ShellExecute`、COM（`IWshRuntimeLibrary`）以及 `System.Data.SQLite` 的原生库。动作执行还依赖 `.lnk` / `.url` 的 Windows 快捷方式解析和 `explorer.exe shell:AppsFolder\…` 启动 UWP 应用。
 - 扩展宿主通过 Windows 命名管道通信；`Shortpad.Mcp` 的 HTTP/MCP 层本身可移植，但动作执行由主程序提供，仍依赖上述 Windows 能力。
 - 数据层（SQLite 表结构、WAL 快照与迁移台账）以及协议 JSON/契约类型是跨平台可复用的部分；跨平台实现需要替换全局输入、窗口识别、托盘、UWP 启动与命名管道的平台适配层，不能假设这些接口在 macOS/Linux 上同名可用。
+
+## 可移植组件（2026-12-25）
+
+- Shortpad.Search 提供搜索匹配和限量排序。Windows 动作与应用提供者留在主程序。
+- Shortpad.Input 包含纯输入判定、轮盘状态机与路由。现有 SharpHook 继续运行。
+- Shortpad.Platform 包含启动契约和只读窗口上下文快照。Shortpad.Contracts 为原启动类型提供类型转发。Windows 进程启动与 WPF 仍由主程序实现。

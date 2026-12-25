@@ -8,14 +8,19 @@ internal readonly record struct RadialRouteContext(bool Enabled, bool Allowed, b
 internal readonly record struct InputRouteResult(bool ForwardToLegacy, bool SuppressPhysical,
     RadialUpdate Update = default);
 
+internal interface IInputRouter
+{
+    InputRouteResult Route(RoutedInput input, RadialRouteContext context);
+}
+
 // Called synchronously by a future input adapter. No I/O, hooks or UI access.
-internal sealed class RadialInputRouter(RadialOptions options)
+internal sealed class RadialInputRouter(RadialOptions options) : IInputRouter
 {
     private readonly RadialMenuInputStateMachine machine = new(options);
     private int? ownedKey;
     private long token;
 
-    internal InputRouteResult Route(RoutedInput input, RadialRouteContext context)
+    public InputRouteResult Route(RoutedInput input, RadialRouteContext context)
     {
         // Injected input never owns or releases a physical gesture.
         if (input.Injected) return new(true, false);

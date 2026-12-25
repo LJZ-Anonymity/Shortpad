@@ -7,4 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Shortpad.Platform\Shortpad.Platform.csproj" />
+  </ItemGroup>
+
 </Project>

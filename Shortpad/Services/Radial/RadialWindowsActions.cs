@@ -1,12 +1,21 @@
 using System.Windows.Threading;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
+using Shortpad.Input;
 
 namespace Shortpad.Services.Radial;
 
 // Created only by an opted-in host after it has captured a valid foreground/layout snapshot.
 internal static class RadialWindowsActions
 {
+    internal static RadialCommitGate CreateGate(RadialLayout layout, IWindowContextSource windows,
+        Func<RadialActionRef, bool> permitted, Dispatcher dispatcher) =>
+        CreateGate(layout, () =>
+        {
+            var snapshot = windows.Read();
+            return new(snapshot.Revision, snapshot.WindowIdentity, snapshot.Allowed);
+        }, permitted, dispatcher);
+
     internal static RadialCommitGate CreateGate(RadialLayout layout, Func<RadialExecutionContext> current,
         Func<RadialActionRef, bool> permitted, Dispatcher dispatcher)
     {
