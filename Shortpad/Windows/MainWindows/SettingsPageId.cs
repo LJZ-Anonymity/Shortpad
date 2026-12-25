@@ -1,0 +1,33 @@
+namespace Shortpad.Windows.MainWindows
+{
+    // Values match the historical LastPage values stored in the convention table.
+    public enum SettingsPageId
+    {
+        Convention = 111,
+        PanelTriggers = 121,
+        FunctionShortcuts = 131,
+        Blacklist = 141,
+        Appearance = 151,
+        About = 161,
+        Privacy = 162,
+        Mcp = 211,
+        Extensions = 311
+    }
+
+    public static class SettingsPageIds
+    {
+        public static SettingsPageId FromStored(int value) => value switch
+        {
+            111 => SettingsPageId.Convention,
+            121 => SettingsPageId.PanelTriggers,
+            131 => SettingsPageId.FunctionShortcuts,
+            141 => SettingsPageId.Blacklist,
+            151 => SettingsPageId.Appearance,
+            161 => SettingsPageId.About,
+            162 => SettingsPageId.Privacy,
+            211 => SettingsPageId.Mcp,
+            311 => SettingsPageId.Extensions,
+            _ => SettingsPageId.Convention
+        };
+    }
+}

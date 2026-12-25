@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="Shortpad.UserControls.SettingWindow.BasicSettings.FunctionShortcutKeysControl"
     xmlns:local="clr-namespace:Shortpad.UserControls.SettingWindow.BasicSettings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
@@ -17,16 +17,18 @@
         </Grid.ColumnDefinitions>
         <!-- 功能快捷键 -->
         <RadioButton Content="功能快捷键" ToolTip="设置用于控制Shortpad功能的快捷键" IsChecked="True" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
-        <!-- 主要 -->
-        <GroupBox Header="主要" Style="{StaticResource SettingGroupBox}" Margin="15,61,0,0" Grid.ColumnSpan="2">
+        <ScrollViewer Grid.ColumnSpan="2" Margin="10,43,8,0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="设置用于触发 Shortpad 功能的全局快捷键。即使在黑名单应用下，快捷键也生效。"
+                           Style="{StaticResource SettingsCaption}" Margin="0,0,0,12"/>
+        <GroupBox Header="主要" Style="{StaticResource SettingsCardGroup}">
             <Grid>
                 <Label Content="停止运行中的动作：" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top"/>
                 <Label Content="暂停/恢复Shortpad：" HorizontalAlignment="Left" Margin="10,43,0,0" VerticalAlignment="Top"/>
                 <Label Content="打开搜索框：" HorizontalAlignment="Left" Margin="10,76,0,0" VerticalAlignment="Top"/>
             </Grid>
         </GroupBox>
-        <!-- 次要 -->
-        <GroupBox Header="次要" Style="{StaticResource SettingGroupBox}" Margin="15,233,0,0" Grid.ColumnSpan="2">
+        <GroupBox Header="次要" Style="{StaticResource SettingsCardGroup}">
             <Grid>
                 <Label Content="打开设置窗口：" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top"/>
                 <Label Content="打开场景与动作管理窗口：" HorizontalAlignment="Left" Margin="10,43,0,0" VerticalAlignment="Top"/>
@@ -38,8 +40,7 @@
                 <Label Content="启用APP语音输入：" HorizontalAlignment="Left" Margin="10,241,0,0" VerticalAlignment="Top"/>
             </Grid>
         </GroupBox>
-        <!-- 选项 -->
-        <GroupBox Header="选项" Style="{StaticResource SettingGroupBox}" Margin="15,565,0,0" Grid.ColumnSpan="2">
+        <GroupBox Header="选项" Style="{StaticResource SettingsCardGroup}">
             <Grid>
                 <Label Content="暂停Shortpad时保留快捷键：" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top"/>
                 <ComboBox HorizontalAlignment="Left" Margin="203,12,0,0" VerticalAlignment="Top" Width="212" Height="24">
@@ -49,8 +50,7 @@
                 </ComboBox>
             </Grid>
         </GroupBox>
-        <!-- 说明 -->
-        <Label Grid.Column="1" Content="设置用于触发Shortpad功能的全局快捷键。" HorizontalAlignment="Right" Margin="0,56,65,0" VerticalAlignment="Top" Foreground="Gray" FontSize="13"/>
-        <Label Grid.Column="1" Content="即使在黑名单应用下，快捷键也生效。" HorizontalAlignment="Right" Margin="0,73,87,0" VerticalAlignment="Top" Foreground="Gray" FontSize="13"/>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

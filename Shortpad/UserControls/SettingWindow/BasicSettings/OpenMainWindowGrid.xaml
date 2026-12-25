@@ -19,26 +19,24 @@
         </Grid.ColumnDefinitions>
         <!-- 基础设置-弹出面板-弹出面板 -->
         <RadioButton IsChecked="True" Content="弹出面板" ToolTip="面板窗口的触发方式" Style="{StaticResource Button3}" Margin="1,14,0,0" Click="OpenMainWindowButton_Click" Grid.Column="1"/>
-        <Grid x:Name="OpenMainWindowButtonGrid" Margin="10,43,0,0" Visibility="Visible" Grid.ColumnSpan="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="186*"/>
-                <ColumnDefinition Width="133*"/>
-            </Grid.ColumnDefinitions>
+        <Grid x:Name="OpenMainWindowButtonGrid" Margin="10,43,8,0" Grid.ColumnSpan="2">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Grid.ColumnSpan="2">
             <!-- 鼠标方式 -->
-            <GroupBox Header="鼠标方式" Style="{StaticResource SettingGroupBox}" Margin="10,33,0,0">
-                <Grid>
-                    <CheckBox x:Name="OpenMainWindowByMiddleMouseClickCheckBox" Content="按下中键" ToolTip="按下鼠标中键" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,0,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByX1MouseClickCheckBox" Content="按下X1键" ToolTip="需鼠标支持，通常为侧键" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,18,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByX2MouseClickCheckBox" Content="按下X2键" ToolTip="需鼠标支持，通常为侧键" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,36,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByCtrl_MiddleMouseClickCheckBox" Content="Ctrl+中键单击" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,54,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByCtrl_RightMouseClickCheckBox" Content="Ctrl+右键单击" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,72,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByMiddleMouseClickLongerCheckBox" Content="长按中键" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,90,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByRightMouseClickLongerCheckBox" Content="长按右键" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,108,0,0"/>
-                    <CheckBox x:Name="OpenMainWindowByRightMouseClick_MoveCheckBox" Content="按右键移动" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,126,0,0"/>
-                </Grid>
+            <GroupBox Header="鼠标方式" Style="{StaticResource SettingsCardGroup}">
+                <StackPanel>
+                    <CheckBox x:Name="OpenMainWindowByMiddleMouseClickCheckBox" Content="按下中键" ToolTip="按下鼠标中键" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByX1MouseClickCheckBox" Content="按下X1键" ToolTip="需鼠标支持，通常为侧键" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByX2MouseClickCheckBox" Content="按下X2键" ToolTip="需鼠标支持，通常为侧键" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByCtrl_MiddleMouseClickCheckBox" Content="Ctrl+中键单击" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByCtrl_RightMouseClickCheckBox" Content="Ctrl+右键单击" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByMiddleMouseClickLongerCheckBox" Content="长按中键" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByRightMouseClickLongerCheckBox" Content="长按右键" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                    <CheckBox x:Name="OpenMainWindowByRightMouseClick_MoveCheckBox" Content="按右键移动" Click="CheckBox_Click" HorizontalAlignment="Left" Margin="0,2"/>
+                </StackPanel>
             </GroupBox>
             <!-- 键盘方式 -->
-            <GroupBox Header="键盘方式" Style="{StaticResource SettingGroupBox}" Margin="10,235,0,0">
+            <GroupBox Header="键盘方式" Style="{StaticResource SettingsCardGroup}">
                 <Grid>
                     <CheckBox x:Name="OpenMainWindowByCtrlCheckBox" Content="单击Ctrl键" Margin="10,10,0,0" Click="CheckBox_Click" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                     <!--<Grid VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10,33,0,0">
@@ -70,7 +68,9 @@
                 </Grid>
             </GroupBox>
             <!-- 按键测试区 -->
-            <Button x:Name="TestButton" Content="按键测试区" ToolTip="在此处点击鼠标按键以显示按键名称。" Style="{StaticResource WhiteButton}" HorizontalAlignment="Stretch" Margin="0,33,17,0" VerticalAlignment="Top" Width="NaN" Height="83" PreviewMouseDown="TestMouseKey" MouseEnter="TestButton_MouseEnter" MouseLeave="TestButton_MouseLeave" FontSize="16" Grid.Column="1"/>
+            <Button x:Name="TestButton" Content="按键测试区" ToolTip="在此处点击鼠标按键以显示按键名称。" Style="{StaticResource SettingsButton}" HorizontalAlignment="Stretch" Margin="0,0,0,14" VerticalAlignment="Top" Width="NaN" Height="64" PreviewMouseDown="TestMouseKey" MouseEnter="TestButton_MouseEnter" MouseLeave="TestButton_MouseLeave" FontSize="16"/>
+        </StackPanel>
+        </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

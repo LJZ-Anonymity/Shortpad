@@ -1,165 +1,107 @@
 <Window
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
-    xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
-    xmlns:ctl="clr-namespace:Shortpad.Windows.MainWindows"
     x:Class="Shortpad.Windows.MainWindows.SettingWindow"
-    mc:Ignorable="d"
-
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Icon="/Resources/Images/Windows/window_settings.png"
-    WindowStartupLocation="CenterScreen"
-    Title="Shortpad设置"
-    MinWidth="863"
-    Width="1211"
-    Height="870"
-
-    Loaded="SettingWindow_Loaded"
->
+    WindowStartupLocation="CenterScreen" Title="Shortpad 设置"
+    Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}"
+    MinWidth="863" MinHeight="480" Width="1211" Height="870"
+    Loaded="SettingWindow_Loaded">
     <Window.Resources>
-        <conv:SearchHintVisibilityConverter x:Key="SearchHintVisibilityConverter"/>
-        <!-- 公共基样式:模板只写一次 -->
-        <Style x:Key="SideBarRadioButtonBase" TargetType="RadioButton">
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Cursor" Value="Hand"/>
+        <Style x:Key="NavigationItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Margin" Value="0,2"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderThickness="0">
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Surface" CornerRadius="7" Background="Transparent" Padding="10,9">
                             <Grid>
-                                <Grid Width="24" Height="24" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Image Source="{Binding Path=(ctl:SideBarButton.Icon), RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform"/>
-                                    <Rectangle Fill="{Binding Path=(ctl:SideBarButton.IconTintBrush), RelativeSource={RelativeSource TemplatedParent}}">
-                                        <Rectangle.OpacityMask>
-                                            <ImageBrush ImageSource="{Binding Path=(ctl:SideBarButton.Icon), RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform"/>
-                                        </Rectangle.OpacityMask>
-                                    </Rectangle>
-                                </Grid>
-                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="20"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Width="19" Height="19" Fill="{DynamicResource TextBrush}" VerticalAlignment="Center">
+                                    <Rectangle.OpacityMask>
+                                        <ImageBrush ImageSource="{Binding Icon}" Stretch="Uniform"/>
+                                    </Rectangle.OpacityMask>
+                                </Rectangle>
+                                <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0,0,0"
+                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Border x:Name="Indicator" Width="3" CornerRadius="2" Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" Margin="-10,0,0,0" Visibility="Collapsed"/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{Binding Path=(ctl:SideBarButton.SelectedBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{Binding Path=(ctl:SideBarButton.HoverBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/>
                             </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Opacity" Value="0.4"/>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ListItemSelectedBrush}"/>
+                                <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Surface" Property="BorderThickness" Value="1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <!-- 侧边栏1:纯图标,居中 -->
-        <Style x:Key="Button1" TargetType="RadioButton" BasedOn="{StaticResource SideBarRadioButtonBase}">
-            <Setter Property="Height" Value="45"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="ctl:SideBarButton.HoverBrush" Value="{DynamicResource Button1HoverBrush}"/>
-            <Setter Property="ctl:SideBarButton.SelectedBrush" Value="{DynamicResource Button1HoverBrush}"/>
-        </Style>
-
-        <!-- 侧边栏2:图标 + 文字 -->
-        <Style x:Key="Button2" TargetType="RadioButton" BasedOn="{StaticResource SideBarRadioButtonBase}">
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="39,0,0,0"/>
-            <Setter Property="ctl:SideBarButton.HoverBrush" Value="{DynamicResource Button2HoverBrush}"/>
-            <Setter Property="ctl:SideBarButton.SelectedBrush" Value="{DynamicResource Button2HoverBrush}"/>
-            <Setter Property="ctl:SideBarButton.IconTintBrush" Value="{DynamicResource ImageBrush}"/>
-        </Style>
     </Window.Resources>
-
-    <Grid x:Name="MainGrid">
+    <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="49"/>
-            <ColumnDefinition Width="180"/>
-            <ColumnDefinition/>
+            <ColumnDefinition Width="218"/>
+            <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <!-- 侧边栏1 -->
-        <StackPanel x:Name="MainStackPanel" Background="{DynamicResource MainStackPanelBrush}" Width="49" HorizontalAlignment="Center">
-            <RadioButton x:Name="BasicSettings" Style="{StaticResource Button1}" ToolTip="基础设置" Click="BasicSettings_Click">
-                <ui:IconImage Source="{x:Static icons:LucideIcons.SlidersHorizontal}" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>
-            </RadioButton>
-            <RadioButton x:Name="Auxiliary_Functions" Style="{StaticResource Button1}" ToolTip="辅助功能" Click="Auxiliary_Functions_Click">
-                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>
-            </RadioButton>
-            <RadioButton x:Name="Tools" Style="{StaticResource Button1}" ToolTip="工具" Click="Tools_Click">
-                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" HorizontalAlignment="Center" Color="{DynamicResource ImageBrush}" Width="30" Height="30"/>
-            </RadioButton>
-        </StackPanel>
-        <!-- 侧边栏2 -->
-        <Grid x:Name="MenuGrid" Background="{DynamicResource MenuGridBrush}" HorizontalAlignment="Center" Grid.Column="1">
-            <Grid Height="60" VerticalAlignment="Top">
-                <Label Content="筛选..." Foreground="#FFABADB3" Visibility="{Binding ElementName=SearchBox, Path=Text, Converter={StaticResource SearchHintVisibilityConverter}}" HorizontalAlignment="Left" Margin="22,0,0,0" VerticalAlignment="Center"/>
-                <TextBox x:Name="SearchBox" Margin="22,0" Background="{DynamicResource MenuGridBrush}" HorizontalAlignment="Stretch" VerticalAlignment="Center" Style="{StaticResource RoundedTextBox}" TextChanged="SearchBox_TextChanged"/>
-                <Button x:Name="ClearSearchTextBoxButton" Margin="140,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Width="16" Height="16" Click="ClearSearchTextBoxButton_Click">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource ClearSearchTextBoxButton}">
+        <Border Background="{DynamicResource MenuGridBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+            <Grid Margin="12,16,12,8">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <TextBox x:Name="SearchBox" Style="{StaticResource RoundedTextBox}" Height="34"
+                         TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown"
+                         AutomationProperties.Name="搜索所有设置" ToolTip="搜索所有设置"/>
+                <TextBlock Text="搜索设置…" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextBrush}" Opacity="0.55">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsMouseOver, ElementName=SearchBox}" Value="True"/>
-                                    </MultiDataTrigger.Conditions>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
                                     <Setter Property="Visibility" Value="Visible"/>
-                                </MultiDataTrigger>
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </Button.Style>
-                </Button>
-                <Popup x:Name="SearchResultPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Width="180">
-                    <Grid>
-                        <Border Background="White" CornerRadius="3" Margin="3">
-                            <Border.Effect>
-                                <DropShadowEffect Color="#FFBBBBBB" Direction="0" BlurRadius="6" RenderingBias="Quality" ShadowDepth="1"/>
-                            </Border.Effect>
-                        </Border>
-                        <Border CornerRadius="3" Margin="3" Padding="0,3">
-                            <StackPanel x:Name="SearchResultPanel"/>
-                        </Border>
-                    </Grid>
-                </Popup>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ListBox x:Name="NavigationList" Grid.Row="1" Margin="0,12,0,0" Background="Transparent"
+                         BorderThickness="0" ItemContainerStyle="{StaticResource NavigationItemStyle}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         SelectionChanged="NavigationList_SelectionChanged" AutomationProperties.Name="设置页面">
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Opacity="0.75"
+                                               Margin="10,12,0,4"/>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                </ListBox>
             </Grid>
-            <!-- 基础设置 -->
-            <StackPanel x:Name="BasicSettingsStackPanel" Visibility="Visible" Width="192" Margin="0,60,0,0">
-                <RadioButton x:Name="Convention" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="自动启动、鼠标挂钩、版本等" Content="常规" ctl:SideBarButton.Icon="{x:Static icons:LucideIcons.Settings}" Click="Convention_Click"/>
-                <RadioButton x:Name="OpenMainWindow" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="面板弹出方式" Content="弹出面板" ctl:SideBarButton.Icon="{x:Static icons:LucideIcons.Smartphone}" Click="OpenMainWindow_Click"/>
-                <RadioButton Visibility="Collapsed" x:Name="FunctionShortcutKeys" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="Shortpad功能快捷键" Content="功能快捷键" ctl:SideBarButton.Icon="/Resources/Images/States/app_enabled.png" Click="FunctionShortcutKeys_Click"/>
-                <RadioButton x:Name="Blacklist" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="在某些应用上停止使用Shortpad" Content="黑名单" ctl:SideBarButton.Icon="{x:Static icons:LucideIcons.Ban}" Click="Blacklist_Click"/>
-                <RadioButton x:Name="Appearance" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="颜色、字体等样式设置" Content="外观" ctl:SideBarButton.Icon="{x:Static icons:LucideIcons.Shirt}" Click="Appearance_Click"/>
-                <RadioButton x:Name="AboutShortpad" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="应用等相关信息" Content="关于Shortpad" ctl:SideBarButton.Icon="{x:Static icons:LucideIcons.Info}" Click="AboutShortpad_Click"/>
-            </StackPanel>
-            <!-- 辅助功能 -->
-            <StackPanel x:Name="Auxiliary_FunctionsStackPanel" Width="192" Margin="0,60,0,0" Visibility="Hidden">
-                <RadioButton x:Name="MCPSettings" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="修改MCP设置" Content="MCP" ctl:SideBarButton.Icon="/Resources/Images/States/app_enabled.png" Click="MCPSettings_Click"/>
-            </StackPanel>
-            <!-- 工具 -->
-            <StackPanel x:Name="ToolsStackPanel" Width="192" Margin="0,60,0,0" Visibility="Hidden">
-                <RadioButton x:Name="ManageExtensions" GroupName="Menu2" Style="{StaticResource Button2}" ToolTip="进行扩展管理" Content="管理扩展" ctl:SideBarButton.Icon="/Resources/Images/States/app_enabled.png" Click="ManageExtensions_Click"/>
-            </StackPanel>
-        </Grid>
-        <!-- 设置菜单 -->
-        <Grid x:Name="ResultGrid" Margin="4,0,0,0" Grid.Column="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="14*"/>
-                <ColumnDefinition Width="953*"/>
-            </Grid.ColumnDefinitions>
-            <!-- 保存设置 -->
-            <Rectangle Fill="{DynamicResource SliderBrush}" VerticalAlignment="Top" Height="1" Margin="0,43,0,0" Grid.Column="1" Panel.ZIndex="1"/>
-            <Grid x:Name="SettingButtonsGrid" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Height="42" Width="188" Margin="0,0,50,30" Panel.ZIndex="1">
-                <Button x:Name="ApplySettingsButton" Content="应用设置" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="59,0,0,0" Click="ApplySettings" FontSize="16" Width="129" Height="42"/>
-                <Button x:Name="CancelSettingsButton" ToolTip="撤销修改" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Height="42" Width="43" Click="CancelSettingsButton_Click"/>
-            </Grid>
+        </Border>
+        <Grid Grid.Column="1" Margin="12,8,12,8">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            <Border x:Name="SettingsFooter" Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                    Padding="0,10,0,2" Margin="0,4,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="CancelSettingsButton" Content="撤销修改" Style="{StaticResource SettingsButton}"
+                            Width="90" Height="34" Margin="0,0,8,0" Click="CancelSettingsButton_Click"/>
+                    <Button Content="应用设置" Style="{StaticResource SettingsButton}" Width="100" Height="34" Click="ApplySettings"/>
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Window>

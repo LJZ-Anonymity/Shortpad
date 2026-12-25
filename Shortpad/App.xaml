@@ -26,6 +26,7 @@
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/ToolTip/TooltipStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Canvas/CanvasStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Button/ButtonStyles.xaml"/>
+                <ResourceDictionary Source="/Shortpad.UI;component/Styles/Settings/SettingsStyles.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Slider/SliderStyle.xaml"/>
                 <ResourceDictionary Source="/Shortpad.UI;component/Styles/Image/ImageStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>

@@ -42,6 +42,7 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
         private void AboutShortpadButton_Click(object sender, RoutedEventArgs e)
         {
             settingManager.SetGridVisible(AboutShortpadButtonGrid, MainGrid); // 设置Grid可见性
+            if (weakSettingWindow.TryGetTarget(out var window)) window.NotifyAboutSection(false);
         }
 
         // 打开更新历史文件（从资源型JSON反序列化）
@@ -119,6 +120,7 @@ namespace Shortpad.UserControls.SettingWindow.BasicSettings
         {
             settingManager.SetGridVisible(Privacy_StatementButtonGrid, MainGrid); // 设置Grid可见性
             Privacy_StatementButton.IsChecked = true;
+            if (weakSettingWindow.TryGetTarget(out var window)) window.NotifyAboutSection(true);
         }
 
         /// <summary>
