@@ -1,4 +1,4 @@
-using WinRTSize = Windows.Foundation.Size;
+﻿using WinRTSize = Windows.Foundation.Size;
 using AppInfo = Shortpad.Models.AppInfo;
 using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
@@ -149,9 +149,7 @@ namespace Shortpad.Managers.Platform
                 if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
 
                 string appName = Path.GetFileNameWithoutExtension(path);
-                var icon = await GetIconAsync(path);
-
-                AddAppInfo(appsList, appName, path, icon, path, path);
+                AddAppInfo(appsList, appName, path, null, path, path, () => GetIconAsync(path));
             }
             catch { }
         }
@@ -164,7 +162,8 @@ namespace Shortpad.Managers.Platform
             string location,
             ImageSource icon,
             string tag,
-            string launchTarget = null)
+            string launchTarget = null,
+            Func<Task<ImageSource>>? iconLoader = null)
         {
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(location))
                 return;
@@ -177,6 +176,7 @@ namespace Shortpad.Managers.Platform
                 Name = name,
                 Location = location,
                 Icon = icon,
+                IconLoader = iconLoader,
                 Tag = tag
             });
         }
@@ -194,7 +194,7 @@ namespace Shortpad.Managers.Platform
             try
             {
                 // ① 预热图标缓存（懒加载，仅一次）
-                await _uwpIconInitLazy.Value;
+                // Icon cache is initialized on demand for visible rows.
 
                 // ② 枚举所有 UWP 包
                 var packages = _packageManager.FindPackagesForUser("").ToList();
@@ -267,15 +267,16 @@ namespace Shortpad.Managers.Platform
             string displayName = appEntry.DisplayInfo?.DisplayName;
             if (string.IsNullOrWhiteSpace(displayName)) return;
 
-            ImageSource icon = await GetUwpAppIconAsync(appEntry, package.Id.FamilyName, aumid);
+
 
             AddAppInfo(
                 appsList,
                 displayName,
                 aumid,
-                icon,
+                null,
                 "[Windows 商店应用]",
-                aumid);
+                aumid,
+                async () => { await _uwpIconInitLazy.Value; return await GetUwpAppIconAsync(appEntry, package.Id.FamilyName, aumid); });
         }
 
         /// <summary>

@@ -28,17 +28,6 @@ namespace Shortpad.Managers
         #region 字段
         
         // 静态 HttpClient 实例，用于网络请求
-        private static readonly HttpClient httpClient = new(new HttpClientHandler
-        {
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate, // 启用压缩
-            MaxConnectionsPerServer = 2, // 限制每个服务器的连接数
-            UseProxy = false, // 禁用代理以提高性能
-            ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true // 忽略SSL证书验证错误
-        })
-        {
-            Timeout = TimeSpan.FromSeconds(10) // 设置超时时间
-        };
-
         // 释放图标资源
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern bool DestroyIcon(IntPtr hIcon);
@@ -459,32 +448,8 @@ namespace Shortpad.Managers
         /// <summary>
         /// 获取网站图标
         /// </summary>
-        public async Task<ImageSource> GetWebsiteIconAsync(string websiteUrl)
-        {
-            try
-            {
-                Uri uri = new(websiteUrl); // 创建 Uri 对象
-                string apiFaviconUrl = $"https://icon.bqb.cool?url={uri.Host}"; // 拼接 API 地址
-                byte[] iconData = await httpClient.GetByteArrayAsync(apiFaviconUrl);
-                if (iconData == null || iconData.Length == 0) // 验证下载的数据是否为有效的图像
-                {
-                    ShowToast("获取网站图标失败：API返回数据为空。", ToastType.Error);
-                    return null;
-                }
-
-                return LoadIconFromData(iconData); // 解码逻辑仍可以在 UI 线程上执行，如果耗时，可能需要进一步优化
-            }
-            catch (HttpRequestException ex)
-            {
-                ShowToast($"获取网站图标失败：网络请求错误 - {ex.Message}", ToastType.Error);
-                return null;
-            }
-            catch (Exception ex) // 捕获所有未被 LoadIconFromData 处理的顶级异常
-            {
-                ShowToast($"获取网站图标失败：未知错误 - {ex.Message}", ToastType.Error);
-                return null;
-            }
-        }
+        public Task<ImageSource> GetWebsiteIconAsync(string websiteUrl) =>
+            Shortpad.Services.WebsiteIcons.WebsiteIconFetcher.GetAsync(websiteUrl);
 
         /// <summary>
         /// 从字节数组中加载并解码图标

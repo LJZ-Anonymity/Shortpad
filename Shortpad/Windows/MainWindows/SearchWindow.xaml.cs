@@ -357,7 +357,7 @@ namespace Shortpad.Windows.MainWindows
                 }
                 var target = result.Value;
                 var data = target.Action ?? new ButtonData { Title = result.Title };
-                var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.Icon);
+                var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.ResolvedIcon);
                 if (target.Window is { } window)
                 {
                     btn.Tag = window;

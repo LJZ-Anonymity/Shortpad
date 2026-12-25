@@ -26,6 +26,11 @@ namespace Shortpad.Windows.MainWindows
         private WindowSelectWindow windowSelectWindow;
         private ICollectionView _applicationView; // ICollectionView接口
         private ScrollViewer scrollViewer; // 滚动条
+        private int _loadVersion;
+        private readonly System.Windows.Threading.DispatcherTimer _searchDelay = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(60)
+        };
 
         private static T FindAncestor<T>(DependencyObject dependencyObject) where T : DependencyObject
         {
@@ -60,6 +65,7 @@ namespace Shortpad.Windows.MainWindows
             SearchTextBox.Focus(); // 让搜索框获得焦点
             _applicationView = CollectionViewSource.GetDefaultView(_allApplications); // 创建视图
             ApplicationsListView.ItemsSource = _applicationView; // 绑定 ItemsSource
+            _searchDelay.Tick += (_, _) => { _searchDelay.Stop(); SearchApps(); };
         }
 
         // UI加载完成后加载应用
@@ -77,15 +83,14 @@ namespace Shortpad.Windows.MainWindows
         // 加载应用
         private async void LoadApplications()
         {
-            _allApplications.Clear(); // 清空原始数据源
-            LoadingWindow loadingWindow = new(); // 显示加载窗口
-            loadingWindow.Show(); // 显示加载窗口
+            int version = ++_loadVersion;
 
             try
             {
                 // 使用AppManager加载应用
                 AppManager appManager = new();
-                var apps = await appManager.LoadAllApplicationsAsync(); // 加载所有应用并排序
+                var apps = await Task.Run(() => appManager.LoadAllApplicationsAsync());
+                if (version != _loadVersion) return;
                 string searchText = SearchTextBox.Text.Trim();
 
                 // 整体替换而不是逐个 Add，避免每项都触发一次集合变更通知
@@ -100,8 +105,7 @@ namespace Shortpad.Windows.MainWindows
             catch { }
             finally
             {
-                InitializeScrollBar(); // 初始化滚动条
-                loadingWindow?.Close(); // 关闭加载窗口
+                if (version == _loadVersion) InitializeScrollBar();
             }
         }
 
@@ -146,7 +150,10 @@ namespace Shortpad.Windows.MainWindows
 
         // 文本框内容改变时，进行查找
         private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
-           => SearchApps(); // 调用搜索方法
+        {
+            _searchDelay.Stop();
+            _searchDelay.Start();
+        }
         // 通过应用名称在ListView中查找应用
         private void SearchButton_Click(object sender, RoutedEventArgs e)
            => SearchApps();
@@ -304,6 +311,8 @@ namespace Shortpad.Windows.MainWindows
         // 关闭窗口前，释放资源
         protected override void OnClosed(EventArgs e)
         {
+            ++_loadVersion;
+            _searchDelay.Stop();
             // 取消事件订阅
             if (windowSelectWindow != null)
             {

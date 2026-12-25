@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows.Media;
 using Shortpad.Helpers.UI;
 
@@ -12,7 +12,36 @@ namespace Shortpad.Models
         // 展示信息
         public string Name { get; set; }
         public string Location { get; set; }
-        public ImageSource Icon { get; set; }
+        private ImageSource? _icon;
+        private int _iconStarted;
+        private static readonly SemaphoreSlim IconWorkers = new(4);
+        internal Func<Task<ImageSource>>? IconLoader { get; set; }
+        public ImageSource Icon
+        {
+            get
+            {
+                if (IconLoader != null && Interlocked.Exchange(ref _iconStarted, 1) == 0)
+                {
+                    var loader = IconLoader;
+                    _ = Task.Run(async () =>
+                    {
+                        await IconWorkers.WaitAsync();
+                        try
+                        {
+                            var image = await loader();
+                            if (image == null) return;
+                            if (image.CanFreeze && !image.IsFrozen) image.Freeze();
+                            _icon = image;
+                            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => OnPropertyChanged(nameof(Icon))));
+                        }
+                        catch { }
+                        finally { IconWorkers.Release(); }
+                    });
+                }
+                return _icon ?? Shortpad.UI.Media.LucideIcons.File;
+            }
+            set => _icon = value;
+        }
         public string Tag { get; set; }
 
         // 搜索支持

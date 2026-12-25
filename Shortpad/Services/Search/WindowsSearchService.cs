@@ -6,7 +6,10 @@ using Shortpad.Search;
 
 namespace Shortpad.Services.Search;
 
-internal sealed record ApplicationSearchTarget(string Location, bool IsUwp, ImageSource? Icon = null);
+internal sealed record ApplicationSearchTarget(string Location, bool IsUwp, ImageSource? Icon = null, Shortpad.Models.AppInfo? Info = null)
+{
+    public ImageSource? ResolvedIcon => Icon ?? Info?.Icon;
+}
 internal sealed record WindowSearchTarget(ButtonData? Action, string? Table, ApplicationSearchTarget? Application,
     OpenWindowTarget? Window = null);
 
@@ -33,12 +36,12 @@ internal sealed class ApplicationSearchProvider(Func<IReadOnlyList<ApplicationSe
         foreach (var app in snapshot())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return new(app.Location, app.Name, "应用", new(null, null, new(app.Location, app.IsUwp, app.Icon)));
+            yield return new(app.Location, app.Name, "应用", new(null, null, new(app.Location, app.IsUwp, app.Icon, app.Info)));
         }
     }
 }
 
-internal sealed record ApplicationSearchTargetInfo(string Name, string Location, bool IsUwp, ImageSource? Icon = null);
+internal sealed record ApplicationSearchTargetInfo(string Name, string Location, bool IsUwp, ImageSource? Icon = null, Shortpad.Models.AppInfo? Info = null);
 
 internal sealed class OpenWindowProvider(Func<CancellationToken, IReadOnlyList<OpenWindowTarget>> snapshot)
     : ISearchProvider<WindowSearchTarget>
@@ -67,7 +70,7 @@ internal sealed class WindowsSearchService
     {
         var apps = await new AppManager().LoadAllApplicationsAsync();
         return (IReadOnlyList<ApplicationSearchTargetInfo>)apps.Select(app =>
-            new ApplicationSearchTargetInfo(app.Name, app.Location, app.Tag == "[Windows 商店应用]", app.Icon)).ToArray();
+            new ApplicationSearchTargetInfo(app.Name, app.Location, app.Tag == "[Windows 商店应用]", Info: app)).ToArray();
     }));
 
     private readonly SearchEngine<WindowSearchTarget> actions, applications, windows;
