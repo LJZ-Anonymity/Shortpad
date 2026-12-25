@@ -1,5 +1,7 @@
 # 统一验收交接
 
+搜索扩展修正已在后续源码实现。此前 65b3b19 验收包不包含此修正。
+
 ## 本轮最终交付
 
 代码提交 `65b3b19` 的完整 Debug 包位于 `E:\Program\Quicker\ShortpadAcceptance\Debug-65b3b19\Package`。双击包内 `Start-IsolatedReview.cmd` 使用临时数据验收。正式 App 子目录仅保留完整构建产物，直接运行会进入正式启动流程，未执行。

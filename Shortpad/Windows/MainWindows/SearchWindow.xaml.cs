@@ -53,6 +53,8 @@ namespace Shortpad.Windows.MainWindows
         private bool _observingApplications;
         private readonly Dictionary<string, Button> _resultButtons = new();
         private const int CollapsedResultCapacity = 5;
+        private const double ResultRowHeight = 53;
+        private const double ExpandedResultHeight = 8 * ResultRowHeight;
         private int _publishedResultCount;
         private bool _resultsHovered;
         private bool _helpHeld;
@@ -604,8 +606,10 @@ namespace Shortpad.Windows.MainWindows
         private void UpdateResultsScrollBar()
         {
             if (ScrollBar == null) return;
-            ScrollBar.Visibility = _resultsHovered && _publishedResultCount > CollapsedResultCapacity &&
-                ScrollViewer.ScrollableHeight > 0 ? Visibility.Visible : Visibility.Collapsed;
+            bool expanded = _resultsHovered && _publishedResultCount > CollapsedResultCapacity;
+            ScrollViewer.MaxHeight = expanded ? ExpandedResultHeight : CollapsedResultCapacity * ResultRowHeight;
+            ScrollBar.Visibility = expanded && ScrollViewer.ScrollableHeight > 0
+                ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // 滚动条可见性变化
@@ -618,6 +622,7 @@ namespace Shortpad.Windows.MainWindows
         {
             _resultsHovered = false;
             UpdateResultsScrollBar();
+            ScrollViewer.ScrollToTop();
         }
 
         private void CompositionStarted(object sender, TextCompositionEventArgs e)
