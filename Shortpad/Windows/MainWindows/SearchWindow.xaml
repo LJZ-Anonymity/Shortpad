@@ -22,6 +22,28 @@
     Loaded="SearchWindow_Loaded"
 >
     <Window.Resources>
+        <Style x:Key="SearchGuideItem" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="surface" CornerRadius="5" Padding="{TemplateBinding Padding}" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="surface" Property="Background" Value="{DynamicResource SearchButtonHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="surface" Property="Background" Value="{DynamicResource SettingsButtonHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!-- 图片资源 -->
         <BitmapImage x:Key="button_unpin_from_desktop.pngSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_unpin_from_desktop.png"/>
         <BitmapImage x:Key="PinToDesktopSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_pin_to_desktop.png"/>
@@ -56,22 +78,44 @@
         </Border>
         <Border x:Name="SearchBorder" Margin="0.6" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="5" helpers:ClipHelper.ClipToBounds="True">
             <Grid>
-                <Border x:Name="SearchHelp" Panel.ZIndex="20" Visibility="Collapsed" Margin="16,52,16,12" Padding="16"
-                        VerticalAlignment="Top" Background="{DynamicResource WindowBackgroundBrush}" Opacity="0.97"
-                        CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource SearchBoxPlaceholderBrush}">
-                    <StackPanel>
-                        <TextBlock Text="搜索快捷帮助" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <TextBlock Text="直接输入　搜索 Shortpad 动作" Margin="0,3"/>
-                        <TextBlock Text="# 或 /app　搜索系统应用" Margin="0,3"/>
-                        <TextBlock Text="@ 或 /win　搜索已打开窗口" Margin="0,3"/>
-                        <TextBlock Text="/　选择搜索类型" Margin="0,3"/>
-                        <TextBlock Text="\# 或 \@　搜索以符号开头的动作" Margin="0,3"/>
-                        <TextBlock Text="按住 F1 查看帮助，松开隐藏" Margin="0,3"/>
+                <Border x:Name="SearchHelp" Panel.ZIndex="20" Visibility="Collapsed" Margin="16,52,16,12" Padding="14"
+                        VerticalAlignment="Top" Background="{DynamicResource PopupSurfaceBrush}"
+                        CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                    <StackPanel TextElement.Foreground="{DynamicResource TextBrush}">
+                        <TextBlock Text="搜索快捷帮助" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <TextBlock Text="直接输入  ·  搜索 Shortpad 动作" Margin="0,3"/>
+                        <TextBlock Text="# 或 /app  ·  搜索系统应用" Margin="0,3"/>
+                        <TextBlock Text="@ 或 /win  ·  搜索已打开窗口" Margin="0,3"/>
+                        <TextBlock Text="/  ·  选择搜索类型" Margin="0,3"/>
+                        <TextBlock Text="\# 或 \@  ·  搜索以符号开头的动作" Margin="0,3"/>
+                        <TextBlock Text="按住 F1 查看帮助，松开隐藏" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
-                <ListBox x:Name="ScopePicker" Panel.ZIndex="10" Visibility="Collapsed" Margin="16,52,16,12"
-                         VerticalAlignment="Top" Focusable="False" DisplayMemberPath="Label"
-                         MouseLeftButtonUp="ScopePicker_MouseLeftButtonUp"/>
+                <Border x:Name="ScopePickerSurface" Panel.ZIndex="10" Visibility="{Binding Visibility, ElementName=ScopePicker}"
+                        Margin="16,52,16,12" Padding="8" VerticalAlignment="Top" CornerRadius="8" BorderThickness="1"
+                        Background="{DynamicResource PopupSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                    <StackPanel>
+                        <TextBlock Text="搜索范围" FontSize="14" FontWeight="SemiBold" Margin="10,4,0,6" Foreground="{DynamicResource TextBrush}"/>
+                        <ListBox x:Name="ScopePicker" Visibility="Collapsed" Focusable="False" BorderThickness="0"
+                                 Background="Transparent" ItemContainerStyle="{StaticResource SearchGuideItem}"
+                                 MouseLeftButtonUp="ScopePicker_MouseLeftButtonUp">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold">
+                                            <Run Text="{Binding Symbol}"/><Run Text="  "/><Run Text="{Binding Alias}"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" Foreground="{DynamicResource TextBrush}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
                 <Grid x:Name="SearchBoxGrid" Height="50" VerticalAlignment="Top">
                     <TextBox x:Name="SearchBox" Background="Transparent" Text="开始搜索..."  Tag="Placeholder" ToolTip="请输入关键词进行搜索" Width="700" Height="40" FontSize="28" GotFocus="SearchBox_GotFocus" LostFocus="SearchBox_LostFocus" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged" VerticalContentAlignment="Center" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBox.Style>
