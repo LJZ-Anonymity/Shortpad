@@ -83,6 +83,7 @@ namespace Shortpad.Windows.MainWindows
 
             var result = await SaveSettingsAsync(); // 保存设置并获取结果
             SyncPageMemoryAfterSave();
+            if (_currentPage == SettingsPageId.Convention) RefreshCurrentSettingsDisplay();
             ShowSaveResultMessage(result); // 显示保存结果信息
 
             // 通知主窗常规设置已变，使其打脏位并重新加载（面板标题依赖这条链路）
@@ -105,11 +106,18 @@ namespace Shortpad.Windows.MainWindows
                 bool originalAutoStart = convention?.AutoStart ?? false; // 保存原始的开机自启动设置
                 bool newAutoStart = _settingManager.conventions?.AutoStart ?? false; // 新的开机自启动设置
 
-                if (originalAutoStart != newAutoStart) // 更新开机自启动设置
+                Action? rollbackAutoStart = null;
+                if (originalAutoStart != newAutoStart || _settingManager.AutoStartRepairRequested)
                 {
-                    autostartSuccess = AutoStartHelper.SetAutoStart(newAutoStart, out autostartError);
+                    autostartSuccess = AutoStartHelper.TrySet(newAutoStart,
+                        AutoStartHelper.GetExecutablePath(), out autostartError, out rollbackAutoStart);
+                    if (!autostartSuccess && _settingManager.conventions != null)
+                        _settingManager.conventions.AutoStart = originalAutoStart;
                 }
+                _settingManager.AutoStartRepairRequested = false;
 
+                try
+                {
                 if (_settingManager.conventions != null)
                 {
                     SettingDatabase.ApplyConventionSettings(
@@ -155,6 +163,23 @@ namespace Shortpad.Windows.MainWindows
                 {
                     BlacklistRepository.UpdateSetting(blacklistSetting);
                 } // 更新黑名单设置
+                }
+                catch (Exception)
+                {
+                    if (rollbackAutoStart != null)
+                    {
+                        try
+                        {
+                            rollbackAutoStart();
+                            ConventionRepository.UpdateAutoStart(originalAutoStart);
+                        }
+                        catch (Exception)
+                        {
+                            return (false, "保存失败，启动项回滚也失败，请检查启动应用设置。", false);
+                        }
+                    }
+                    return (false, "保存设置失败，启动项更改已尽可能恢复。", false);
+                }
 
                 bool settingsLoadSuccess = true; // 设置加载成功标志
                 try

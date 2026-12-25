@@ -8,25 +8,69 @@ using System.ComponentModel;
 using System.Windows.Media;
 using System.Windows.Input;
 using Shortpad.Managers;
+using Shortpad.Helpers.Platform;
+using Shortpad.Services.Files;
+using System.Diagnostics;
 using System.Windows;
 
 namespace Shortpad.Views.Settings
 {
     public partial class ConventionControl : UserControl, INotifyPropertyChanged
     {
-        private void EnableFileVerb_Click(object sender, RoutedEventArgs e) => SetFileVerb(true);
-        private void DisableFileVerb_Click(object sender, RoutedEventArgs e) => SetFileVerb(false);
-        private void SetFileVerb(bool enabled)
+        private void FileVerb_Click(object sender, RoutedEventArgs e)
         {
+            string? failure = null;
             try
             {
                 string executable = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定程序路径。");
-                FileVerbStatus.Text = Shortpad.Services.Files.ExplorerFileVerb.SetEnabled(enabled, executable);
+                FileVerbStatus.Text = ExplorerFileVerb.SetEnabled(FileVerbCheckBox.IsChecked == true, executable);
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException or ArgumentException or InvalidOperationException)
             {
-                FileVerbStatus.Text = "操作失败，请检查当前用户的注册表权限和程序路径。";
+                failure = "操作失败，请检查当前用户的注册表权限和程序路径。";
             }
+            RefreshFileVerb();
+            if (failure != null) FileVerbStatus.Text = failure + " " + FileVerbStatus.Text;
+        }
+
+        private void RefreshFileVerb()
+        {
+            var state = ExplorerFileVerb.Inspect(Environment.ProcessPath ?? "");
+            FileVerbCheckBox.IsThreeState = false;
+            FileVerbCheckBox.IsChecked = state.Enabled;
+            FileVerbCheckBox.IsEnabled = state.Enabled.HasValue || state.Message.Contains("路径已失效");
+            FileVerbStatus.Text = state.Message;
+        }
+
+        private void RefreshAutoStart()
+        {
+            var state = AutoStartHelper.Inspect(AutoStartHelper.GetExecutablePath());
+            AutoStartStatusText.Text = state.WindowsDisabled == true ? "Windows 已禁用此启动项，请在启动应用设置中启用。"
+                : state.Kind switch
+                {
+                    AutoStartKind.Current => "已注册当前程序路径。",
+                    AutoStartKind.Stale => "启动项指向旧路径，可修复。",
+                    AutoStartKind.Missing => "当前没有注册启动项。",
+                    _ => state.Message ?? "无法确认启动项状态。"
+                };
+            RepairAutoStartButton.Visibility = settingManager.conventions.AutoStart &&
+                state.Kind is AutoStartKind.Missing or AutoStartKind.Stale && state.WindowsDisabled != true
+                ? Visibility.Visible : Visibility.Collapsed;
+            WindowsStartupButton.Visibility = state.WindowsDisabled == true ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void RepairAutoStart_Click(object sender, RoutedEventArgs e)
+        {
+            settingManager.AutoStartRepairRequested = true;
+            settingManager.conventions.AutoStart = true;
+            AutoStartCheckBox.IsChecked = true;
+            AutoStartStatusText.Text = "应用设置时将修复启动项。";
+        }
+
+        private void WindowsStartup_Click(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true }); }
+            catch (Exception) { AutoStartStatusText.Text = "无法打开 Windows 启动应用设置。"; }
         }
 
         private const string DefaultTrayIconPathRunning = "pack://application:,,,/Resources/Images/States/app_enabled.png"; // 运行时托盘图标路径
@@ -82,6 +126,7 @@ namespace Shortpad.Views.Settings
         public ConventionControl(Shortpad.Windows.MainWindows.SettingWindow settingWindow)
         {
             InitializeComponent();
+            RefreshFileVerb();
             weakSettingWindow = new(settingWindow); // 保存设置窗口
             settingManager = settingWindow._settingManager; // 获取设置管理器
             InitializeAsync(); // 异步初始化
@@ -102,6 +147,7 @@ namespace Shortpad.Views.Settings
             {
                 VersionLabel.Content = $"当前版本：{VersionHelper.CurrentVersion}"; // 加载版本信息（程序集版本）
                 AutoStartCheckBox.IsChecked = settingManager.conventions.AutoStart; // 加载开机自启动设置
+                RefreshAutoStart();
                 ShowNotificationCheckBox.IsChecked = settingManager.conventions.ShowNotification; // 加载显示启动完成提示设置
                 ShowAddImageCheckBox.IsChecked = settingManager.conventions.ShowAddImage; // 加载左键点击空白按钮时显示创建动作菜单设置
                 HideTooltipCheckBox.IsChecked = settingManager.conventions.HideTooltip; // 加载隐藏提示框设置
@@ -170,6 +216,7 @@ namespace Shortpad.Views.Settings
             {
                 case "AutoStartCheckBox":
                     settingManager.conventions.AutoStart = value;
+                    if (!value) settingManager.AutoStartRepairRequested = false;
                     break;
                 case "ShowNotificationCheckBox":
                     settingManager.conventions.ShowNotification = value;

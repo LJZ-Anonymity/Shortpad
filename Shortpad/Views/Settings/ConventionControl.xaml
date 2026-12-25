@@ -34,11 +34,13 @@
                                     </ToolTip>
                                 </CheckBox.ToolTip>
                             </CheckBox>
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <TextBlock Text="资源管理器右键菜单" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Button Content="启用" Style="{StaticResource SettingsButton}" Click="EnableFileVerb_Click" Margin="0,0,6,0"/>
-                                <Button Content="移除" Style="{StaticResource SettingsButton}" Click="DisableFileVerb_Click"/>
-                            </StackPanel>
+                            <TextBlock x:Name="AutoStartStatusText" TextWrapping="Wrap"/>
+                            <Button x:Name="RepairAutoStartButton" Content="修复启动项" Style="{StaticResource SettingsButton}"
+                                HorizontalAlignment="Left" Visibility="Collapsed" Click="RepairAutoStart_Click"/>
+                            <Button x:Name="WindowsStartupButton" Content="打开 Windows 启动应用设置" Style="{StaticResource SettingsButton}"
+                                HorizontalAlignment="Left" Visibility="Collapsed" Click="WindowsStartup_Click"/>
+                            <CheckBox x:Name="FileVerbCheckBox" Content="资源管理器右键菜单 · 添加到 Shortpad"
+                                HorizontalAlignment="Left" Click="FileVerb_Click" Margin="0,8,0,1"/>
                             <TextBlock x:Name="FileVerbStatus" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             <CheckBox x:Name="ShowNotificationCheckBox" Content="显示启动完成提示" ToolTip="Shortpad启动后显示提示信息，方便您随后做某些操作。" HorizontalAlignment="Left" Click="CheckBox_Click" Margin="0,1"/>
                         </StackPanel>

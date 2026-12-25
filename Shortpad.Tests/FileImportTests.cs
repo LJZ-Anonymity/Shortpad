@@ -77,6 +77,7 @@ public sealed class FileImportTests
 
     private sealed class FakeVerbStore : IExplorerVerbStore
     {
+        public string? ReadCommand() => Command;
         public string? Owner;
         public string? Command;
         public int Writes;
@@ -90,7 +91,11 @@ public sealed class FileImportTests
     {
         var store = new FakeVerbStore();
         Assert.Null(store.Owner);
+        Assert.False(ExplorerFileVerb.Inspect(@"C:\Apps\Shortpad.exe", store).Enabled);
+        Assert.Equal(0, store.Writes);
         ExplorerFileVerb.SetEnabled(true, @"C:\Apps\Shortpad.exe", store);
+        Assert.True(ExplorerFileVerb.Inspect(@"C:\Apps\Shortpad.exe", store).Enabled);
+        Assert.Null(ExplorerFileVerb.Inspect(@"D:\Custom Path\Shortpad.exe", store).Enabled);
         Assert.Contains(@"C:\Apps\Shortpad.exe", store.Command);
         ExplorerFileVerb.SetEnabled(true, @"D:\Custom Path\Shortpad.exe", store);
         Assert.Contains(@"D:\Custom Path\Shortpad.exe", store.Command);

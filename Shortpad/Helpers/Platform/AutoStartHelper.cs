@@ -1,119 +1,123 @@
-using System.Diagnostics;
 using Microsoft.Win32;
+using System.IO;
+using System.Text.RegularExpressions;
 
-namespace Shortpad.Helpers.Platform
+namespace Shortpad.Helpers.Platform;
+
+internal enum AutoStartKind { Missing, Current, Stale, Conflict, Unreadable }
+internal sealed record AutoStartStatus(AutoStartKind Kind, bool? WindowsDisabled, string? Message = null);
+internal interface IAutoStartStore
 {
-    /// <summary>
-    /// 基于当前用户注册表 Run 键的开机自启动辅助类（无需管理员权限）
-    /// </summary>
-    public static class AutoStartHelper
+    (string? Command, bool? WindowsDisabled) Read();
+    void Write(string? command);
+}
+
+public static class AutoStartHelper
+{
+    private const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string ApprovalPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const string ValueName = "Shortpad";
+
+    internal static string GetExecutablePath() => Environment.ProcessPath ?? "";
+
+    private sealed class RegistryStore : IAutoStartStore
     {
-        private const string RunRegistryKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
-        private const string AppValueName = "Shortpad";
-        private const string AutoRunArgument = "-autorun";
-
-        /// <summary>
-        /// 获取当前可执行文件路径
-        /// </summary>
-        public static string GetCurrentExePath()
+        public (string?, bool?) Read()
         {
-            string? exePath = Environment.ProcessPath;
-            if (!string.IsNullOrWhiteSpace(exePath))
+            using var run = Registry.CurrentUser.OpenSubKey(RunPath);
+            object? value = run?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (value != null && value is not string) throw new IOException("启动项格式无法识别。");
+            using var approval = Registry.CurrentUser.OpenSubKey(ApprovalPath);
+            object? state = approval?.GetValue(ValueName);
+            bool? disabled = state is byte[] { Length: > 0 } bytes ? bytes[0] switch
             {
-                return exePath;
-            }
-
-            using var process = Process.GetCurrentProcess();
-            return process.MainModule?.FileName ?? string.Empty;
+                2 or 6 => false,
+                3 or 7 => true,
+                _ => null
+            } : null;
+            return ((string?)value, disabled);
         }
 
-        /// <summary>
-        /// 构造写入注册表的启动命令（带引号防空格 + -autorun 参数）
-        /// </summary>
-        public static string BuildStartupCommand(string? exePath = null)
+        public void Write(string? command)
         {
-            string targetPath = string.IsNullOrWhiteSpace(exePath) ? GetCurrentExePath() : exePath;
-            if (string.IsNullOrWhiteSpace(targetPath))
-            {
-                throw new InvalidOperationException("无法获取当前应用程序的可执行文件路径。");
-            }
-
-            return $"\"{targetPath}\" {AutoRunArgument}";
+#if DEBUG
+            throw new InvalidOperationException("调试版本不写入系统自启动项，请使用正式安装版本。");
+#else
+            using var key = Registry.CurrentUser.CreateSubKey(RunPath, writable: true)
+                ?? throw new IOException("无法打开当前用户启动项。");
+            if (command == null) key.DeleteValue(ValueName, false);
+            else key.SetValue(ValueName, command, RegistryValueKind.String);
+#endif
         }
+    }
 
-        /// <summary>
-        /// 查询是否已配置自启动。
-        /// </summary>
-        /// <param name="requireExactPathMatch">
-        /// 为 true 时，要求注册表中的路径与当前程序路径一致；为 false 时，仅判断是否存在该启动项。
-        /// </param>
-        public static bool IsAutoStartEnabled(bool requireExactPathMatch = true)
+    internal static string BuildStartupCommand(string executable)
+    {
+        if (!Path.IsPathFullyQualified(executable) || executable.IndexOfAny(['"', '\0', '\r', '\n']) >= 0 ||
+            !string.Equals(Path.GetFileName(executable), "Shortpad.exe", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("无法确定 Shortpad 可执行文件路径。");
+        return $"\"{Path.GetFullPath(executable)}\" -autorun";
+    }
+
+    internal static AutoStartStatus Inspect(string executable, IAutoStartStore? store = null, Func<string, bool>? exists = null)
+    {
+        try
         {
+            var (command, disabled) = (store ?? new RegistryStore()).Read();
+            if (command == null) return new(AutoStartKind.Missing, disabled);
+            var match = Regex.Match(command.Trim(), """^(?:"([^"]+)"|(\S+))\s+-autorun$""",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            string path = match.Success ? (match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value) : "";
+            if (!Path.IsPathFullyQualified(path) ||
+                !string.Equals(Path.GetFileName(path), "Shortpad.exe", StringComparison.OrdinalIgnoreCase))
+                return new(AutoStartKind.Conflict, disabled, "同名启动项格式或目标不匹配，未修改。");
+            bool current = string.Equals(Path.GetFullPath(path), Path.GetFullPath(executable), StringComparison.OrdinalIgnoreCase)
+                && (exists ?? File.Exists)(path);
+            return new(current ? AutoStartKind.Current : AutoStartKind.Stale, disabled);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException
+            or ArgumentException or NotSupportedException)
+        {
+            return new(AutoStartKind.Unreadable, null, "无法读取自启动状态，请检查权限。");
+        }
+    }
+
+    // Returns a rollback for the caller if saving the settings subsequently fails.
+    internal static bool TrySet(bool enabled, string executable, out string? error, out Action? rollback,
+        IAutoStartStore? store = null, Func<string, bool>? exists = null)
+    {
+        store ??= new RegistryStore();
+        error = null;
+        rollback = null;
+        try
+        {
+            var status = Inspect(executable, store, exists);
+            if (status.Kind is AutoStartKind.Conflict or AutoStartKind.Unreadable)
+                throw new InvalidOperationException(status.Message);
+            if (enabled && status.WindowsDisabled == true)
+                throw new InvalidOperationException("Windows 已禁用此启动项，请在 Windows 设置的启动应用中启用。");
+            if (enabled && !(exists ?? File.Exists)(executable))
+                throw new InvalidOperationException("当前程序文件不存在。");
+            string? previous = store.Read().Command;
+            string? next = enabled ? BuildStartupCommand(executable) : null;
+            store.Write(next);
             try
             {
-                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryKeyPath, writable: false);
-                if (key == null)
-                {
-                    return false;
-                }
-
-                if (key.GetValue(AppValueName) is not string rawValue || string.IsNullOrWhiteSpace(rawValue))
-                {
-                    return false;
-                }
-
-                if (!requireExactPathMatch)
-                {
-                    return true;
-                }
-
-                string currentExe = GetCurrentExePath();
-                if (string.IsNullOrWhiteSpace(currentExe))
-                {
-                    return true;
-                }
-
-                string expectedCommand = BuildStartupCommand(currentExe);
-                return string.Equals(rawValue.Trim(), expectedCommand.Trim(), StringComparison.OrdinalIgnoreCase);
+                if (store.Read().Command != next) throw new IOException("启动项写入后复验失败。");
             }
             catch
             {
-                return false;
+                store.Write(previous);
+                throw;
             }
+            rollback = () => store.Write(previous);
+            return true;
         }
-
-        /// <summary>
-        /// 开启或关闭开机自启动
-        /// </summary>
-        /// <param name="enable">true 为开启，false 为关闭</param>
-        /// <param name="errorMessage">失败时的错误说明（可供调用方记录日志或弹窗提示）</param>
-        public static bool SetAutoStart(bool enable, out string? errorMessage)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException
+            or ArgumentException or InvalidOperationException or NotSupportedException)
         {
-            errorMessage = null;
-
-            try
-            {
-                if (enable)
-                {
-                    string command = BuildStartupCommand();
-                    using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunRegistryKeyPath, writable: true)
-                        ?? throw new InvalidOperationException("无法打开或创建注册表 Run 键。");
-
-                    key.SetValue(AppValueName, command, RegistryValueKind.String);
-                }
-                else
-                {
-                    using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryKeyPath, writable: true);
-                    key?.DeleteValue(AppValueName, throwOnMissingValue: false);
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                errorMessage = $"写入自启动注册表失败（可能被安全软件拦截）：{ex.Message}";
-                return false;
-            }
+            error = ex.Message;
+            return false;
         }
     }
 }

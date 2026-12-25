@@ -101,6 +101,7 @@ namespace Shortpad
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e); // 调用基类方法
+            bool autoRun = e.Args.Length == 1 && string.Equals(e.Args[0], "-autorun", StringComparison.OrdinalIgnoreCase);
             if (!FileImportPath.TryParseArguments(e.Args, out string? importPath))
             {
                 MessageBox.Show("文件导入参数无效。", "Shortpad");
@@ -134,7 +135,7 @@ namespace Shortpad
 
                 // 单实例检测必须最先执行，且不能用任何依赖主题或数据库的 UI：
                 // 否则第二个实例会在提示"已在运行"之前就去跑数据库升级。
-                if (!EnsureSingleInstance(importPath)) return;
+                if (!EnsureSingleInstance(importPath, autoRun)) return;
 
                 // 配置导入在单实例检查之后、数据库升级之前应用；
                 // 失败时服务会回滚并记录日志，不阻断正常启动。
@@ -241,7 +242,7 @@ namespace Shortpad
         /// 互斥锁，确保单例运行。
         /// 仅在当前进程是新实例时返回 true；已有实例时提示并退出，返回 false。
         /// </summary>
-        private bool EnsureSingleInstance(string? importPath)
+        private bool EnsureSingleInstance(string? importPath, bool autoRun)
         {
             string mutexName = VersionHelper.CurrentVersion; // 互斥锁唯一标识
             bool isNewInstance = SingleInstanceManager.CheckForOtherInstances(mutexName, out _); // 检查是否是新实例
@@ -257,6 +258,11 @@ namespace Shortpad
             }
 
             AppLog.Warn("检测到已有实例在运行，当前实例退出");
+            if (autoRun)
+            {
+                Environment.Exit(0);
+                return false;
+            }
 
             // 用系统消息框而不是 MessageWindow：后者会触发主题与数据库初始化，
             // 在数据库异常时反而掩盖真正的问题。

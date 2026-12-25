@@ -6,6 +6,7 @@ namespace Shortpad.Services.Files;
 internal interface IExplorerVerbStore
 {
     string? ReadOwner();
+    string? ReadCommand();
     void Write(string command, string executable, string owner);
     void Delete();
 }
@@ -30,6 +31,12 @@ internal static class ExplorerFileVerb
             return key == null ? null : key.GetValue("ShortpadManaged") as string ?? "";
         }
 
+        public string? ReadCommand()
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath + @"\command");
+            return key?.GetValue("") as string;
+        }
+
         public void Write(string command, string executable, string owner)
         {
             using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true)!;
@@ -42,6 +49,25 @@ internal static class ExplorerFileVerb
         }
 
         public void Delete() => Registry.CurrentUser.DeleteSubKeyTree(KeyPath, false);
+    }
+
+    internal static (bool? Enabled, string Message) Inspect(string executable, IExplorerVerbStore? store = null)
+    {
+        try
+        {
+            store ??= new RegistryStore();
+            string? owner = store.ReadOwner();
+            if (owner == null) return (false, "Windows 11 中可在“显示更多选项”找到此菜单。");
+            if (owner != Owner) return (null, "发现同名注册项，无法管理。");
+            if (store.ReadCommand() != Command(executable))
+                return (null, "菜单路径已失效，可勾选以修复。");
+            return (true, "Windows 11 中可在“显示更多选项”找到此菜单。");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or
+            System.IO.IOException or ArgumentException or InvalidOperationException)
+        {
+            return (null, "无法读取菜单状态，请检查程序路径和当前用户权限。");
+        }
     }
 
     // The registry is touched only after an explicit settings-page action.

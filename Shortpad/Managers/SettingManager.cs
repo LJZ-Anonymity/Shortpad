@@ -15,6 +15,7 @@ namespace Shortpad.Managers
         public OpenMainWindow openMainWindowConditions; // 弹出面板设置缓存对象
         public Appearance appearanceConditions; // 外观设置缓存对象
         public Convention conventions; // 常规设置缓存对象
+        internal bool AutoStartRepairRequested { get; set; }
 
         // 原始设置缓存
         private Convention _originalConventions;
@@ -42,6 +43,7 @@ namespace Shortpad.Managers
         /// </summary>
         public void RestoreOriginalSettings()
         {
+            AutoStartRepairRequested = false;
             // 恢复原始设置
             if (_originalConventions != null)
                 conventions = CloneSettingsCache(_originalConventions);
@@ -89,13 +91,6 @@ namespace Shortpad.Managers
             if (dbConventions == null) return;
 
             bool autoStart = dbConventions.AutoStart;
-
-            // 如果数据库配置为开启自启动，但注册表中不存在对应项，则修正为 false 并写回数据库
-            if (autoStart && !AutoStartHelper.IsAutoStartEnabled())
-            {
-                autoStart = false;
-                ConventionRepository.UpdateAutoStart(false);
-            }
 
             conventions = new Convention // 常规设置
             {
@@ -207,6 +202,7 @@ namespace Shortpad.Managers
         /// </summary>
         public bool IsSettingsChanged()
         {
+            if (AutoStartRepairRequested) return true;
             // 判断常规设置是否变化
             if (_originalConventions != null && conventions != null && !AreSettingsEqual(_originalConventions, conventions))
                 return true;
