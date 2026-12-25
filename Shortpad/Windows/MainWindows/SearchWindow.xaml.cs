@@ -49,6 +49,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly WindowsSearchService? _searchService;
         private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
         private bool _observingApplications;
+        private TextComposition? _activeComposition;
         public Button targetButton;
         public SearchWindow() : this(LookupActions, null, null, null, true)
         {
@@ -71,6 +72,10 @@ namespace Shortpad.Windows.MainWindows
             _bingSearch = bingSearch;
             _activateOnLoad = activateOnLoad;
             InitializeComponent();
+            TextCompositionManager.AddPreviewTextInputStartHandler(SearchBox, CompositionStarted);
+            TextCompositionManager.AddPreviewTextInputUpdateHandler(SearchBox, CompositionUpdated);
+            TextCompositionManager.AddPreviewTextInputHandler(SearchBox, CompositionCompleted);
+            SearchBox.LostKeyboardFocus += (_, _) => _activeComposition = null;
         }
 
         private static List<(ButtonData Data, string TableName)> LookupActions(string keyword, CancellationToken token)
@@ -488,8 +493,23 @@ namespace Shortpad.Windows.MainWindows
             ScrollBar.Visibility = Visibility.Collapsed; // 设置滚动条可见性
         }
 
+        private void CompositionStarted(object sender, TextCompositionEventArgs e)
+            => _activeComposition = e.TextComposition;
+
+        private void CompositionUpdated(object sender, TextCompositionEventArgs e)
+            => _activeComposition = e.TextComposition;
+
+        private void CompositionCompleted(object sender, TextCompositionEventArgs e)
+        {
+            if (ReferenceEquals(_activeComposition, e.TextComposition))
+                _activeComposition = null;
+        }
+
         private void SearchBox_KeyDown(object sender, KeyEventArgs e)
         {
+            // Let the IME process Enter while composing. Do not mark the key handled.
+            if (_activeComposition != null || e.Key == Key.ImeProcessed) return;
+
             if (e.Key == Key.Enter && !string.IsNullOrEmpty(SearchBox.Text)) 
             {
                 if (_bingSearch != null) _bingSearch(SearchBox.Text);

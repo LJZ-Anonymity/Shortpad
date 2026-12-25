@@ -95,6 +95,17 @@ public sealed class SearchWindowInteractionTests
             box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Enter)
                 { RoutedEvent = Keyboard.KeyDownEvent });
             Assert.Equal("new", bing);
+            bing = null;
+            var composition = new TextComposition(InputManager.Current, box, "拼", TextCompositionAutoComplete.Off);
+            TextCompositionManager.StartComposition(composition);
+            box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Enter)
+                { RoutedEvent = Keyboard.KeyDownEvent });
+            Assert.Null(bing);
+            TextCompositionManager.CompleteComposition(composition);
+            string committedText = box.Text;
+            box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Enter)
+                { RoutedEvent = Keyboard.KeyDownEvent });
+            Assert.Equal(committedText, bing);
             box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Escape)
                 { RoutedEvent = Keyboard.PreviewKeyDownEvent });
         }

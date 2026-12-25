@@ -36,3 +36,9 @@ PASS MCP real handshake and tools
 PASS ungranted action hidden
 PASS revoked action blocked without dispatch
 RESULT failures=1
+
+## IME 修复复验
+
+搜索框跟踪文本组合的开始、更新和完成，组合期间不触发 Bing Enter，保留输入法处理按键的机会。失去键盘焦点时清理组合状态。
+
+串行构建成功，最低可用内存 4.34 GiB。13 项搜索定向测试通过。独立 WPF 窗口再次验证合成组合期间 Enter 的 Bing 回调为 0，搜索、设置及 MCP 回环检查通过。真实系统输入法仍需人工验收。隔离输出保留在 .shortpad-live-verify/out，生产 Debug 未替换。
