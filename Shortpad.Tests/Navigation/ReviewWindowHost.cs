@@ -8,6 +8,8 @@ using Shortpad.Helpers.Platform;
 using Shortpad.Helpers.UI;
 using Shortpad.Services.Search;
 using Shortpad.Windows.MainWindows;
+using Shortpad.Windows.Menus;
+using Shortpad.UI.Media;
 
 namespace Shortpad.Tests.Navigation;
 
@@ -23,7 +25,7 @@ internal static class ReviewWindowHost
         WpfTestHost.EnsureApplicationResources();
         AppThemeHelper.ApplyTheme(false);
         var app = Application.Current;
-        var shell = new Window { Title = "Shortpad 隔离验收", Width = 360, Height = 220,
+        var shell = new Window { Title = "Shortpad 隔离验收", Width = 360, Height = 260,
             WindowStartupLocation = WindowStartupLocation.CenterScreen, Opacity = smoke ? 0 : 1 };
         app.ShutdownMode = ShutdownMode.OnMainWindowClose;
         app.MainWindow = shell;
@@ -60,6 +62,26 @@ internal static class ReviewWindowHost
                 false, service, _ => Task.CompletedTask, previewOnly: true)
                 { Opacity = smoke ? 0 : 1, ShowActivated = !smoke };
         }
+        Window Menu()
+        {
+            var window = new Window { Title = "子菜单锚点预览", Width = 260, Height = 180,
+                Opacity = smoke ? 0 : 1, ShowActivated = !smoke, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            var stack = new StackPanel { Margin = new Thickness(12) };
+            window.Content = stack;
+            var parent = new Button { Content = "悬浮动作  ›", Height = 30 };
+            parent.SetResourceReference(FrameworkElement.StyleProperty, "MenuButton");
+            stack.Children.Add(parent);
+            var controller = new OperationSubmenuController(transparentForTest: smoke);
+            controller.Register(parent, [new("复制", LucideIcons.Files, null,
+                [new("复制名称", LucideIcons.File, null)]), new("查看", LucideIcons.AppWindow, null)]);
+            parent.MouseEnter += (_, _) => controller.Open(parent, false);
+            parent.MouseLeave += (_, _) => controller.ScheduleClose();
+            parent.Click += (_, _) => controller.Open(parent, true);
+            window.Deactivated += (_, _) => controller.CloseAll();
+            window.Closed += (_, _) => controller.Dispose();
+            window.Loaded += (_, _) => { if (smoke) controller.Open(parent, false); };
+            return window;
+        }
         void Add(string label, Action action)
         {
             var button = new Button { Content = label, Margin = new Thickness(0, 3, 0, 3), Height = 30 };
@@ -68,6 +90,7 @@ internal static class ReviewWindowHost
         }
         Add("设置页面", () => Settings().Show());
         Add("搜索窗口", () => Search().Show());
+        Add("子菜单锚点预览", () => Menu().Show());
         Add("切换亮暗主题", () => { dark = !dark; AppThemeHelper.ApplyTheme(dark); });
         if (smoke)
         {
@@ -88,7 +111,11 @@ internal static class ReviewWindowHost
                     if (results.Children.OfType<Button>().Count(b => b.Tag is Tuple<string, ButtonData>) != 15)
                         throw new Exception("Review search did not publish 15 results.");
                     search.Close();
-                    File.WriteAllText(Path.Combine(root, "smoke-result.txt"), "PASS: settings and search opened and closed.");
+                    var menu = Menu();
+                    menu.Show();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    menu.Close();
+                    File.WriteAllText(Path.Combine(root, "smoke-result.txt"), "PASS: settings, search and submenu preview opened and closed.");
                     app.Shutdown(0);
                 }
                 catch (Exception ex)
