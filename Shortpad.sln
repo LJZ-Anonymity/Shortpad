@@ -21,6 +21,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.Input", "Shortpad.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.Platform", "Shortpad.Platform\Shortpad.Platform.csproj", "{16A465A8-827D-4EAE-8AB2-5DB679ABD59A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shortpad.Tests.PluginFixture", "Shortpad.Tests.PluginFixture\Shortpad.Tests.PluginFixture.csproj", "{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -103,6 +105,18 @@ Global
 		{C2C9981A-BD80-4140-8713-DA78FDD41A56}.Release|x64.Build.0 = Release|Any CPU
 		{C2C9981A-BD80-4140-8713-DA78FDD41A56}.Release|x86.ActiveCfg = Release|Any CPU
 		{C2C9981A-BD80-4140-8713-DA78FDD41A56}.Release|x86.Build.0 = Release|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Debug|x64.Build.0 = Debug|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Debug|x86.Build.0 = Debug|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Release|x64.ActiveCfg = Release|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Release|x64.Build.0 = Release|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Release|x86.ActiveCfg = Release|Any CPU
+		{EE3D3C7D-EDDA-419E-B42F-9E4214AFDA80}.Release|x86.Build.0 = Release|Any CPU
 		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4F9A28D1-7D4F-4B0A-B423-672E5AD21B0C}.Debug|x64.ActiveCfg = Debug|Any CPU

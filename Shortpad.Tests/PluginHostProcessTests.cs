@@ -116,16 +116,25 @@ public class PluginHostProcessTests
         Assert.Equal(2, exitCode); // 模块加载失败
     }
 
-    [Fact]
-    public async Task FakePlugin_HandshakesAndRespondsToLifecycleCommands()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FakePlugin_HandshakesAndRespondsToLifecycleCommands(bool verified)
     {
         string exe = FindHostExecutable() ?? throw new InvalidOperationException("PluginHost 未构建。");
         string root = AppContext.BaseDirectory;
         string data = TempRoot("fake");
         string pipe = "Shortpad-plugin-test-" + Guid.NewGuid().ToString("N");
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (string arg in new[] { typeof(FakePlugin).Assembly.Location, pipe, root, data })
+        string module = verified ? typeof(Shortpad.Tests.PluginFixture.InertPlugin).Assembly.Location : typeof(FakePlugin).Assembly.Location;
+        foreach (string arg in new[] { module, pipe, root, data })
             start.ArgumentList.Add(arg);
+        if (verified)
+        {
+            start.ArgumentList.Add("--verified-sha256");
+            start.ArgumentList.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(module))));
+            start.ArgumentList.Add("com.shortpad.tests.verified");
+        }
         using var process = Process.Start(start)!;
         try
         {
@@ -147,7 +156,7 @@ public class PluginHostProcessTests
             }
             Assert.True((await Send("handshake", new HandshakeRequest(HostProtocol.Version))).Ok);
             Assert.Equal(HostProtocol.ErrorVersionMismatch, (await Send("handshake", new HandshakeRequest(4))).ErrorCode);
-            Assert.Equal("com.shortpad.tests.fake", (await Send("metadata")).Metadata?.Id);
+            Assert.Equal(verified ? "com.shortpad.tests.verified" : "com.shortpad.tests.fake", (await Send("metadata")).Metadata?.Id);
             Assert.True((await Send("activate")).Ok);
             Assert.True((await Send("deactivate")).Ok);
             Assert.True((await Send("shutdown")).Ok);
@@ -158,5 +167,16 @@ public class PluginHostProcessTests
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
         }
+    }
+
+    [Fact]
+    public void VerifiedHostRejectsChangedImageAndWrongIdentity()
+    {
+        string module = typeof(Shortpad.Tests.PluginFixture.InertPlugin).Assembly.Location;
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(module)));
+        string root = Path.GetDirectoryName(module)!;
+        string data = TempRoot("verified-deny");
+        Assert.Equal(2, Run(module, "unused", root, data, "--verified-sha256", new string('0', 64), "com.shortpad.tests.verified").ExitCode);
+        Assert.Equal(2, Run(module, "unused", root, data, "--verified-sha256", hash, "com.shortpad.tests.wrong").ExitCode);
     }
 }

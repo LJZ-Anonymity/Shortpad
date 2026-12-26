@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Shortpad\Shortpad.csproj" />
     <ProjectReference Include="..\Shortpad.Mcp\Shortpad.Mcp.csproj" />
+    <ProjectReference Include="..\Shortpad.Tests.PluginFixture\Shortpad.Tests.PluginFixture.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -39,6 +39,17 @@ internal static class Program
             return 1;
         }
 
+        string? verifiedHash = null;
+        string? verifiedId = null;
+        if (args.Length != 4)
+        {
+            if (args.Length != 7 || args[4] != "--verified-sha256" ||
+                !HostProtocol.IsValidPluginId(args[6]))
+                return 1;
+            verifiedHash = args[5];
+            verifiedId = args[6];
+        }
+
         string modulePath = args[0];
         string pipeName = args[1];
         string pluginRootArg = args[2];
@@ -88,7 +99,7 @@ internal static class Program
 
         // 加载模块
         HostLog.Write("正在加载模块...");
-        var loadResult = app.Dispatcher.Invoke(() => LoadModule(modulePath, pluginRoot));
+        var loadResult = app.Dispatcher.Invoke(() => LoadModule(modulePath, pluginRoot, verifiedHash, verifiedId));
         if (!loadResult.Ok || loadResult.Module is null)
         {
             HostLog.Write($"[加载失败] code={loadResult.ErrorCode}, {loadResult.Error}");
@@ -175,7 +186,7 @@ internal static class Program
         }
     }
 
-    private static ModuleLoadResult LoadModule(string modulePath, string pluginRoot)
+    private static ModuleLoadResult LoadModule(string modulePath, string pluginRoot, string? verifiedHash, string? verifiedId)
     {
         try
         {
@@ -207,12 +218,20 @@ internal static class Program
                 return new ModuleLoadResult(false, pathError, null, LocalErrorPathOutsideRoot);
             }
 
-            var alc = CreateLoadContext(fullPath);
+            VerifiedPluginLoadContext? verifiedContext = verifiedHash is null ? null : new();
+            var image = verifiedContext is null ? null :
+                VerifiedPluginImage.Read(fullPath, verifiedHash!, verifiedContext.CanResolve);
+            var alc = (AssemblyLoadContext?)verifiedContext ?? CreateLoadContext(fullPath);
 
             Assembly asm;
             try
             {
-                asm = alc.LoadFromAssemblyPath(fullPath);
+                if (image is null) asm = alc.LoadFromAssemblyPath(fullPath);
+                else
+                {
+                    using var stream = image.OpenRead();
+                    asm = alc.LoadFromStream(stream);
+                }
             }
             catch (ReflectionTypeLoadException rtle)
             {
@@ -264,6 +283,9 @@ internal static class Program
                 HostLog.Write($"[加载失败] {detail}");
                 return new ModuleLoadResult(false, detail, null, HostProtocol.ErrorInvalidPluginId);
             }
+
+            if (verifiedId is not null && !string.Equals(id, verifiedId, StringComparison.Ordinal))
+                return new ModuleLoadResult(false, "插件身份与授权不匹配。", null, LocalErrorLoadFailed);
 
             // 最低宿主 API 版本校验
             int minApi;
