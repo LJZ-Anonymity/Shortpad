@@ -12,12 +12,12 @@ using WpfAnimatedGif;
 using System.Windows;
 using System.IO;
 
-namespace Shortpad.UserControls.AddWindow
+namespace Shortpad.Views.Actions.Editors
 {
     /// <summary>
     /// 扩展加载控件
     /// </summary>
-    public partial class LoadPlugin : UserControl, IActionEditor
+    public partial class LoadPluginEditor : UserControl, IActionEditor
     {
         #region 字段和属性
         
@@ -43,7 +43,7 @@ namespace Shortpad.UserControls.AddWindow
         /// <summary>
         /// 构造函数
         /// </summary>
-        public LoadPlugin(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
+        public LoadPluginEditor(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
         {
             _addWindow = addWindow; // 保存 AddWindow 的引用
             InitializeComponent();

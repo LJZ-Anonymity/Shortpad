@@ -12,7 +12,6 @@ using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
 using System.Windows.Controls;
 using Shortpad.Database.Core;
-using Shortpad.UserControls;
 using System.Windows.Input;
 using System.Windows.Forms;
 using System.Windows.Media;

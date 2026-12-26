@@ -14,12 +14,12 @@ using WpfAnimatedGif;
 using System.Net;
 using System.IO;
 
-namespace Shortpad.UserControls.AddWindow
+namespace Shortpad.Views.Actions.Editors
 {
     /// <summary>
-    /// OpenWebsite 控件用于处理网站打开相关操作
+    /// OpenWebsiteEditor 控件用于处理网站打开相关操作
     /// </summary>
-    public partial class OpenWebsite : UserControl, IActionEditor
+    public partial class OpenWebsiteEditor : UserControl, IActionEditor
     {
         #region 字段
 
@@ -47,7 +47,7 @@ namespace Shortpad.UserControls.AddWindow
 
         #region 构造函数
 
-        public OpenWebsite(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
+        public OpenWebsiteEditor(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
         {
             _addWindow = addWindow; // 保存 AddWindow 的引用
             InitializeComponent();

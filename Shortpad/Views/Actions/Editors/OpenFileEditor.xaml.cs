@@ -16,12 +16,12 @@ using WpfAnimatedGif;
 using System.Text;
 using System.IO;
 
-namespace Shortpad.UserControls.AddWindow
+namespace Shortpad.Views.Actions.Editors
 {
     /// <summary>
-    /// OpenFile 控件用于处理文件、应用程序和文件夹的选择和打开
+    /// OpenFileEditor 控件用于处理文件、应用程序和文件夹的选择和打开
     /// </summary>
-    public partial class OpenFile : UserControl, IActionEditor
+    public partial class OpenFileEditor : UserControl, IActionEditor
     {
         #region 字段
 
@@ -46,7 +46,7 @@ namespace Shortpad.UserControls.AddWindow
 
         #region 构造函数
 
-        public OpenFile(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
+        public OpenFileEditor(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
         {
             _addWindow = addWindow; // 保存 AddWindow 的引用
             InitializeComponent();

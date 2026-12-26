@@ -1,4 +1,4 @@
-using Shortpad.UserControls.AddWindow;
+using Shortpad.Views.Actions.Editors;
 using System.Collections.ObjectModel;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Windows.AddWindows;
@@ -186,7 +186,7 @@ namespace Shortpad.Windows.MainWindows
         private void BrowseButton_Click(object sender, RoutedEventArgs e)
         {
             AddActionWindow addWindow = Application.Current.Windows.OfType<AddActionWindow>().FirstOrDefault(); // 获取AddWindow实例
-            OpenFile openFile = addWindow.ActionInfoGrid.Children[0] as OpenFile;
+            OpenFileEditor openFile = addWindow.ActionInfoGrid.Children[0] as OpenFileEditor;
             openFile.ChooseProcess(null, null); // 调用选择进程的方法
         }
         

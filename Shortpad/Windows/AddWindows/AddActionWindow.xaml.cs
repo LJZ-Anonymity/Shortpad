@@ -1,4 +1,4 @@
-using Shortpad.UserControls.AddWindow;
+using Shortpad.Views.Actions.Editors;
 using System.Security.Cryptography;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.MainWindows;
@@ -125,15 +125,15 @@ namespace Shortpad.Windows.AddWindows
                 case 2: // 打开文件
                 case 3: // 打开文件夹
                     ChoiceComboBox.SelectedIndex = 0;
-                    ActionInfoGrid.Children.Add(new OpenFile(this)); // 添加 OpenFile 控件到布局中
+                    ActionInfoGrid.Children.Add(new OpenFileEditor(this)); // 添加 OpenFile 控件到布局中
                     break; // 选择文件
                 case 4:
                     ChoiceComboBox.SelectedIndex = 1;
-                    ActionInfoGrid.Children.Add(new OpenWebsite(this)); // 添加 OpenWebsite 控件到布局中
+                    ActionInfoGrid.Children.Add(new OpenWebsiteEditor(this)); // 添加 OpenWebsite 控件到布局中
                     break; // 选择网址
                 case 5:
                     ChoiceComboBox.SelectedIndex = 2;
-                    ActionInfoGrid.Children.Add(new LoadPlugin(this)); // 添加 LoadPlugin 控件到布局中
+                    ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
                     break; // 加载插件
                 default:
                     break; // 其他情况
@@ -151,15 +151,15 @@ namespace Shortpad.Windows.AddWindows
                 case ActionType.OpenFiles:
                 case ActionType.OpenUwpApp:
                     ChoiceComboBox.SelectedIndex = 0;
-                    ActionInfoGrid.Children.Add(new OpenFile(this)); // 添加 OpenFile 控件到布局中
+                    ActionInfoGrid.Children.Add(new OpenFileEditor(this)); // 添加 OpenFile 控件到布局中
                     break;
                 case ActionType.OpenWebsite:
                     ChoiceComboBox.SelectedIndex = 1;
-                    ActionInfoGrid.Children.Add(new OpenWebsite(this)); // 添加 OpenWebsite 控件到布局中
+                    ActionInfoGrid.Children.Add(new OpenWebsiteEditor(this)); // 添加 OpenWebsite 控件到布局中
                     break;
                 case ActionType.LoadPlugin:
                     ChoiceComboBox.SelectedIndex = 2;
-                    ActionInfoGrid.Children.Add(new LoadPlugin(this)); // 添加 LoadPlugin 控件到布局中
+                    ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
                     break; // 加载插件
                 default:
                     break; // 其他情况
@@ -321,7 +321,7 @@ namespace Shortpad.Windows.AddWindows
                 {
                     TitleTextBox.Text = Path.GetFileNameWithoutExtension(e.ProcessPath); // 设置标题为进程名
                     // 更新OpenFile控件中的路径
-                    if (ActionInfoGrid.Children.Count > 0 && ActionInfoGrid.Children[0] is OpenFile openFile)
+                    if (ActionInfoGrid.Children.Count > 0 && ActionInfoGrid.Children[0] is OpenFileEditor openFile)
                     {
                         openFile.LocationTextBox.Text = e.ProcessPath; // 设置路径
                         SaveButton.IsEnabled = true; // 启用保存按钮
@@ -382,15 +382,15 @@ namespace Shortpad.Windows.AddWindows
             switch (ChoiceComboBox.SelectedIndex)
             {
                 case 0:
-                    ActionInfoGrid.Children.Add(new OpenFile(this)); // 添加控件
+                    ActionInfoGrid.Children.Add(new OpenFileEditor(this)); // 添加控件
                     SetWindowHeight(0); // 设置窗口高度
                     break; // 编辑动作
                 case 1:
-                    ActionInfoGrid.Children.Add(new OpenWebsite(this)); // 添加控件
+                    ActionInfoGrid.Children.Add(new OpenWebsiteEditor(this)); // 添加控件
                     SetWindowHeight(1); // 设置窗口高度
                     break; // 选择应用程序
                 case 2:
-                    ActionInfoGrid.Children.Add(new LoadPlugin(this)); // 添加 LoadPlugin 控件到布局中
+                    ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
                     SetWindowHeight(0); // 设置窗口高度
                     break; // 加载插件
                 default:

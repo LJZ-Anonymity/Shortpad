@@ -3,7 +3,6 @@ using Shortpad.Windows.MainWindows;
 using Shortpad.Helpers.Common;
 using Shortpad.Helpers.UI;
 using System.Windows.Controls;
-using Shortpad.UserControls;
 using System.Windows.Input;
 using Shortpad.Managers;
 using System.Windows;

@@ -7,7 +7,6 @@ using System.Windows.Resources;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
 using Shortpad.Database.Core;
-using Shortpad.UserControls;
 using System.Windows.Input;
 using System.Diagnostics;
 using Shortpad.Managers;
