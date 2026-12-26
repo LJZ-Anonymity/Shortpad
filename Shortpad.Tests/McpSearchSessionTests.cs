@@ -26,6 +26,12 @@ public sealed class McpSearchSessionTests
         var run = McpServerTool.Create(typeof(ShortpadSearchTools).GetMethod(nameof(tools.Run))!, tools);
         Assert.Equal("shortpad_search", search.ProtocolTool.Name);
         Assert.Equal("shortpad_run", run.ProtocolTool.Name);
+        Assert.Contains("短关键词", search.ProtocolTool.Description);
+        Assert.Contains("无需重复搜索", run.ProtocolTool.Description);
+        Assert.Contains("仍有效", run.ProtocolTool.InputSchema.GetProperty("properties").GetProperty("actionId").GetProperty("description").GetString());
+        Assert.Contains("权限", search.ProtocolTool.Description);
+        Assert.Contains("短关键词", search.ProtocolTool.InputSchema.GetProperty("properties").GetProperty("query").GetProperty("description").GetString());
+        Assert.Contains("triggered", run.ProtocolTool.Description);
         Assert.NotNull(search.ProtocolTool.OutputSchema);
         Assert.NotNull(run.ProtocolTool.OutputSchema);
         Assert.Equal("id", Assert.Single(tools.Search("test").Items).ActionId);

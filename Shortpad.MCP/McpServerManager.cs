@@ -106,8 +106,8 @@ namespace Shortpad.Mcp
                         .AddMcpServer(serverOptions =>
                         {
                             serverOptions.ServerInstructions =
-                                "先用 shortpad_search 搜索允许执行的动作，再用 shortpad_run 传入选定结果的 actionId。" +
-                                "搜索不会执行动作。triggered 表示已触发。";
+                                "没有有效 ID 时，用 shortpad_search 搜索短关键词，如“浏览器”。支持标题子串、英文首字母和多关键词。" +
+                                "无结果可换短词或同义名称重试，也可能受权限限制。搜索只读；仍有效且匹配目标的原始 actionId 可直接交给 shortpad_run，动作修改、删除、权限变更、ID 过期或服务重启后需重新搜索并确认授权。勿猜 ID 或绕过权限；triggered 仅表示已触发。";
                         })
                         .WithHttpTransport(transportOptions =>
                         {
