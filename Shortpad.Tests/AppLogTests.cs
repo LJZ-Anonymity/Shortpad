@@ -60,6 +60,36 @@ public class AppLogTests
     }
 
     [Fact]
+    public void Write_RecreatesMissingLogDirectory()
+    {
+        string root = Path.GetFullPath(AppPathHelper.AppDataRoot);
+        string expectedRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "shortpad-tests-root"));
+        Assert.True(string.Equals(expectedRoot, root, StringComparison.OrdinalIgnoreCase));
+
+        AppLog.Info("before directory removal");
+        Assert.True(File.Exists(LogFile));
+
+        string logDirectory = Path.Combine(root, "logs");
+        string savedDirectory = Path.Combine(root, $"logs-saved-{Guid.NewGuid():N}");
+        string recoveredDirectory = Path.Combine(root, $"logs-recovered-{Guid.NewGuid():N}");
+        Directory.Move(logDirectory, savedDirectory);
+        try
+        {
+            Assert.False(Directory.Exists(logDirectory));
+
+            AppLog.Info("after directory removal");
+
+            Assert.Contains("after directory removal", File.ReadAllText(LogFile));
+        }
+        finally
+        {
+            if (Directory.Exists(logDirectory))
+                Directory.Move(logDirectory, recoveredDirectory);
+            Directory.Move(savedDirectory, logDirectory);
+        }
+    }
+
+    [Fact]
     public void LogDirectory_IsUnderAppDataRoot()
     {
         AppLog.Info("路径检查");

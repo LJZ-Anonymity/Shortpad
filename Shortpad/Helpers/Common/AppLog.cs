@@ -13,19 +13,15 @@ namespace Shortpad.Helpers.Common
         private const int MaxArchivedFiles = 3;
 
         private static readonly object _lock = new();
-        private static string _logFile = "";
-        private static bool _initialized;
 
         public static void Init()
         {
-            if (_initialized) return;
-
             try
             {
-                string dir = Path.Combine(AppPathHelper.AppDataRoot, "logs");
-                Directory.CreateDirectory(dir);
-                _logFile = Path.Combine(dir, "Shortpad.log");
-                _initialized = true;
+                lock (_lock)
+                {
+                    EnsureLogFileLocked();
+                }
             }
             catch
             {
@@ -59,8 +55,6 @@ namespace Shortpad.Helpers.Common
 
         private static void Write(string level, string message)
         {
-            if (!_initialized) Init();
-            if (string.IsNullOrEmpty(_logFile)) return;
 
             string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] {message}\n";
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(line);
@@ -69,12 +63,13 @@ namespace Shortpad.Helpers.Common
             {
                 lock (_lock)
                 {
+                    string logFile = EnsureLogFileLocked();
                     long currentSize = 0;
-                    try { currentSize = new FileInfo(_logFile).Length; } catch { }
+                    try { currentSize = new FileInfo(logFile).Length; } catch { }
 
-                    if (currentSize + bytes.Length > MaxFileSizeBytes) RotateLocked();
+                    if (currentSize + bytes.Length > MaxFileSizeBytes) RotateLocked(logFile);
 
-                    using var fs = new FileStream(_logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                    using var fs = new FileStream(logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
                     fs.Write(bytes, 0, bytes.Length);
                 }
             }
@@ -84,21 +79,28 @@ namespace Shortpad.Helpers.Common
             }
         }
 
-        private static void RotateLocked()
+        private static string EnsureLogFileLocked()
+        {
+            string dir = Path.Combine(AppPathHelper.AppDataRoot, "logs");
+            Directory.CreateDirectory(dir);
+            return Path.Combine(dir, "Shortpad.log");
+        }
+
+        private static void RotateLocked(string logFile)
         {
             try
             {
-                string oldest = ArchivePath(MaxArchivedFiles);
+                string oldest = ArchivePath(logFile, MaxArchivedFiles);
                 if (File.Exists(oldest)) File.Delete(oldest);
 
                 for (int i = MaxArchivedFiles - 1; i >= 1; i--)
                 {
-                    string from = ArchivePath(i);
-                    string to = ArchivePath(i + 1);
+                    string from = ArchivePath(logFile, i);
+                    string to = ArchivePath(logFile, i + 1);
                     if (File.Exists(from)) File.Move(from, to, overwrite: true);
                 }
 
-                if (File.Exists(_logFile)) File.Move(_logFile, ArchivePath(1), overwrite: true);
+                if (File.Exists(logFile)) File.Move(logFile, ArchivePath(logFile, 1), overwrite: true);
             }
             catch
             {
@@ -106,6 +108,6 @@ namespace Shortpad.Helpers.Common
             }
         }
 
-        private static string ArchivePath(int index) => $"{_logFile}.{index}";
+        private static string ArchivePath(string logFile, int index) => $"{logFile}.{index}";
     }
 }
