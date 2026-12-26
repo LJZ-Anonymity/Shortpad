@@ -18,6 +18,24 @@ public interface ISearchProvider<T>
 public static class SearchMatcher
 {
     private static readonly ConcurrentDictionary<string, (string Full, string Initials)> PinyinCache = new(StringComparer.Ordinal);
+    private static readonly Queue<string> PinyinOrder = new();
+    private static readonly object PinyinGate = new();
+    private const int PinyinCacheLimit = 4096;
+
+    private static (string Full, string Initials) GetPinyin(string title)
+    {
+        if (PinyinCache.TryGetValue(title, out var cached)) return cached;
+        var value = (WordsHelper.GetPinyin(title, false), WordsHelper.GetFirstPinyin(title));
+        lock (PinyinGate)
+        {
+            if (PinyinCache.TryGetValue(title, out cached)) return cached;
+            PinyinCache[title] = value;
+            PinyinOrder.Enqueue(title);
+            while (PinyinOrder.Count > PinyinCacheLimit)
+                PinyinCache.TryRemove(PinyinOrder.Dequeue(), out _);
+        }
+        return value;
+    }
     // Lower scores rank first. Aliases can contain independently supplied initials or transliterations.
     public static int? Score(string title, string query, IReadOnlyList<string>? aliases = null)
     {
@@ -28,9 +46,7 @@ public static class SearchMatcher
         string latin = query.Replace(" ", string.Empty);
         if (latin.Length > 0 && latin.All(char.IsAsciiLetter) && title.Any(c => c is >= '㐀' and <= '鿿'))
         {
-            if (PinyinCache.Count > 4096) PinyinCache.Clear();
-            var pinyin = PinyinCache.GetOrAdd(title, t =>
-                (WordsHelper.GetPinyin(t, false), WordsHelper.GetFirstPinyin(t)));
+            var pinyin = GetPinyin(title);
             int? full = Match(pinyin.Full, latin);
             int? initials = Match(pinyin.Initials, latin);
             if (full.HasValue && (best == null || full.Value + 10 < best)) best = full.Value + 10;
@@ -52,11 +68,14 @@ public static class SearchMatcher
         if (words.Length > 1 && words.All(w => title.Contains(w, StringComparison.OrdinalIgnoreCase))) return 3;
         if (query.Length < 2) return null;
         int position = 0, gaps = 0, previous = -1;
+        Span<char> needle = stackalloc char[1];
         foreach (char c in query)
         {
             if (char.IsWhiteSpace(c)) continue;
-            int found = title.IndexOf(c.ToString(), position, StringComparison.OrdinalIgnoreCase);
-            if (found < 0) return null;
+            needle[0] = c;
+            int offset = title.AsSpan(position).IndexOf(needle, StringComparison.OrdinalIgnoreCase);
+            if (offset < 0) return null;
+            int found = position + offset;
             if (previous >= 0) gaps += found - previous - 1;
             previous = found;
             position = found + 1;
