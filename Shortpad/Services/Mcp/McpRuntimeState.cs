@@ -62,6 +62,10 @@ namespace Shortpad.Services.Mcp;
             !IsExcluded(data.ActionUid) && (type != ActionType.LoadPlugin ||
                 HasGrant(data.ActionUid, McpActionConsent.Fingerprint(data)));
 
+        internal static bool IsAllowed(ButtonData data, McpVerifiedPlugin? plugin) => data.ActionType is { } type &&
+            McpActionConsent.IsSupported(type) && IsAllowed(type) && !IsExcluded(data.ActionUid) &&
+            (type != ActionType.LoadPlugin || HasGrant(data.ActionUid, McpActionConsent.Fingerprint(data, plugin)));
+
         public static ObservableCollection<McpCallLogItem> RecentCallLogs { get; } = new();
 
         public static void SetAllowed(IEnumerable<ActionType> allowed)

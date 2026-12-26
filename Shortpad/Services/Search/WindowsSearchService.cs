@@ -87,6 +87,7 @@ internal sealed class WindowsSearchService
     }
 
     internal bool HasWarmActions => Actions.IsReady;
+    internal static List<(ButtonData Data, string TableName)> GetActionSnapshot(CancellationToken token) => Actions.Get(token);
     internal static void InvalidateActions() => Actions.Invalidate();
     internal static Task WarmActionsAsync() => Task.Run(() => Actions.Get(CancellationToken.None));
 

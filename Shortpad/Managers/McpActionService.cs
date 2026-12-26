@@ -20,6 +20,7 @@ namespace Shortpad.Managers
         private readonly McpSearchSession _session;
         private readonly McpExternalSearchSession? _external;
         private readonly Func<ButtonData, McpVerifiedPlugin?> _describePlugin;
+        private readonly Func<ButtonData, McpVerifiedPlugin?, bool>? _verifiedGrant;
         private readonly Func<McpVerifiedPlugin, Func<bool>, Task<bool>>? _verifiedDispatch;
 
         private static readonly char[] WordSeparators = { ' ', '\t', '-', '_', '.', '(', ')', '[', ']', '+', '/', '\\' };
@@ -31,7 +32,8 @@ namespace Shortpad.Managers
             Func<ButtonData, string, CancellationToken, Task>? dispatch = null,
             McpExternalSearchSession? external = null,
             Func<ButtonData, McpVerifiedPlugin?>? describePlugin = null,
-            Func<McpVerifiedPlugin, Func<bool>, Task<bool>>? verifiedDispatch = null)
+            Func<McpVerifiedPlugin, Func<bool>, Task<bool>>? verifiedDispatch = null,
+            Func<ButtonData, McpVerifiedPlugin?, bool>? verifiedGrant = null)
         {
             _isActionAllowed = isActionAllowed;
             _isActionGranted = isActionGranted ?? (_ => false);
@@ -39,12 +41,22 @@ namespace Shortpad.Managers
             _external = external;
             _describePlugin = describePlugin ?? McpPluginVerification.Describe;
             _verifiedDispatch = verifiedDispatch;
+            _verifiedGrant = verifiedGrant;
             _onCallLogged = onCallLogged;
             _session = new McpSearchSession(
                 () => _db.GetAllButtons().Where(x => x.Data.ActionType.HasValue)
                     .Select(x => Snapshot(x.Data, x.TableName)).ToArray(),
                 (id, table) => ReadSnapshot(id, table),
-                ExecuteSnapshot);
+                ExecuteSnapshot, searchList: SearchSnapshots);
+        }
+
+        private IReadOnlyList<McpActionSnapshot> SearchSnapshots(string query)
+        {
+            // Filter names and disabled types before hashing actions or opening plugin binaries.
+            return Shortpad.Services.Search.WindowsSearchService.GetActionSnapshot(CancellationToken.None)
+                .Where(x => x.Data.ActionType is { } type && Allowed(type) &&
+                    McpSearchSession.MatchScore(x.Data.Title ?? "", query) >= 0)
+                .Select(x => Snapshot(x.Data, x.TableName)).Where(x => x.Allowed).ToArray();
         }
 
         private bool Allowed(ActionType type) => (type == ActionType.LoadPlugin ? McpRequestOrigin.IsLoopback : !IsBlockedActionType(type)) &&
@@ -63,7 +75,8 @@ namespace Shortpad.Managers
             });
             return new(new ActionInfo(data.ButtonID, data.Title, table, type),
                 Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) &&
-                (type != ActionType.LoadPlugin || !string.IsNullOrEmpty(pluginGrant)) && _isActionGranted(data), data.Description);
+                (type != ActionType.LoadPlugin || !string.IsNullOrEmpty(pluginGrant)) &&
+                (type == ActionType.LoadPlugin && _verifiedGrant != null ? _verifiedGrant(data, plugin) : _isActionGranted(data)), data.Description);
         }
 
         private McpActionSnapshot? ReadSnapshot(int id, string table)

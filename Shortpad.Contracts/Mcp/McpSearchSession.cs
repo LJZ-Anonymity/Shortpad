@@ -9,7 +9,8 @@ public sealed class McpSearchSession(
     Func<IReadOnlyList<McpActionSnapshot>> list,
     Func<int, string, McpActionSnapshot?> read,
     Func<McpActionSnapshot, CancellationToken, Task<McpCommandResult>> execute,
-    Func<long>? clock = null) : IMcpSearchSession
+    Func<long>? clock = null,
+    Func<string, IReadOnlyList<McpActionSnapshot>>? searchList = null) : IMcpSearchSession
 {
     private readonly Dictionary<string, (McpActionSnapshot Snapshot, long Expires)> handles = new();
     private readonly object gate = new();
@@ -29,7 +30,7 @@ public sealed class McpSearchSession(
     {
         if (string.IsNullOrWhiteSpace(query)) return Array.Empty<McpSearchItem>();
         query = query.Trim();
-        var matches = list().Where(s => s.Allowed)
+        var matches = (searchList?.Invoke(query) ?? list()).Where(s => s.Allowed)
             .Select(s => (Snapshot: s, Score: MatchScore(s.Info.Name, query)))
             .Where(x => x.Score >= 0).OrderBy(x => x.Score)
             .ThenBy(x => x.Snapshot.Info.Name, StringComparer.OrdinalIgnoreCase)

@@ -59,6 +59,17 @@ public sealed class McpSearchSessionTests
     }
 
     [Fact]
+    public void SearchUsesQueryAwareSnapshotSource()
+    {
+        string? requested = null;
+        var session = new McpSearchSession(() => throw new Exception("Unfiltered source must not run"),
+            (_, _) => null, (_, _) => throw new Exception("Search must not execute"),
+            searchList: query => { requested = query; return [Item(1, "Browser")]; });
+        Assert.Single(session.Search(" Browser "));
+        Assert.Equal("Browser", requested);
+    }
+
+    [Fact]
     public void SearchRanksLimitsAndSeparatesDuplicateNames()
     {
         var items = new[] { Item(3, "Open GitHub"), Item(2, "GitHub"), Item(1, "GitHub"), Item(4, "GitHub secret", false) };

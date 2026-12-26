@@ -211,6 +211,7 @@ namespace Shortpad
                 var service = new McpActionService(
                     isActionAllowed: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
                     isActionGranted: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
+                    verifiedGrant: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
                     external: new Shortpad.Services.Mcp.McpExternalSearchSession(() => McpRequestOrigin.IsLoopback,
                         Shortpad.Services.Mcp.McpWindowsTargets.IsEnabled, Shortpad.Services.Mcp.McpWindowsTargets.List,
                         Shortpad.Services.Mcp.McpWindowsTargets.Read, Shortpad.Services.Mcp.McpWindowsTargets.Authorized,
