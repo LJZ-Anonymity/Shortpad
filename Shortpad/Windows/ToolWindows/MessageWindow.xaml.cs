@@ -12,21 +12,32 @@ namespace Shortpad.Windows.ToolWindows
         /// </summary>
         /// <param name="tytle"> 标题 </param>
         /// <param name="message"> 消息内容 </param>
-        public MessageWindow(string tytle, string message)
+        public MessageWindow(string tytle, string message, bool startupSafe = false)
         {
             InitializeComponent();
-            AppThemeHelper.AttachWindow(this);
+            if (startupSafe)
+            {
+                // 启动早期使用独立主题字典，避免初始化依赖数据库的 AppStateManager。
+                string theme = ThemePreference.IsStartupDarkMode() ? "DarkTheme" : "LightTheme";
+                Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri($"/Shortpad.UI;component/Themes/{theme}.xaml", UriKind.Relative)
+                });
+            }
+            else AppThemeHelper.AttachWindow(this);
             TitileTextBlock.Text = tytle; // 设置标题
             MessageTextBlock.Text = message; // 设置消息
-            if (tytle == "Shortpad")
-                MessageTextBlock.Margin = new Thickness(60, 68, 0, 0); // 调整消息内容的位置
         }
 
         // 点击按钮关闭窗口
         private void Button_Click(object sender, RoutedEventArgs e) => Close();
 
         // 允许拖动窗口
-        private void Grid_MouseDown(object sender, MouseButtonEventArgs e) => DragMove();
+        private void Grid_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
+                DragMove();
+        }
 
         protected override void OnClosed(EventArgs e)
         {

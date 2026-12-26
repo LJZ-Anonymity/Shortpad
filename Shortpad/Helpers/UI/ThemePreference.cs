@@ -14,6 +14,19 @@ internal static class ThemePreference
     private static string FilePath => Path.Combine(AppPathHelper.AppDataRoot, "theme-mode.txt");
     internal static ThemePreferenceMode Mode { get; private set; } = ThemePreferenceMode.Dark;
 
+    // 单实例提示发生在数据库和 AppStateManager 初始化之前。
+    internal static bool IsStartupDarkMode()
+    {
+        var mode = ThemePreferenceMode.Dark;
+        try
+        {
+            if (File.Exists(FilePath) && Enum.TryParse<ThemePreferenceMode>(File.ReadAllText(FilePath).Trim(), out var saved) && Enum.IsDefined(saved))
+                mode = saved;
+        }
+        catch (Exception ex) { AppLog.Error("读取启动主题模式失败", ex); }
+        return mode == ThemePreferenceMode.Dark || mode == ThemePreferenceMode.System && !SystemUsesLightTheme();
+    }
+
     internal static void Initialize()
     {
         try

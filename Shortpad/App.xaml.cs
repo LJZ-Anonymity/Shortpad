@@ -135,8 +135,7 @@ namespace Shortpad
             {
                 InitializeAppDirectories(); // 初始化应用程序目录
 
-                // 单实例检测必须最先执行，且不能用任何依赖主题或数据库的 UI：
-                // 否则第二个实例会在提示"已在运行"之前就去跑数据库升级。
+                // 单实例检测先于数据库升级，避免第二个实例修改正在使用的数据库。
                 if (!EnsureSingleInstance(importPath, autoRun)) return;
 
                 // 配置导入在单实例检查之后、数据库升级之前应用；
@@ -277,13 +276,21 @@ namespace Shortpad
                 return false;
             }
 
-            // 用系统消息框而不是 MessageWindow：后者会触发主题与数据库初始化，
-            // 在数据库异常时反而掩盖真正的问题。
-            MessageBox.Show(
-                "Shortpad 已经在运行，不能启动多个实例。",
-                "Shortpad",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            try
+            {
+                var messageWindow = new MessageWindow("Shortpad", "Shortpad已经在运行，不能启动多个实例！", startupSafe: true)
+                {
+                    ShowInTaskbar = true
+                };
+                messageWindow.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                // 主题初始化失败时仍能显示单实例提示。
+                AppLog.Error("显示单实例提示窗口失败", ex);
+                MessageBox.Show("Shortpad 已经在运行，不能启动多个实例。", "Shortpad",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
 
             Environment.Exit(0);
             return false;
