@@ -6,12 +6,64 @@ using Path = System.Windows.Shapes.Path;
 using System.Windows.Threading;
 using Shortpad.Helpers.UI;
 using Shortpad.Windows.ToolWindows;
+using Shortpad.Windows.MainWindows;
+using Shortpad.Views.Settings;
+using Shortpad.Helpers.Platform;
+using System.Reflection;
 using Xunit;
 
 namespace Shortpad.Tests.UI;
 
 public sealed class SettingsControlLayoutTests
 {
+    [Fact]
+    public void BlacklistButtonsRemainAdjacentOnActualSettingsPage()
+    {
+        Assert.StartsWith(System.IO.Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        WpfTestHost.Run(() =>
+        {
+            var window = new SettingWindow { Width = 863, Height = 600, Opacity = 0,
+                ShowActivated = false, ShowInTaskbar = false };
+            var frame = new DispatcherFrame();
+            Exception? failure = null;
+            async void Check()
+            {
+                try
+                {
+                    window.Show();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    typeof(SettingWindow).GetMethod("Navigate", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(window, [SettingsPageId.Blacklist, false, true]);
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    var host = (ContentControl)window.FindName("PageHost");
+                    var page = Assert.IsType<BlacklistControl>(host.Content);
+                    var add = (Button)page.FindName("BlacklistAddButton");
+                    var unknown = (Button)page.FindName("UnknownProcessButton");
+                    var directory = (Button)page.FindName("AddDirectoryButton");
+                    // Also cover the state in which the unknown-process rule already exists.
+                    foreach (var visibility in new[] { Visibility.Visible, Visibility.Collapsed })
+                    {
+                        unknown.Visibility = visibility;
+                        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                        var previous = visibility == Visibility.Visible ? unknown : add;
+                        var start = directory.TranslatePoint(new Point(), page);
+                        var end = previous.TranslatePoint(new Point(previous.ActualWidth, 0), page);
+                        Assert.True(start.X - end.X is >= 0 and <= 9,
+                            $"gap={start.X - end.X}, visibility={visibility}, previous={previous.Name} " +
+                            $"width={previous.Width}/{previous.ActualWidth}, end={end}, start={start}, " +
+                            $"directoryWidth={directory.Width}/{directory.ActualWidth}, page={page.ActualWidth}");
+                        Assert.InRange(Math.Abs(start.Y - end.Y), 0, 1);
+                    }
+                }
+                catch (Exception ex) { failure = ex; }
+                finally { window.Close(); frame.Continue = false; }
+            }
+            Dispatcher.CurrentDispatcher.BeginInvoke((Action)Check);
+            Dispatcher.PushFrame(frame);
+            if (failure != null) throw new Exception("Blacklist button layout failed", failure);
+        });
+    }
+
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

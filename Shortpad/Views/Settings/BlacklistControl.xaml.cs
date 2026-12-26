@@ -142,7 +142,6 @@ namespace Shortpad.Views.Settings
         private void SetUnknownButtonAdded(bool added)
         {
             UnknownProcessButton.Visibility = added ? Visibility.Collapsed : Visibility.Visible;
-            AddDirectoryButton.Margin = added ? new Thickness(295, 199, 0, 0) : new Thickness(409, 199, 0, 0);
         }
 
         private static string GetDisplayText(BlacklistRule rule)

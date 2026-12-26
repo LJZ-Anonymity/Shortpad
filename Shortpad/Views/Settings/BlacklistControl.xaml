@@ -136,7 +136,10 @@
                         </Grid>
                     </Button>
                     <Button x:Name="BlacklistAddButton" Content="添加..." Style="{StaticResource SettingsButton}" ToolTip="增加特殊的应用" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="57" Height="27" Click="BlacklistAddButton_Click"/>
-                    <Popup x:Name="AddBlacklistAppsPop" PopupAnimation="Fade" PlacementTarget="{Binding ElementName=BlacklistAddButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False" Margin="198,412,197,411">
+                    <Button x:Name="UnknownProcessButton" Content="无法识别的应用" Style="{StaticResource SettingsButton}" ToolTip="无法识别的应用统一使用unknown-proc.exe表示。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="112" Height="27" Click="UnknownProcessButton_Click"/>
+                    <Button x:Name="AddDirectoryButton" Content="添加目录" Style="{StaticResource SettingsButton}" ToolTip="目录中所有程序都加入黑名单" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="62" Height="27" Click="AddDirectoryButton_Click"/>
+                    </WrapPanel>
+                    <Popup x:Name="AddBlacklistAppsPop" PopupAnimation="Fade" PlacementTarget="{Binding ElementName=BlacklistAddButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
                         <Grid>
                             <Rectangle Fill="{DynamicResource WindowBackgroundBrush}" Margin="5,7">
                                 <Rectangle.Effect>
@@ -148,9 +151,6 @@
                             </Border>
                         </Grid>
                     </Popup>
-                    <Button x:Name="UnknownProcessButton" Content="无法识别的应用" Style="{StaticResource SettingsButton}" ToolTip="无法识别的应用统一使用unknown-proc.exe表示。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="112" Height="27" Click="UnknownProcessButton_Click"/>
-                    <Button x:Name="AddDirectoryButton" Content="添加目录" Style="{StaticResource SettingsButton}" ToolTip="目录中所有程序都加入黑名单" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="62" Height="27" Click="AddDirectoryButton_Click"/>
-                    </WrapPanel>
                 </StackPanel>
             </GroupBox>
             <!-- 全屏状态禁用Shortpad -->
