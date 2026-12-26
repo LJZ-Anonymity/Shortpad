@@ -141,6 +141,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (OpenFilesEnabled) set.Add(ActionType.OpenFiles);
             if (OpenUwpAppEnabled) set.Add(ActionType.OpenUwpApp);
             if (OpenUriEnabled) set.Add(ActionType.OpenUri);
+            if (LoadPluginEnabled) set.Add(ActionType.LoadPlugin);
             McpRuntimeState.SetAllowed(set);
         }
 
@@ -161,6 +162,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 _openFilesEnabled = allowedSet.Contains(ActionType.OpenFiles);
                 _openUwpAppEnabled = allowedSet.Contains(ActionType.OpenUwpApp);
                 _openUriEnabled = allowedSet.Contains(ActionType.OpenUri);
+                _loadPluginEnabled = allowedSet.Contains(ActionType.LoadPlugin);
 
                 OnPropertyChanged(nameof(IsEnabled));
                 OnPropertyChanged(nameof(Port));
@@ -172,6 +174,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 OnPropertyChanged(nameof(OpenFilesEnabled));
                 OnPropertyChanged(nameof(OpenUwpAppEnabled));
                 OnPropertyChanged(nameof(OpenUriEnabled));
+                OnPropertyChanged(nameof(LoadPluginEnabled));
 
                 // 数据库加载后把权限一次性写入运行时快照
                 SyncPermissionsToRuntime();
@@ -192,6 +195,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (OpenFilesEnabled) allowedActionTypes.Add(ActionType.OpenFiles);
             if (OpenUwpAppEnabled) allowedActionTypes.Add(ActionType.OpenUwpApp);
             if (OpenUriEnabled) allowedActionTypes.Add(ActionType.OpenUri);
+            if (LoadPluginEnabled) allowedActionTypes.Add(ActionType.LoadPlugin);
 
             return new McpSettingsRecord
             {
@@ -363,6 +367,12 @@ namespace Shortpad.Views.Settings.Integration.Mcp
         }
 
         private bool _openUriEnabled;
+        private bool _loadPluginEnabled;
+        public bool LoadPluginEnabled
+        {
+            get => _loadPluginEnabled;
+            set { if (SetProperty(ref _loadPluginEnabled, value)) OnPermissionChanged(); }
+        }
         public bool OpenUriEnabled
         {
             get => _openUriEnabled;
@@ -393,6 +403,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 if (OpenFilesEnabled) set.Add(ActionType.OpenFiles);
                 if (OpenUwpAppEnabled) set.Add(ActionType.OpenUwpApp);
                 if (OpenUriEnabled) set.Add(ActionType.OpenUri);
+                if (LoadPluginEnabled) set.Add(ActionType.LoadPlugin);
 
                 record.AllowedActionTypes = set;
                 McpSettingsRepository.SaveSettings(record);
@@ -756,12 +767,14 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             _openFilesEnabled = false;
             _openUwpAppEnabled = false;
             _openUriEnabled = false;
+            _loadPluginEnabled = false;
 
             OnPropertyChanged(nameof(OpenFileEnabled));
             OnPropertyChanged(nameof(OpenWebsiteEnabled));
             OnPropertyChanged(nameof(OpenFilesEnabled));
             OnPropertyChanged(nameof(OpenUwpAppEnabled));
             OnPropertyChanged(nameof(OpenUriEnabled));
+            OnPropertyChanged(nameof(LoadPluginEnabled));
 
             McpRuntimeState.SetGrants(new());
             try { McpConsentRepository.Clear(); }

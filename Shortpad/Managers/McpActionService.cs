@@ -3,6 +3,8 @@ using Shortpad.Contracts.Mcp;
 using Shortpad.Database.Core;
 using Shortpad.Services.Mcp;
 using Shortpad.Search;
+using Shortpad.Mcp;
+using Shortpad.Plugins;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -17,6 +19,8 @@ namespace Shortpad.Managers
         private readonly Func<ButtonData, string, CancellationToken, Task>? _dispatch;
         private readonly McpSearchSession _session;
         private readonly McpExternalSearchSession? _external;
+        private readonly Func<ButtonData, McpVerifiedPlugin?> _describePlugin;
+        private readonly Func<McpVerifiedPlugin, Func<bool>, Task<bool>>? _verifiedDispatch;
 
         private static readonly char[] WordSeparators = { ' ', '\t', '-', '_', '.', '(', ')', '[', ']', '+', '/', '\\' };
 
@@ -25,12 +29,16 @@ namespace Shortpad.Managers
             Action<string, string, string>? onCallLogged = null,
             Func<ButtonData, bool>? isActionGranted = null,
             Func<ButtonData, string, CancellationToken, Task>? dispatch = null,
-            McpExternalSearchSession? external = null)
+            McpExternalSearchSession? external = null,
+            Func<ButtonData, McpVerifiedPlugin?>? describePlugin = null,
+            Func<McpVerifiedPlugin, Func<bool>, Task<bool>>? verifiedDispatch = null)
         {
             _isActionAllowed = isActionAllowed;
             _isActionGranted = isActionGranted ?? (_ => false);
             _dispatch = dispatch;
             _external = external;
+            _describePlugin = describePlugin ?? McpPluginVerification.Describe;
+            _verifiedDispatch = verifiedDispatch;
             _onCallLogged = onCallLogged;
             _session = new McpSearchSession(
                 () => _db.GetAllButtons().Where(x => x.Data.ActionType.HasValue)
@@ -39,20 +47,23 @@ namespace Shortpad.Managers
                 ExecuteSnapshot);
         }
 
-        private bool Allowed(ActionType type) => !IsBlockedActionType(type) &&
+        private bool Allowed(ActionType type) => (type == ActionType.LoadPlugin ? McpRequestOrigin.IsLoopback : !IsBlockedActionType(type)) &&
             (_isActionAllowed?.Invoke(type) ?? false);
 
         private McpActionSnapshot Snapshot(ButtonData data, string table)
         {
             var type = data.ActionType!.Value;
+            var plugin = type == ActionType.LoadPlugin && Allowed(type) ? _describePlugin(data) : null;
+            string? pluginGrant = type == ActionType.LoadPlugin ? McpActionConsent.Fingerprint(data, plugin) : null;
             // Usage counters change on execution and are not part of action identity.
             var bytes = JsonSerializer.SerializeToUtf8Bytes(new
             {
                 data.ActionUid, data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1,
-                data.Data2, data.Data3, data.Description, data.CreateTime, data.LatestEditTime, type, table
+                data.Data2, data.Data3, data.Description, data.CreateTime, data.LatestEditTime, type, table, pluginGrant
             });
             return new(new ActionInfo(data.ButtonID, data.Title, table, type),
-                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) && _isActionGranted(data), data.Description);
+                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) &&
+                (type != ActionType.LoadPlugin || !string.IsNullOrEmpty(pluginGrant)) && _isActionGranted(data), data.Description);
         }
 
         private McpActionSnapshot? ReadSnapshot(int id, string table)
@@ -73,7 +84,21 @@ namespace Shortpad.Managers
             if (current.Fingerprint != expected.Fingerprint) return new("failed", "stale", "动作已更改。");
             if (!current.Allowed) return new("failed", "forbidden", "动作未获准执行。");
             ct.ThrowIfCancellationRequested();
-            if (_dispatch != null) await _dispatch(data, info.TableName, ct);
+            if (data.ActionType == ActionType.LoadPlugin)
+            {
+                var plugin = _describePlugin(data);
+                if (plugin is null) return new("failed", "forbidden", "插件无法验证。");
+                bool Authorized()
+                {
+                    var latest = ReadSnapshot(info.ButtonId, info.TableName);
+                    return latest is not null && latest.Allowed && latest.Fingerprint == expected.Fingerprint;
+                }
+                bool ok = _verifiedDispatch is not null
+                    ? await _verifiedDispatch(plugin, Authorized)
+                    : await Task.Run(() => ActionManager.SharedModuleLoader.LoadVerifiedModule(plugin.Path, plugin.Hash, plugin.Id, Authorized), ct);
+                if (!ok) return new("failed", "forbidden", "插件未触发或授权已变化。");
+            }
+            else if (_dispatch != null) await _dispatch(data, info.TableName, ct);
             else await new ActionManager().DoActionAsync(data, info.TableName);
             _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
             return new("triggered", "ok", "已触发动作。");
@@ -91,7 +116,7 @@ namespace Shortpad.Managers
                 string fingerprint = McpActionConsent.Fingerprint(data);
                 return new McpConsentItem(data.ActionUid, fingerprint, data.Title, data.ActionType!.Value,
                     McpRuntimeState.HasGrant(data.ActionUid, fingerprint));
-            }).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            }).Where(x => !string.IsNullOrEmpty(x.Fingerprint)).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
 
         public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8)

@@ -78,8 +78,9 @@ public sealed class McpSearchSession(
         try
         {
             var current = read(entry.Snapshot.Info.ButtonId, entry.Snapshot.Info.TableName);
-            if (current is null || current.Fingerprint != entry.Snapshot.Fingerprint ||
-                current.Info != entry.Snapshot.Info)
+            if (current is null)
+                return new("failed", "stale", "动作已删除或更改，请重新搜索。");
+            if (current.Fingerprint != entry.Snapshot.Fingerprint || current.Info != entry.Snapshot.Info)
                 return new("failed", "stale", "动作已删除或更改，请重新搜索。");
             if (!current.Allowed) return new("failed", "forbidden", "动作当前未获准执行。");
             cancellationToken.ThrowIfCancellationRequested();

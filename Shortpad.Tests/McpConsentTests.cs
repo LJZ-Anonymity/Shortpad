@@ -6,6 +6,8 @@ using Shortpad.Services.Mcp;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
 using Shortpad.Helpers.Platform;
+using Shortpad.Mcp;
+using System.Net;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -13,6 +15,54 @@ namespace Shortpad.Tests;
 [Collection(SharedDatabaseCollection.Name)]
 public sealed class McpConsentTests
 {
+    [Fact]
+    public async Task VerifiedPluginRequiresLocalTypeGrantAndUnchangedPackage()
+    {
+        Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        using var db = new ButtonDatabase();
+        string table = "pluginverifytest_" + Guid.NewGuid().ToString("N");
+        db.CreateButtonTable(table);
+        try
+        {
+            string title = "测试插件" + Guid.NewGuid().ToString("N");
+            using (var connection = db.OpenConnection())
+            using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, ActionType, Location) VALUES (1, @title, 'LoadPlugin', 'fake.dll')", connection))
+            { cmd.Parameters.AddWithValue("@title", title); cmd.ExecuteNonQuery(); }
+            var data = db.GetButtonDataByID(1, table);
+            bool type = false, grant = false;
+            int calls = 0;
+            McpVerifiedPlugin? package = new("fake.dll", "com.shortpad.tests.verified", new string('A', 64));
+            var original = package;
+            var service = new McpActionService(_ => type, isActionGranted: d => grant &&
+                    McpActionConsent.Fingerprint(d, package) == McpActionConsent.Fingerprint(data, original),
+                describePlugin: _ => package,
+                verifiedDispatch: (_, authorized) => { if (!authorized()) return Task.FromResult(false); calls++; return Task.FromResult(true); });
+            using (McpRequestOrigin.Enter(IPAddress.Loopback))
+            {
+                Assert.Empty(service.Search(title));
+                type = true;
+                Assert.Empty(service.Search(title));
+                grant = true;
+                string id = Assert.Single(service.Search(title)).ActionId;
+                using (McpRequestOrigin.Enter(IPAddress.Parse("192.0.2.1")))
+                {
+                    Assert.Empty(service.Search(title));
+                    Assert.Equal("stale", (await service.Run(id, default)).Code);
+                }
+                package = original with { Hash = new string('B', 64) };
+                Assert.Equal("stale", (await service.Run(id, default)).Code);
+                package = null;
+                Assert.Equal("stale", (await service.Run(id, default)).Code);
+                package = original;
+                grant = false;
+                Assert.Equal("forbidden", (await service.Run(id, default)).Code);
+                grant = true;
+                Assert.Equal("triggered", (await service.Run(id, default)).Status);
+                Assert.Equal(1, calls);
+            }
+        }
+        finally { db.DeleteButtonTable(table); }
+    }
     [Fact]
     public async Task RealActionService_RequiresCurrentIndividualConsent()
     {
@@ -74,7 +124,7 @@ public sealed class McpConsentTests
                 dispatch: (_, _, _) => { dispatched++; return Task.CompletedTask; });
             Assert.True(McpActionService.IsBlockedActionType(ActionType.LoadPlugin));
             Assert.True(McpActionService.IsBlockedActionType(ActionType.OpenActionPage));
-            Assert.False(McpActionConsent.IsSupported(ActionType.LoadPlugin));
+            Assert.True(McpActionConsent.IsSupported(ActionType.LoadPlugin));
             Assert.Empty(service.Search(title));
             Assert.Equal("invalid_id", (await service.Run("fabricated", default)).Code);
             Assert.Equal(0, dispatched);

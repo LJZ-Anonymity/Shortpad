@@ -144,7 +144,9 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (_viewModel == null || sender is not CheckBox box ||
                 box.DataContext is not Shortpad.Services.Mcp.McpConsentItem item) return;
             bool enable = box.IsChecked == true;
-            if (enable && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"允许 AI 触发“{item.Name}”吗？", "确认单动作授权",
+            string risk = item.Type == Shortpad.Contracts.Models.ActionType.LoadPlugin && item.Fingerprint.Split('|') is { Length: 4 } parts
+                ? $"\n插件 {parts[1]}\nSHA-256 {parts[2]}\n插件会以当前用户权限执行本地代码。" : "";
+            if (enable && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"允许 AI 触发“{item.Name}”吗？{risk}", "确认单动作授权",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);

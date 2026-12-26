@@ -66,6 +66,32 @@ namespace Shortpad.Plugins
             }
         }
 
+        // Verified hosts are kept separate from ordinary, unpinned hosts.
+        internal bool LoadVerifiedModule(string modulePath, string hash, string id, Func<bool> authorized)
+        {
+            if (_isShuttingDown || !_lifecycleGate.Wait(GateWaitTimeout)) return false;
+            try
+            {
+                string path = NormalizeHostKey(modulePath);
+                if (_isShuttingDown || !IsPathUnderRoot(path, GetDefaultPluginRoot()) || !authorized()) return false;
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                string actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
+                if (!string.Equals(actual, hash, StringComparison.Ordinal) || !authorized()) return false;
+                string key = path + "|verified|" + hash + "|" + id;
+                var existing = GetHost(key);
+                if (existing is not null && IsHandleAlive(existing))
+                {
+                    if (!authorized()) return false;
+                    ActivateHandle(existing);
+                    return true;
+                }
+                if (existing is not null) DiscardHost(key, existing);
+                StartNewHost(key, path, hash, id, authorized);
+                return true;
+            }
+            finally { _lifecycleGate.Release(); }
+        }
+
         /// <summary>
         /// 卸载单个插件的宿主进程。
         /// - 应用正在退出：交给 UnloadAll 处理，这里直接返回。
@@ -233,14 +259,15 @@ namespace Shortpad.Plugins
         /// moduleKey 是登记表键（完整路径），displayName 仅用于日志 / toast。
         /// 任何一步失败都会清理进程和管道，并撤销登记。
         /// </summary>
-        private void StartNewHost(string moduleKey, string modulePath)
+        private void StartNewHost(string moduleKey, string modulePath, string? hash = null, string? id = null, Func<bool>? authorized = null)
         {
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
             string pluginRoot = GetDefaultPluginRoot();
             string pluginDataRoot = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder);
 
-            Process process = StartHostProcess(hostPath, modulePath, pipeName, pluginRoot, pluginDataRoot);
+            if (authorized is not null && !authorized()) throw new UnauthorizedAccessException("插件授权已撤回。");
+            Process process = StartHostProcess(hostPath, modulePath, pipeName, pluginRoot, pluginDataRoot, hash, id);
             PluginHostHandle? handle = null;
             bool registered = false;
 
@@ -250,7 +277,9 @@ namespace Shortpad.Plugins
                 process.EnableRaisingEvents = true;
 
                 handle = ConnectToHost(pipeName, process, modulePath);
-                RequestMetadata(handle);
+                var metadata = RequestMetadata(handle);
+                if (id is not null && !string.Equals(metadata.Id, id, StringComparison.Ordinal))
+                    throw new UnauthorizedAccessException("插件身份不匹配。");
 
                 if (!TryRegisterHost(moduleKey, handle))
                 {
@@ -258,6 +287,7 @@ namespace Shortpad.Plugins
                 }
                 registered = true;
 
+                if (authorized is not null && !authorized()) throw new UnauthorizedAccessException("插件授权已撤回。");
                 ActivateHandle(handle);
                 handle.Ready = true;
             }
@@ -287,7 +317,7 @@ namespace Shortpad.Plugins
             string modulePath,
             string pipeName,
             string pluginRoot,
-            string pluginDataRoot)
+            string pluginDataRoot, string? hash = null, string? id = null)
         {
             var psi = new ProcessStartInfo
             {
@@ -297,6 +327,13 @@ namespace Shortpad.Plugins
                 CreateNoWindow = false,
                 WorkingDirectory = Path.GetDirectoryName(hostPath) ?? AppContext.BaseDirectory
             };
+
+            if (hash is not null && id is not null)
+            {
+                psi.ArgumentList.Add("--verified-sha256");
+                psi.ArgumentList.Add(hash);
+                psi.ArgumentList.Add(id);
+            }
 
             var process = Process.Start(psi)
                           ?? throw new InvalidOperationException("无法启动插件宿主进程");

@@ -22,8 +22,18 @@ namespace Shortpad.Services.Mcp;
 
         internal static bool HasGrant(string uid, string fingerprint)
         {
-            lock (PermissionLock) return !string.IsNullOrWhiteSpace(uid) &&
+            lock (PermissionLock) return !string.IsNullOrWhiteSpace(uid) && !string.IsNullOrWhiteSpace(fingerprint) &&
                 _grants.TryGetValue(uid, out var allowed) && allowed == fingerprint;
+        }
+
+        internal static string? GetGrantedPluginId(string uid)
+        {
+            lock (PermissionLock)
+            {
+                if (!_grants.TryGetValue(uid, out var value)) return null;
+                var parts = value.Split('|');
+                return parts.Length == 4 && parts[0] == "plugin" ? parts[1] : null;
+            }
         }
 
         internal static bool IsAllowed(ButtonData data) => data.ActionType is { } type &&
