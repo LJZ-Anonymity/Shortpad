@@ -40,14 +40,10 @@ public static class AutoStartHelper
 
         public void Write(string? command)
         {
-#if DEBUG
-            throw new InvalidOperationException("调试版本不写入系统自启动项，请使用正式安装版本。");
-#else
             using var key = Registry.CurrentUser.CreateSubKey(RunPath, writable: true)
                 ?? throw new IOException("无法打开当前用户启动项。");
             if (command == null) key.DeleteValue(ValueName, false);
             else key.SetValue(ValueName, command, RegistryValueKind.String);
-#endif
         }
     }
 
