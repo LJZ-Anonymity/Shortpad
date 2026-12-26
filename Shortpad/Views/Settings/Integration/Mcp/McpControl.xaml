@@ -2,12 +2,14 @@
     x:Class="Shortpad.Views.Settings.Integration.Mcp.McpControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:Shortpad.Views.Settings.Integration.Mcp"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     mc:Ignorable="d" d:DesignHeight="870" d:DesignWidth="982"
     TextElement.Foreground="{DynamicResource TextBrush}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        <local:McpAccessModeConverter x:Key="AccessModeConverter"/>
         <Style x:Key="McpText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
@@ -100,6 +102,34 @@
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource TextBoxBorderFocusBrush}"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.48"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="McpAccessOption" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SettingsButtonBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SettingsButtonBorderBrush}"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Margin" Value="0,0,5,4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Surface" CornerRadius="6" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource SettingsButtonHoverBrush}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource CheckedSceneButtonBrush}"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource TextBoxBorderFocusBrush}"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -250,21 +280,26 @@
                     <Border Style="{StaticResource McpPermissionRow}" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock Text="系统应用与窗口 · 仅本机" Style="{StaticResource McpLabel}"/>
-                            <CheckBox Content="允许搜索系统应用" IsChecked="{Binding ApplicationsAllowed, Mode=TwoWay}" Margin="0,6,0,0"/>
-                            <CheckBox Content="允许启动搜索到的应用" IsChecked="{Binding ApplicationExecutionAllowed, Mode=OneWay}" IsEnabled="{Binding ApplicationsAllowed}" Tag="application" Click="ExternalExecution_Click" Margin="16,5,0,6"/>
-                            <CheckBox Content="允许搜索已打开窗口" IsChecked="{Binding WindowsAllowed, Mode=TwoWay}"/>
-                            <CheckBox Content="允许切换到搜索到的窗口" IsChecked="{Binding WindowExecutionAllowed, Mode=OneWay}" IsEnabled="{Binding WindowsAllowed}" Tag="window" Click="ExternalExecution_Click" Margin="16,5,0,0"/>
-                            <TextBlock Text="搜索与执行分别授权。窗口只切换焦点，不读取内容；执行前重新验证目标。" Style="{StaticResource McpCaption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <TextBlock Text="系统应用" Style="{StaticResource McpCaption}" Margin="0,8,0,3"/>
+                            <WrapPanel>
+                                <RadioButton Content="关闭" GroupName="McpApplications" Tag="Application:0" Style="{StaticResource McpAccessOption}" Click="ExternalAccess_Click" IsChecked="{Binding ApplicationAccessMode, Mode=OneWay, Converter={StaticResource AccessModeConverter}, ConverterParameter=0}"/>
+                                <RadioButton Content="仅搜索" GroupName="McpApplications" Tag="Application:1" Style="{StaticResource McpAccessOption}" Click="ExternalAccess_Click" IsChecked="{Binding ApplicationAccessMode, Mode=OneWay, Converter={StaticResource AccessModeConverter}, ConverterParameter=1}"/>
+                                <RadioButton Content="搜索并启动" GroupName="McpApplications" Tag="Application:2" Style="{StaticResource McpAccessOption}" Click="ExternalAccess_Click" IsChecked="{Binding ApplicationAccessMode, Mode=OneWay, Converter={StaticResource AccessModeConverter}, ConverterParameter=2}"/>
+                            </WrapPanel>
+                            <TextBlock Text="已打开窗口" Style="{StaticResource McpCaption}" Margin="0,5,0,3"/>
+                            <WrapPanel>
+                                <RadioButton Content="关闭" GroupName="McpWindows" Tag="Window:0" Style="{StaticResource McpAccessOption}" Click="ExternalAccess_Click" IsChecked="{Binding WindowAccessMode, Mode=OneWay, Converter={StaticResource AccessModeConverter}, ConverterParameter=0}"/>
+                                <RadioButton Content="仅搜索" GroupName="McpWindows" Tag="Window:1" Style="{StaticResource McpAccessOption}" Click="ExternalAccess_Click" IsChecked="{Binding WindowAccessMode, Mode=OneWay, Converter={StaticResource AccessModeConverter}, ConverterParameter=1}"/>
+                                <RadioButton Content="搜索并切换" GroupName="McpWindows" Tag="Window:2" Style="{StaticResource McpAccessOption}" Click="ExternalAccess_Click" IsChecked="{Binding WindowAccessMode, Mode=OneWay, Converter={StaticResource AccessModeConverter}, ConverterParameter=2}"/>
+                            </WrapPanel>
+                            <TextBlock Text="窗口仅切换焦点，不读取内容。执行前重新验证目标。" Style="{StaticResource McpCaption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
                     </Border>
                     <Expander x:Name="ConsentExpander" Style="{StaticResource ChevronExpander}" Header="单动作权限" Margin="0,12,0,0"
                               Expanded="Consent_Expanded">
                         <StackPanel Margin="0,8,0,0">
-                            <TextBlock Text="启用类型后默认允许该类型动作。取消勾选可单独禁用。插件身份从 DLL 元数据验证，无需运行插件；更新或修改后须重新确认。旧版遗留的未授权项可恢复为类型默认。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
-                            <WrapPanel Margin="0,6,0,6">
-                                <Button Content="刷新动作列表" Style="{StaticResource McpButton}" Click="RefreshConsent_Click" Margin="0,0,8,0"/>
-                                <Button Content="恢复已启用类型默认" Style="{StaticResource McpButton}" Click="RestoreTypeDefaults_Click"/>
-                            </WrapPanel>
+                            <TextBlock Text="启用类型后默认允许该类型动作。取消勾选可单独禁用。插件身份从 DLL 元数据验证，无需运行插件；更新或修改后须重新确认。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
+                            <Button Content="刷新动作列表" Style="{StaticResource McpButton}" HorizontalAlignment="Left" Click="RefreshConsent_Click" Margin="0,6,0,6"/>
                             <ListBox x:Name="ActionConsentList" ItemsSource="{Binding ActionConsents}" MaxHeight="240" Background="Transparent" BorderThickness="0"
                                      AutomationProperties.Name="单动作授权列表">
                                 <ListBox.ItemTemplate>

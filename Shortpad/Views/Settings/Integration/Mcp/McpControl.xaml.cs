@@ -111,14 +111,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void Consent_Expanded(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
         private void RefreshConsent_Click(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
-        private void RestoreTypeDefaults_Click(object sender, RoutedEventArgs e)
-        {
-            if (_viewModel == null) return;
-            if (Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
-                "将已启用的普通动作类型恢复为默认允许。新版中手动取消的动作仍保持禁用。旧版无法区分来源的禁用项会恢复允许。插件权限不变。",
-                "恢复类型默认", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
-                _viewModel.RestoreEnabledTypeDefaults();
-        }
 
         private void Consent_Click(object sender, RoutedEventArgs e)
         {
@@ -169,19 +161,22 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             _viewModel.RefreshActionConsents();
         }
 
-        private void ExternalExecution_Click(object sender, RoutedEventArgs e)
+        private void ExternalAccess_Click(object sender, RoutedEventArgs e)
         {
-            if (_viewModel == null || sender is not CheckBox box) return;
-            bool enabled = box.IsChecked == true;
-            if (enabled && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
-                "允许本机 MCP 启动已识别的应用或切换现有窗口？仅对已验证目标生效。",
+            if (_viewModel == null || sender is not RadioButton { Tag: string tag }) return;
+            var parts = tag.Split(':');
+            if (parts.Length != 2 || !Enum.TryParse<McpExternalKind>(parts[0], out var kind) ||
+                !int.TryParse(parts[1], out int mode) || mode is < 0 or > 2) return;
+            if (mode == McpWindowsTargets.AccessMode(kind)) return;
+            string action = kind == McpExternalKind.Application ? "启动搜索到的应用" : "切换到搜索到的窗口";
+            if (mode == 2 && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
+                $"允许本机 MCP {action}吗？仅对重新验证通过的目标生效。",
                 "确认执行权限", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
-                box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                _viewModel.RefreshExternalAccess();
                 return;
             }
-            if (box.Tag as string == "application") _viewModel.ApplicationExecutionAllowed = enabled;
-            else _viewModel.WindowExecutionAllowed = enabled;
+            _viewModel.SetExternalAccess(kind, mode);
         }
 
         private void DigitsOnly_PreviewTextInput(object sender, TextCompositionEventArgs e)

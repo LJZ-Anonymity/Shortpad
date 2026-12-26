@@ -117,11 +117,16 @@ internal static class McpPolicyRepository
     }
 
     internal static void WriteFlag(string key, bool value)
+        => WriteFlags(new Dictionary<string, bool> { [key] = value });
+
+    internal static void WriteFlags(IReadOnlyDictionary<string, bool> flags)
     {
         using var db = Open();
-        using var cmd = new SQLiteCommand("INSERT OR REPLACE INTO McpPolicy VALUES (@key,@value)", db);
-        cmd.Parameters.AddWithValue("@key", key);
-        cmd.Parameters.AddWithValue("@value", value ? "1" : "0");
-        cmd.ExecuteNonQuery();
+        using var tx = db.BeginTransaction();
+        using var cmd = new SQLiteCommand("INSERT OR REPLACE INTO McpPolicy VALUES (@key,@value)", db, tx);
+        var key = cmd.Parameters.Add("@key", System.Data.DbType.String);
+        var value = cmd.Parameters.Add("@value", System.Data.DbType.String);
+        foreach (var flag in flags) { key.Value = flag.Key; value.Value = flag.Value ? "1" : "0"; cmd.ExecuteNonQuery(); }
+        tx.Commit();
     }
 }

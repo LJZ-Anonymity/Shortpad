@@ -24,10 +24,21 @@ internal static class McpWindowsTargets
     }
     internal static bool IsEnabled(McpExternalKind kind) { lock (Gate) return Enabled.Contains((kind, false)); }
     internal static bool CanExecute(McpExternalKind kind) { lock (Gate) return Enabled.Contains((kind, true)); }
-    internal static void SetEnabled(McpExternalKind kind, bool enabled, bool execute = false)
+    internal static int AccessMode(McpExternalKind kind)
     {
-        Database.SettingRepositories.McpPolicyRepository.WriteFlag(Flag(kind, execute), enabled);
-        lock (Gate) { if (enabled) Enabled.Add((kind, execute)); else Enabled.Remove((kind, execute)); }
+        lock (Gate) return !Enabled.Contains((kind, false)) ? 0 : Enabled.Contains((kind, true)) ? 2 : 1;
+    }
+    internal static void SetAccess(McpExternalKind kind, int mode)
+    {
+        if (mode is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(mode));
+        Database.SettingRepositories.McpPolicyRepository.WriteFlags(new Dictionary<string, bool>
+        { [Flag(kind, false)] = mode >= 1, [Flag(kind, true)] = mode == 2 });
+        lock (Gate)
+        {
+            Enabled.Remove((kind, false)); Enabled.Remove((kind, true));
+            if (mode >= 1) Enabled.Add((kind, false));
+            if (mode == 2) Enabled.Add((kind, true));
+        }
     }
     internal static bool Authorized(McpExternalTarget target, bool execute)
     { lock (Gate) return Enabled.Contains((target.Kind, false)) && (!execute || Enabled.Contains((target.Kind, true))); }

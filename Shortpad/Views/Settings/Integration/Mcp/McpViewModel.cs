@@ -48,39 +48,18 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         public bool HasUnsavedConfigChanges => _hasUnsavedConfigChanges;
 
-        public bool ApplicationsAllowed
+        public int ApplicationAccessMode => McpWindowsTargets.AccessMode(McpExternalKind.Application);
+        public int WindowAccessMode => McpWindowsTargets.AccessMode(McpExternalKind.Window);
+        internal void RefreshExternalAccess()
         {
-            get => McpWindowsTargets.IsEnabled(McpExternalKind.Application);
-            set => SetExternal(McpExternalKind.Application, false, value, nameof(ApplicationsAllowed));
+            OnPropertyChanged(nameof(ApplicationAccessMode));
+            OnPropertyChanged(nameof(WindowAccessMode));
         }
-        public bool WindowsAllowed
+        internal void SetExternalAccess(McpExternalKind kind, int mode)
         {
-            get => McpWindowsTargets.IsEnabled(McpExternalKind.Window);
-            set => SetExternal(McpExternalKind.Window, false, value, nameof(WindowsAllowed));
-        }
-        public bool ApplicationExecutionAllowed
-        {
-            get => McpWindowsTargets.CanExecute(McpExternalKind.Application);
-            set => SetExternal(McpExternalKind.Application, true, value, nameof(ApplicationExecutionAllowed));
-        }
-        public bool WindowExecutionAllowed
-        {
-            get => McpWindowsTargets.CanExecute(McpExternalKind.Window);
-            set => SetExternal(McpExternalKind.Window, true, value, nameof(WindowExecutionAllowed));
-        }
-        private void SetExternal(McpExternalKind kind, bool execute, bool value, string property)
-        {
-            try
-            {
-                if (!execute && !value)
-                {
-                    McpWindowsTargets.SetEnabled(kind, false, true);
-                    OnPropertyChanged(kind == McpExternalKind.Application ? nameof(ApplicationExecutionAllowed) : nameof(WindowExecutionAllowed));
-                }
-                McpWindowsTargets.SetEnabled(kind, value, execute);
-            }
+            try { McpWindowsTargets.SetAccess(kind, mode); }
             catch { LastError = "保存应用或窗口权限失败。"; }
-            OnPropertyChanged(property);
+            RefreshExternalAccess();
         }
 
         public McpViewModel()
@@ -423,11 +402,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             }
             catch { LastError = "恢复类型默认权限失败，未启用该类型。"; return false; }
         }
-
-        internal bool RestoreEnabledTypeDefaults() => ApplyTypeDefault(
-            new[] { (OpenFileEnabled, ActionType.OpenFile), (OpenWebsiteEnabled, ActionType.OpenWebsite),
-                (OpenFilesEnabled, ActionType.OpenFiles), (OpenUwpAppEnabled, ActionType.OpenUwpApp),
-                (OpenUriEnabled, ActionType.OpenUri) }.Where(x => x.Item1).Select(x => x.Item2).ToArray());
 
         // 权限变更统一入口：先同步到运行时快照（立即生效），再持久化到数据库
         private void OnPermissionChanged()
@@ -832,10 +806,8 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void DisableAllActions()
         {
-            ApplicationsAllowed = false;
-            WindowsAllowed = false;
-            ApplicationExecutionAllowed = false;
-            WindowExecutionAllowed = false;
+            SetExternalAccess(McpExternalKind.Application, 0);
+            SetExternalAccess(McpExternalKind.Window, 0);
             _openFileEnabled = false;
             _openWebsiteEnabled = false;
             _openFilesEnabled = false;

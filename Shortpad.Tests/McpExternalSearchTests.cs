@@ -8,8 +8,31 @@ using Xunit;
 
 namespace Shortpad.Tests;
 
+[Collection(SharedDatabaseCollection.Name)]
 public sealed class McpExternalSearchTests
 {
+    [Fact]
+    public void AccessModesPersistWithoutAllowingExecutionWhenSearchIsOff()
+    {
+        Assert.StartsWith(System.IO.Path.GetTempPath(), Shortpad.Helpers.Platform.AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        var kind = McpExternalKind.Application;
+        int original = McpWindowsTargets.AccessMode(kind);
+        try
+        {
+            McpWindowsTargets.SetAccess(kind, 1);
+            Assert.Equal(1, McpWindowsTargets.AccessMode(kind));
+            Assert.False(McpWindowsTargets.Authorized(new(kind, "key", "id", "name"), true));
+            McpWindowsTargets.SetAccess(kind, 2);
+            McpWindowsTargets.Load();
+            Assert.Equal(2, McpWindowsTargets.AccessMode(kind));
+            Assert.True(McpWindowsTargets.Authorized(new(kind, "key", "id", "name"), true));
+            McpWindowsTargets.SetAccess(kind, 0);
+            McpWindowsTargets.Load();
+            Assert.Equal(0, McpWindowsTargets.AccessMode(kind));
+            Assert.False(McpWindowsTargets.Authorized(new(kind, "key", "id", "name"), true));
+        }
+        finally { McpWindowsTargets.SetAccess(kind, original); }
+    }
     [Fact]
     public async Task ToolsRouteScopedQueriesAndRejectLanWithoutExecuting()
     {
