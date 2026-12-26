@@ -146,7 +146,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (_viewModel == null || sender is not CheckBox checkBox) return;
             if (checkBox.Tag is not string displayName || string.IsNullOrWhiteSpace(displayName)) return;
             bool enabled = checkBox.IsChecked == true;
-            string extra = displayName == "加载插件" ? "\n将授权当前可验证且未被单独禁用的插件动作。插件以当前用户权限执行本地代码。更新后需重新确认。" : "";
+            string extra = displayName == "加载插件" ? "\n将授权当前可验证的插件，恢复旧版未分类的禁用项。新版手动禁用项保留。插件以当前用户权限执行本地代码，更新后需重新确认。" : "";
             if (enabled && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
                 $"确定允许“{displayName}”吗？该类型的动作可能产生本地副作用。{extra}",
                 "高危动作确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)

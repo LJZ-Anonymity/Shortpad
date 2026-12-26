@@ -40,13 +40,12 @@ internal static class McpPluginVerification
                 if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0) return null;
                 if (string.Equals(p, root, StringComparison.OrdinalIgnoreCase)) break;
             }
-            string? id = ActionManager.SharedModuleLoader.TryGetCachedMetadata(path)?.Id
-                ?? McpRuntimeState.GetGrantedPluginId(data.ActionUid);
-            if (!HostProtocol.IsValidPluginId(id)) return null;
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (file.Length <= 0 || file.Length > 64 * 1024 * 1024) return null;
             string hash = Convert.ToHexString(SHA256.HashData(file));
-            _ = VerifiedPluginImage.Read(path, hash, name => name.FullName is { } full && TrustedNames.Value.Contains(full));
+            var image = VerifiedPluginImage.Read(path, hash, name => name.FullName is { } full && TrustedNames.Value.Contains(full));
+            string? id = image.PluginId;
+            if (!HostProtocol.IsValidPluginId(id)) return null;
             return new(path, id!, hash);
         }
         catch (Exception) { return null; }

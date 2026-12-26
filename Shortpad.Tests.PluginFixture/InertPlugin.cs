@@ -3,6 +3,13 @@ using Shortpad.Contracts.Plugins;
 
 namespace Shortpad.Tests.PluginFixture;
 
+// Metadata-only fixture. This method is never called.
+internal static class InertNativeImport
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetForegroundWindow")]
+    internal static extern nint GetForegroundWindow();
+}
+
 // Test-only module. Activation has no external effects.
 public sealed class InertPlugin : IPluginModule
 {

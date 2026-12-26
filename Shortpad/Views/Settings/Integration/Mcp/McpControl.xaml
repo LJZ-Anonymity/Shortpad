@@ -260,7 +260,7 @@
                     <Expander x:Name="ConsentExpander" Style="{StaticResource ChevronExpander}" Header="单动作权限" Margin="0,12,0,0"
                               Expanded="Consent_Expanded">
                         <StackPanel Margin="0,8,0,0">
-                            <TextBlock Text="启用类型后默认允许该类型动作。取消勾选可单独禁用。插件需验证指纹，更新或修改后须重新确认；请先在面板中正常加载一次以识别身份。旧版遗留的未授权项可恢复为类型默认。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
+                            <TextBlock Text="启用类型后默认允许该类型动作。取消勾选可单独禁用。插件身份从 DLL 元数据验证，无需运行插件；更新或修改后须重新确认。旧版遗留的未授权项可恢复为类型默认。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
                             <WrapPanel Margin="0,6,0,6">
                                 <Button Content="刷新动作列表" Style="{StaticResource McpButton}" Click="RefreshConsent_Click" Margin="0,0,8,0"/>
                                 <Button Content="恢复已启用类型默认" Style="{StaticResource McpButton}" Click="RestoreTypeDefaults_Click"/>

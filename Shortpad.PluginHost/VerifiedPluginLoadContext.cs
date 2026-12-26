@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Runtime.InteropServices;
 using System.Windows;
 using Shortpad.Contracts.Plugins;
 
@@ -42,5 +43,12 @@ internal sealed class VerifiedPluginLoadContext : AssemblyLoadContext
         return assembly;
     }
 
-    protected override nint LoadUnmanagedDll(string name) => throw new DllNotFoundException("不允许加载插件本机依赖。");
+    protected override nint LoadUnmanagedDll(string name)
+    {
+        if (!OperatingSystem.IsWindows() || !PluginSystemImports.IsSystemLibrary(name))
+            throw new DllNotFoundException("不允许加载插件本机依赖。");
+        string directory = Environment.SystemDirectory;
+        if (!Path.IsPathFullyQualified(directory)) throw new DllNotFoundException("无法定位 Windows 系统目录。");
+        return NativeLibrary.Load(Path.Combine(directory, name.ToLowerInvariant()));
+    }
 }

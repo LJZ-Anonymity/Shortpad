@@ -11,7 +11,8 @@ namespace Shortpad.Contracts.Plugins;
 public sealed class VerifiedPluginImage
 {
     private readonly byte[] bytes;
-    private VerifiedPluginImage(byte[] bytes) => this.bytes = bytes;
+    public string? PluginId { get; }
+    private VerifiedPluginImage(byte[] bytes, string? pluginId) { this.bytes = bytes; PluginId = pluginId; }
 
     public Stream OpenRead() => new MemoryStream(bytes, writable: false);
 
@@ -31,12 +32,23 @@ public sealed class VerifiedPluginImage
             (cor.Flags & CorFlags.ILOnly) == 0 || (cor.Flags & CorFlags.NativeEntryPoint) != 0)
             throw new InvalidDataException("仅支持纯托管插件。");
         var reader = pe.GetMetadataReader();
-        if (!reader.IsAssembly || reader.GetTableRowCount(TableIndex.File) != 0 ||
-            reader.GetTableRowCount(TableIndex.ModuleRef) != 0)
+        if (!reader.IsAssembly || reader.GetTableRowCount(TableIndex.File) != 0)
             throw new InvalidDataException("插件包含外部模块或本机依赖。");
+        for (int i = 1; i <= reader.GetTableRowCount(TableIndex.ModuleRef); i++)
+        {
+            string library = reader.GetString(reader.GetModuleReference(MetadataTokens.ModuleReferenceHandle(i)).Name);
+            if (!PluginSystemImports.IsSystemLibrary(library))
+                throw new InvalidDataException("插件包含未允许的本机库。");
+        }
         foreach (var handle in reader.MethodDefinitions)
-            if ((reader.GetMethodDefinition(handle).Attributes & MethodAttributes.PinvokeImpl) != 0)
-                throw new InvalidDataException("插件包含本机调用。");
+        {
+            var method = reader.GetMethodDefinition(handle);
+            if ((method.Attributes & MethodAttributes.PinvokeImpl) == 0) continue;
+            var import = method.GetImport();
+            if (import.Module.IsNil || !PluginSystemImports.IsAllowed(
+                reader.GetString(reader.GetModuleReference(import.Module).Name), reader.GetString(import.Name)))
+                throw new InvalidDataException("插件包含未允许的本机调用。");
+        }
         foreach (var handle in reader.AssemblyReferences)
         {
             var reference = reader.GetAssemblyReference(handle);
@@ -47,6 +59,40 @@ public sealed class VerifiedPluginImage
             else name.SetPublicKeyToken(key);
             if (!isTrustedReference(name)) throw new InvalidDataException($"插件依赖未受信任：{name.Name}");
         }
-        return new VerifiedPluginImage(image);
+        return new VerifiedPluginImage(image, ReadConstantPluginId(pe, reader));
+    }
+
+    // Read only a literal Id getter on the implementing type. No plugin code is executed.
+    private static string? ReadConstantPluginId(PEReader pe, MetadataReader reader)
+    {
+        var ids = new List<string>();
+        foreach (var typeHandle in reader.TypeDefinitions)
+        {
+            var type = reader.GetTypeDefinition(typeHandle);
+            bool implements = type.GetInterfaceImplementations().Any(h =>
+            {
+                var iface = reader.GetInterfaceImplementation(h).Interface;
+                if (iface.Kind != HandleKind.TypeReference) return false;
+                var reference = reader.GetTypeReference((TypeReferenceHandle)iface);
+                return reader.GetString(reference.Namespace) == "Shortpad.Contracts.Plugins" &&
+                    reader.GetString(reference.Name) == "IPluginModule";
+            });
+            if (!implements) continue;
+            foreach (var propertyHandle in type.GetProperties())
+            {
+                var property = reader.GetPropertyDefinition(propertyHandle);
+                if (reader.GetString(property.Name) != "Id") continue;
+                var getter = property.GetAccessors().Getter;
+                if (getter.IsNil) return null;
+                var method = reader.GetMethodDefinition(getter);
+                if (method.RelativeVirtualAddress == 0) return null;
+                var il = pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes();
+                if (il is null || il.Length != 6 || il[0] != 0x72 || il[5] != 0x2a) return null;
+                int token = BitConverter.ToInt32(il, 1);
+                if ((token & unchecked((int)0xff000000)) != 0x70000000) return null;
+                ids.Add(reader.GetUserString(MetadataTokens.UserStringHandle(token & 0x00ffffff)));
+            }
+        }
+        return ids.Count == 1 ? ids[0] : null;
     }
 }

@@ -91,9 +91,9 @@ internal static class McpPolicyRepository
 
     // Old versions did not distinguish migrated denials from manual exclusions.
     // Call only after the user explicitly enables a type or restores its defaults.
-    internal static void ApplyTypeDefault(IEnumerable<ActionType> types)
+    internal static void ApplyTypeDefault(IEnumerable<ActionType> types, bool includePlugin = false)
     {
-        var ordinary = types.Where(t => McpActionConsent.IsSupported(t) && t != ActionType.LoadPlugin).ToHashSet();
+        var ordinary = types.Where(t => McpActionConsent.IsSupported(t) && (includePlugin || t != ActionType.LoadPlugin)).ToHashSet();
         using var buttons = new ButtonDatabase();
         var ids = buttons.GetAllButtons().Where(x => x.Data.ActionType is { } t && ordinary.Contains(t))
             .Select(x => x.Data.ActionUid).Where(uid => Guid.TryParseExact(uid, "N", out _)).Distinct().ToArray();

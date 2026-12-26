@@ -221,6 +221,8 @@ internal static class Program
             VerifiedPluginLoadContext? verifiedContext = verifiedHash is null ? null : new();
             var image = verifiedContext is null ? null :
                 VerifiedPluginImage.Read(fullPath, verifiedHash!, verifiedContext.CanResolve);
+            if (image is not null && (image.PluginId is null || !string.Equals(image.PluginId, verifiedId, StringComparison.Ordinal)))
+                return new ModuleLoadResult(false, "插件元数据身份与授权不匹配。", null, LocalErrorLoadFailed);
             var alc = (AssemblyLoadContext?)verifiedContext ?? CreateLoadContext(fullPath);
 
             Assembly asm;

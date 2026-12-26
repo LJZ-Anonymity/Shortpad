@@ -505,6 +505,8 @@ namespace Shortpad.Views.Settings.Integration.Mcp
         {
             try
             {
+                McpPolicyRepository.ApplyTypeDefault([ActionType.LoadPlugin], includePlugin: true);
+                McpRuntimeState.SetPolicy(McpPolicyRepository.ReadExclusions());
                 foreach (var item in McpActionService.ListConsentItems().Where(x => x.Type == ActionType.LoadPlugin &&
                     x.Status.EndsWith("需确认插件指纹", StringComparison.Ordinal) && !string.IsNullOrEmpty(x.Fingerprint) &&
                     !McpRuntimeState.IsExcluded(x.Uid) && !McpConsentRepository.Read().ContainsKey(x.Uid)))

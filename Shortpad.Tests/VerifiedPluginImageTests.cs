@@ -22,6 +22,7 @@ public sealed class VerifiedPluginImageTests
             Assert.Throws<InvalidDataException>(() => VerifiedPluginImage.Read(path, hash, _ => false));
             var image = VerifiedPluginImage.Read(path, hash, name =>
                 name.Name is "System.Runtime" or "Shortpad.Contracts");
+            Assert.Equal("com.shortpad.tests.verified", image.PluginId);
             File.WriteAllBytes(path, [1, 2, 3]);
             Assert.Throws<InvalidDataException>(() => VerifiedPluginImage.Read(path, hash, _ => true));
             using var stream = image.OpenRead();
@@ -31,5 +32,15 @@ public sealed class VerifiedPluginImageTests
             Assert.False(stream.CanWrite);
         }
         finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public void NativeImportsRequireExactSystemLibraryAndEntryPoint()
+    {
+        Assert.True(PluginSystemImports.IsAllowed("USER32.DLL", "GetForegroundWindow"));
+        Assert.True(PluginSystemImports.IsAllowed("shell32.dll", "SHEmptyRecycleBin"));
+        Assert.False(PluginSystemImports.IsAllowed("user32.dll", "OtherFunction"));
+        Assert.False(PluginSystemImports.IsAllowed(@"C:\Windows\System32\user32.dll", "GetForegroundWindow"));
+        Assert.False(PluginSystemImports.IsAllowed("custom.dll", "GetForegroundWindow"));
     }
 }
