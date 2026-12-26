@@ -32,6 +32,10 @@ public sealed class McpConsentWindowTests
             }
             WpfTestHost.Run(() =>
             {
+                McpPolicyRepository.Initialize([]);
+                McpRuntimeState.SetPolicy(McpPolicyRepository.ReadExclusions());
+                McpPolicyRepository.SetExcluded(uid, true);
+                McpRuntimeState.SetPolicy(McpPolicyRepository.ReadExclusions());
                 var control = new McpControl();
                 var window = new Window { Content = control, ShowActivated = false, ShowInTaskbar = false, Opacity = 0, Width = 700, Height = 600 };
                 window.Show();
@@ -47,11 +51,11 @@ public sealed class McpConsentWindowTests
                     Assert.Contains(item, list.Items.Cast<McpConsentItem>());
                     Assert.False(item.Granted);
                     Assert.True(vm.SetActionConsent(item, true));
-                    Assert.True(McpConsentRepository.Read().ContainsKey(uid));
+                    Assert.False(McpPolicyRepository.ReadExclusions().Contains(uid));
                     var granted = Assert.Single(vm.ActionConsents.Where(x => x.Uid == uid));
                     Assert.True(granted.Granted);
                     Assert.True(vm.SetActionConsent(granted, false));
-                    Assert.False(McpConsentRepository.Read().ContainsKey(uid));
+                    Assert.True(McpPolicyRepository.ReadExclusions().Contains(uid));
                 }
                 finally { window.Close(); }
             });
@@ -59,6 +63,7 @@ public sealed class McpConsentWindowTests
         finally
         {
             McpConsentRepository.Set(uid, null);
+            McpPolicyRepository.SetExcluded(uid, false);
             McpRuntimeState.Revoke(uid);
             db.DeleteButtonTable(table);
         }

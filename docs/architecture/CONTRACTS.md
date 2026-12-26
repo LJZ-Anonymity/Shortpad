@@ -116,7 +116,9 @@
 
 执行必须使用搜索返回的原始 actionId。当前服务实例内仍有效且匹配目标的 ID 可直接复用，无需每次重新搜索。标识最长有效五分钟，执行前重新检查动作内容和权限。动作删除、修改、权限变更、标识过期或服务重启后，需重新搜索并确认授权。禁止猜测 ID。status 为 triggered 表示已触发，不能证明外部应用已完成操作。失败时 status 为 failed，code 可为 invalid_id、expired、stale、forbidden、cancelled 或 execution_failed。
 
-面板动作支持 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri。LoadPlugin 仅回环可用，须单独启用类型并确认具体动作及插件指纹，仅限可验证的单 DLL 托管插件。应用和窗口范围须分别开启并授权目标。鉴权和限流规则见上文。旧测试版工具已移除。
+面板动作支持 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri。类型启用后默认允许，单动作例外优先。LoadPlugin 仅回环可用，须启用类型并验证插件指纹，仅限可验证的单 DLL 托管插件。应用和窗口范围的搜索与执行分别授权。鉴权和限流规则见上文。旧测试版工具已移除。
+
+当前动作执行接口不提供可靠的外部完成回执，启动失败也可能由本机提示显示。MCP 不提供完成状态查询，客户端不得把 triggered 当作完成证明。
 
 当前动作执行接口不提供可靠的外部完成回执，启动失败也可能由本机提示显示。MCP 不提供完成状态查询，客户端不得把 triggered 当作完成证明。
 ---

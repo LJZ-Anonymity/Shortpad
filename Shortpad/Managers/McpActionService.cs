@@ -114,9 +114,16 @@ namespace Shortpad.Managers
             return unique.Select(data =>
             {
                 string fingerprint = McpActionConsent.Fingerprint(data);
+                bool excluded = McpRuntimeState.IsExcluded(data.ActionUid);
+                bool plugin = data.ActionType == ActionType.LoadPlugin;
+                bool verified = !string.IsNullOrEmpty(fingerprint);
+                bool granted = !excluded && (!plugin || verified && McpRuntimeState.HasGrant(data.ActionUid, fingerprint));
+                string status = excluded ? "已禁用" : plugin && !verified ? "插件无法验证" :
+                    plugin && !granted ? "需确认插件指纹" : "默认允许";
+                if (!McpRuntimeState.IsAllowed(data.ActionType!.Value)) status = "类型已关闭 · " + status;
                 return new McpConsentItem(data.ActionUid, fingerprint, data.Title, data.ActionType!.Value,
-                    McpRuntimeState.HasGrant(data.ActionUid, fingerprint));
-            }).Where(x => !string.IsNullOrEmpty(x.Fingerprint)).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+                    granted, status);
+            }).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
 
         public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8)

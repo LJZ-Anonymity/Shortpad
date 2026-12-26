@@ -12,7 +12,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
     {
         private static readonly Regex NonDigitRegex = new(@"[^0-9]+");
         private McpViewModel? _viewModel;
-        private readonly HashSet<string> _confirmedDangerousActions = new(StringComparer.OrdinalIgnoreCase);
         private bool _syncingToken;
         private Window? _hostWindow;
         private bool _closingConfirmed;
@@ -113,32 +112,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
         private void Consent_Expanded(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
         private void RefreshConsent_Click(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
 
-        private async void ApplicationTargets_Click(object sender, RoutedEventArgs e) => await ChooseTarget(McpExternalKind.Application);
-        private async void WindowTargets_Click(object sender, RoutedEventArgs e) => await ChooseTarget(McpExternalKind.Window);
-
-        private async Task ChooseTarget(McpExternalKind kind)
-        {
-            try
-            {
-                TargetStatus.Text = "正在读取目标列表…";
-                var choices = await McpWindowsTargets.Choices(kind);
-                if (!IsLoaded) return;
-                var picker = new McpTargetPicker(Window.GetWindow(this), choices);
-                if (picker.ShowDialog() != true || picker.Selected is not { } selected) { TargetStatus.Text = ""; return; }
-                bool revoke = McpWindowsTargets.HasGrant(kind, selected.Key);
-                var target = revoke ? null : await Task.Run(() => McpWindowsTargets.Read(kind, selected.Key));
-                if (!revoke && target is null) { TargetStatus.Text = "目标已消失或无法验证。"; return; }
-                string message = revoke ? $"撤销“{selected.Name}”的 MCP 权限吗？" :
-                    $"允许本机 MCP {(kind == McpExternalKind.Application ? "启动应用" : "切换到窗口")}“{selected.Name}”吗？权限仅本次运行有效。";
-                if (Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(message, "确认目标权限", MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning) != MessageBoxResult.Yes) { TargetStatus.Text = ""; return; }
-                if (revoke) McpWindowsTargets.Revoke(kind, selected.Key);
-                else McpWindowsTargets.SetGrant(target!, true);
-                TargetStatus.Text = revoke ? "已撤销目标权限。" : "已授权目标。";
-            }
-            catch { TargetStatus.Text = "无法读取或验证目标，未修改权限。"; }
-        }
-
         private void Consent_Click(object sender, RoutedEventArgs e)
         {
             if (_viewModel == null || sender is not CheckBox box ||
@@ -149,7 +122,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (enable && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"允许 AI 触发“{item.Name}”吗？{risk}", "确认单动作授权",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
-                box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, item.Granted);
                 return;
             }
             if (!_viewModel.SetActionConsent(item, enable))
@@ -161,25 +134,45 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void DangerousActionCheckBox_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not CheckBox { IsChecked: true } checkBox) return;
+            if (_viewModel == null || sender is not CheckBox checkBox) return;
             if (checkBox.Tag is not string displayName || string.IsNullOrWhiteSpace(displayName)) return;
-
-            if (_confirmedDangerousActions.Contains(displayName)) return;
-
-            var result = Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
-                $"“{displayName}”属于高危动作，开启后可能对本地文件或系统状态造成不可逆影响。\n\n确定要启用吗？",
-                "高危动作确认",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-
-            if (result == MessageBoxResult.Yes)
+            bool enabled = checkBox.IsChecked == true;
+            string extra = displayName == "加载插件" ? "\n将授权当前可验证且未被单独禁用的插件动作。插件以当前用户权限执行本地代码。更新后需重新确认。" : "";
+            if (enabled && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
+                $"确定允许“{displayName}”吗？该类型的动作可能产生本地副作用。{extra}",
+                "高危动作确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
-                _confirmedDangerousActions.Add(displayName);
+                checkBox.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                return;
             }
-            else
+            if (enabled && displayName == "加载插件" && !_viewModel.AuthorizeNewVerifiedPlugins())
             {
-                checkBox.IsChecked = false;
+                checkBox.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                return;
             }
+            switch (displayName)
+            {
+                case "打开文件/文件夹": _viewModel.OpenFileEnabled = enabled; break;
+                case "打开多个文件": _viewModel.OpenFilesEnabled = enabled; break;
+                case "执行 URI 协议": _viewModel.OpenUriEnabled = enabled; break;
+                case "加载插件": _viewModel.LoadPluginEnabled = enabled; break;
+            }
+            _viewModel.RefreshActionConsents();
+        }
+
+        private void ExternalExecution_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel == null || sender is not CheckBox box) return;
+            bool enabled = box.IsChecked == true;
+            if (enabled && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
+                "允许本机 MCP 启动已识别的应用或切换现有窗口？仅对已验证目标生效。",
+                "确认执行权限", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                return;
+            }
+            if (box.Tag as string == "application") _viewModel.ApplicationExecutionAllowed = enabled;
+            else _viewModel.WindowExecutionAllowed = enabled;
         }
 
         private void DigitsOnly_PreviewTextInput(object sender, TextCompositionEventArgs e)

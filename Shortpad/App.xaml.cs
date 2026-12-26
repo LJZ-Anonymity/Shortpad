@@ -193,6 +193,11 @@ namespace Shortpad
             {
                 // 数据库读取放到后台，避免启动阶段在 UI 线程同步访问 SQLite
                 var settings = await Task.Run(McpSettingsRepository.GetSettings);
+                await Task.Run(() => Shortpad.Database.SettingRepositories.McpPolicyRepository.Initialize(
+                    settings.AllowedActionTypes ?? new HashSet<ActionType>()));
+                Shortpad.Services.Mcp.McpRuntimeState.SetPolicy(
+                    await Task.Run(Shortpad.Database.SettingRepositories.McpPolicyRepository.ReadExclusions));
+                Shortpad.Services.Mcp.McpWindowsTargets.Load();
 
                 // 从数据库读取后，立即初始化运行时权限快照
                 Shortpad.Services.Mcp.McpRuntimeState.SetAllowed(
@@ -205,6 +210,10 @@ namespace Shortpad
                 var service = new McpActionService(
                     isActionAllowed: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
                     isActionGranted: Shortpad.Services.Mcp.McpRuntimeState.IsAllowed,
+                    external: new Shortpad.Services.Mcp.McpExternalSearchSession(() => McpRequestOrigin.IsLoopback,
+                        Shortpad.Services.Mcp.McpWindowsTargets.IsEnabled, Shortpad.Services.Mcp.McpWindowsTargets.List,
+                        Shortpad.Services.Mcp.McpWindowsTargets.Read, Shortpad.Services.Mcp.McpWindowsTargets.Authorized,
+                        Shortpad.Services.Mcp.McpWindowsTargets.Dispatch),
                     onCallLogged: Shortpad.Services.Mcp.McpRuntimeState.AddLog);
 
                 McpServerManager.Instance.ConfigureActionService(service);

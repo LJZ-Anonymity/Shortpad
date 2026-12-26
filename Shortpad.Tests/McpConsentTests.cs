@@ -4,6 +4,7 @@ using Shortpad.Contracts.Models;
 using Shortpad.Database.Upgrade.Versions;
 using Shortpad.Services.Mcp;
 using Shortpad.Database.Core;
+using Shortpad.Database.SettingRepositories;
 using Shortpad.Managers;
 using Shortpad.Helpers.Platform;
 using Shortpad.Mcp;
@@ -15,6 +16,26 @@ namespace Shortpad.Tests;
 [Collection(SharedDatabaseCollection.Name)]
 public sealed class McpConsentTests
 {
+    [Fact]
+    public void LegacyMigration_PreservesOnlyMatchingUniqueGrants()
+    {
+        ButtonData Make(ActionType type) => new() { ActionUid = Guid.NewGuid().ToString("N"), ActionType = type };
+        var allowed = Make(ActionType.OpenWebsite);
+        var changed = Make(ActionType.OpenWebsite);
+        var unknown = Make(ActionType.LoadPlugin);
+        var duplicate = Make(ActionType.OpenWebsite);
+        var disabled = Make(ActionType.OpenFile);
+        var grants = new Dictionary<string, string> {
+            [allowed.ActionUid] = "current", [changed.ActionUid] = "old", [duplicate.ActionUid] = "current"
+        };
+        var denied = McpPolicyRepository.LegacyExclusions([allowed, changed, unknown, duplicate, duplicate, disabled],
+            [ActionType.OpenWebsite, ActionType.LoadPlugin], grants, _ => "current");
+        Assert.DoesNotContain(allowed.ActionUid, denied);
+        Assert.DoesNotContain(disabled.ActionUid, denied);
+        Assert.Contains(changed.ActionUid, denied);
+        Assert.Contains(unknown.ActionUid, denied);
+        Assert.Contains(duplicate.ActionUid, denied);
+    }
     [Fact]
     public async Task VerifiedPluginRequiresLocalTypeGrantAndUnchangedPackage()
     {
@@ -163,27 +184,34 @@ public sealed class McpConsentTests
     }
 
     [Fact]
-    public void Consent_IsDefaultDeniedAndBoundToContentAndType()
+    public void TypePolicy_ExclusionWinsAndPluginStillRequiresFingerprint()
     {
         var data = new ButtonData { ActionUid = Guid.NewGuid().ToString("N"), Title = "test", ActionType = ActionType.OpenWebsite, Data1 = "a" };
         McpRuntimeState.SetAllowed([ActionType.OpenWebsite]);
         McpRuntimeState.SetGrants(new());
+        McpRuntimeState.SetPolicy([]);
         try
         {
+            Assert.True(McpRuntimeState.IsAllowed(data));
+            McpRuntimeState.SetPolicy([data.ActionUid]);
             Assert.False(McpRuntimeState.IsAllowed(data));
+            McpRuntimeState.SetPolicy([]);
             McpRuntimeState.SetGrants(new() { [data.ActionUid] = McpActionConsent.Fingerprint(data) });
             Assert.True(McpRuntimeState.IsAllowed(data));
             data.ButtonID++;
             data.UsedTimes++;
             Assert.True(McpRuntimeState.IsAllowed(data));
             data.Data1 = "b";
-            Assert.False(McpRuntimeState.IsAllowed(data));
+            Assert.True(McpRuntimeState.IsAllowed(data));
             data.Data1 = "a";
             data.ActionUid = Guid.NewGuid().ToString("N");
+            Assert.True(McpRuntimeState.IsAllowed(data));
+            McpRuntimeState.SetAllowed([]);
             Assert.False(McpRuntimeState.IsAllowed(data));
+            McpRuntimeState.SetAllowed([ActionType.LoadPlugin]);
             data.ActionType = ActionType.LoadPlugin;
             Assert.False(McpRuntimeState.IsAllowed(data));
         }
-        finally { McpRuntimeState.SetGrants(new()); McpRuntimeState.SetAllowed([]); }
+        finally { McpRuntimeState.SetGrants(new()); McpRuntimeState.SetAllowed([]); McpRuntimeState.DisablePolicy(); }
     }
 }

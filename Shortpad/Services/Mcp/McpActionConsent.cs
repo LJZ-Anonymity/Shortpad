@@ -28,4 +28,4 @@ internal static class McpActionConsent
         or ActionType.OpenFiles or ActionType.OpenUwpApp or ActionType.OpenUri or ActionType.LoadPlugin;
 }
 
-public sealed record McpConsentItem(string Uid, string Fingerprint, string Name, ActionType Type, bool Granted);
+public sealed record McpConsentItem(string Uid, string Fingerprint, string Name, ActionType Type, bool Granted, string Status);

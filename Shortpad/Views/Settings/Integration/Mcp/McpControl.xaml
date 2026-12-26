@@ -249,18 +249,18 @@
                     </Border>
                     <Border Style="{StaticResource McpPermissionRow}" Margin="0,10,0,0">
                         <StackPanel>
-                            <CheckBox Content="允许搜索系统应用" IsChecked="{Binding ApplicationsAllowed, Mode=TwoWay}"/>
-                            <Button Content="选择或撤销应用授权" Style="{StaticResource McpButton}" HorizontalAlignment="Left" Margin="0,5,0,8" Click="ApplicationTargets_Click"/>
+                            <TextBlock Text="系统应用与窗口 · 仅本机" Style="{StaticResource McpLabel}"/>
+                            <CheckBox Content="允许搜索系统应用" IsChecked="{Binding ApplicationsAllowed, Mode=TwoWay}" Margin="0,6,0,0"/>
+                            <CheckBox Content="允许启动搜索到的应用" IsChecked="{Binding ApplicationExecutionAllowed, Mode=OneWay}" IsEnabled="{Binding ApplicationsAllowed}" Tag="application" Click="ExternalExecution_Click" Margin="16,5,0,6"/>
                             <CheckBox Content="允许搜索已打开窗口" IsChecked="{Binding WindowsAllowed, Mode=TwoWay}"/>
-                            <Button Content="选择或撤销窗口授权" Style="{StaticResource McpButton}" HorizontalAlignment="Left" Margin="0,5,0,0" Click="WindowTargets_Click"/>
-                            <TextBlock Text="仅本机可用。须单独授权目标，权限仅在本次运行期间有效。窗口只切换焦点，不读取内容。" Style="{StaticResource McpCaption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                            <TextBlock x:Name="TargetStatus" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
+                            <CheckBox Content="允许切换到搜索到的窗口" IsChecked="{Binding WindowExecutionAllowed, Mode=OneWay}" IsEnabled="{Binding WindowsAllowed}" Tag="window" Click="ExternalExecution_Click" Margin="16,5,0,0"/>
+                            <TextBlock Text="搜索与执行分别授权。窗口只切换焦点，不读取内容；执行前重新验证目标。" Style="{StaticResource McpCaption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Expander x:Name="ConsentExpander" Style="{StaticResource ChevronExpander}" Header="单动作授权" Margin="0,12,0,0"
+                    <Expander x:Name="ConsentExpander" Style="{StaticResource ChevronExpander}" Header="单动作权限" Margin="0,12,0,0"
                               Expanded="Consent_Expanded">
                         <StackPanel Margin="0,8,0,0">
-                            <TextBlock Text="同时满足类型开关和单动作授权才可执行。动作或插件内容更改后需要重新授权。插件仅本机可用，需先由用户在面板中正常加载一次以识别身份。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
+                            <TextBlock Text="启用类型后默认允许该类型动作。取消勾选可单独禁用。插件需验证指纹，更新或修改后须重新确认；请先在面板中正常加载一次以识别身份。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
                             <Button Content="刷新动作列表" Style="{StaticResource McpButton}" HorizontalAlignment="Left"
                                     Click="RefreshConsent_Click" Margin="0,6,0,6"/>
                             <ListBox x:Name="ActionConsentList" ItemsSource="{Binding ActionConsents}" MaxHeight="240" Background="Transparent" BorderThickness="0"
@@ -268,7 +268,7 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <CheckBox IsChecked="{Binding Granted, Mode=OneWay}" Click="Consent_Click" Margin="4,5">
-                                            <TextBlock TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Type, Mode=OneWay}"/></TextBlock>
+                                            <TextBlock TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Type, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Status, Mode=OneWay}"/></TextBlock>
                                         </CheckBox>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>

@@ -9,46 +9,32 @@ using Windows.Management.Deployment;
 
 namespace Shortpad.Services.Mcp;
 
-internal sealed record McpTargetChoice(McpExternalKind Kind, string Key, string Name);
-
-// Grants last for this Shortpad session only. No existing action grants are imported.
+// Search and execution are independently opt-in and persisted.
 internal static class McpWindowsTargets
 {
     private static readonly object Gate = new();
-    private static readonly HashSet<McpExternalKind> Enabled = [];
-    private static readonly Dictionary<(McpExternalKind, string), string> Grants = new();
-
-    internal static bool IsEnabled(McpExternalKind kind) { lock (Gate) return Enabled.Contains(kind); }
-    internal static void SetEnabled(McpExternalKind kind, bool enabled)
-    { lock (Gate) { if (enabled) Enabled.Add(kind); else Enabled.Remove(kind); } }
-    internal static bool HasGrant(McpExternalKind kind, string key)
-    { lock (Gate) return Grants.ContainsKey((kind, key)); }
-    internal static void ClearGrants() { lock (Gate) Grants.Clear(); }
-    internal static void SetGrant(McpExternalTarget target, bool enabled)
+    private static readonly HashSet<(McpExternalKind, bool)> Enabled = [];
+    internal static string Flag(McpExternalKind kind, bool execute) => $"external-{kind}-{(execute ? "execute" : "search")}";
+    internal static void Load()
     {
-        lock (Gate)
-        {
-            if (enabled) Grants[(target.Kind, target.Key)] = target.Identity;
-            else Grants.Remove((target.Kind, target.Key));
-        }
+        var flags = (from kind in Enum.GetValues<McpExternalKind>() from execute in new[] { false, true }
+            where Database.SettingRepositories.McpPolicyRepository.ReadFlag(Flag(kind, execute))
+            select (kind, execute)).ToArray();
+        lock (Gate) { Enabled.Clear(); foreach (var flag in flags) Enabled.Add(flag); }
     }
-    internal static void Revoke(McpExternalKind kind, string key) { lock (Gate) Grants.Remove((kind, key)); }
-    internal static bool Authorized(McpExternalTarget target, bool _) 
-    { lock (Gate) return Grants.TryGetValue((target.Kind, target.Key), out var identity) && identity == target.Identity; }
+    internal static bool IsEnabled(McpExternalKind kind) { lock (Gate) return Enabled.Contains((kind, false)); }
+    internal static bool CanExecute(McpExternalKind kind) { lock (Gate) return Enabled.Contains((kind, true)); }
+    internal static void SetEnabled(McpExternalKind kind, bool enabled, bool execute = false)
+    {
+        Database.SettingRepositories.McpPolicyRepository.WriteFlag(Flag(kind, execute), enabled);
+        lock (Gate) { if (enabled) Enabled.Add((kind, execute)); else Enabled.Remove((kind, execute)); }
+    }
+    internal static bool Authorized(McpExternalTarget target, bool execute)
+    { lock (Gate) return Enabled.Contains((target.Kind, false)) && (!execute || Enabled.Contains((target.Kind, true))); }
 
     private static string AppKey(ApplicationSearchTargetInfo app) => app.IsUwp
         ? "uwp:" + app.Location : "exe:" + Path.GetFullPath(app.Location).ToUpperInvariant();
     private static string WindowKey(OpenWindowTarget window) => window.Handle.ToString();
-
-    internal static async Task<IReadOnlyList<McpTargetChoice>> Choices(McpExternalKind kind)
-    {
-        if (kind == McpExternalKind.Window)
-            return OpenWindowSearch.Snapshot(default).Select(w => new McpTargetChoice(kind, WindowKey(w), $"{w.Title} · {w.ProcessName}")).ToArray();
-        var apps = await WindowsSearchService.GetApplicationsAsync();
-        return apps.Where(a => a.IsUwp || (Path.IsPathFullyQualified(a.Location) &&
-            string.Equals(Path.GetExtension(a.Location), ".exe", StringComparison.OrdinalIgnoreCase)))
-            .Select(a => new McpTargetChoice(kind, AppKey(a), a.Name)).DistinctBy(x => x.Key).ToArray();
-    }
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static McpExternalTarget? AppTarget(ApplicationSearchTargetInfo app)
@@ -98,9 +84,15 @@ internal static class McpWindowsTargets
     }
     internal static IReadOnlyList<McpExternalTarget> List(McpExternalKind kind, CancellationToken token)
     {
-        string[] keys;
-        lock (Gate) keys = Grants.Keys.Where(k => k.Item1 == kind).Select(k => k.Item2).ToArray();
-        return keys.TakeWhile(_ => !token.IsCancellationRequested).Select(k => Read(kind, k)).OfType<McpExternalTarget>().ToArray();
+        if (kind == McpExternalKind.Window)
+            return OpenWindowSearch.Snapshot(token).Select(WindowTarget).OfType<McpExternalTarget>().ToArray();
+        var task = WindowsSearchService.GetApplicationsAsync();
+        var apps = task.WaitAsync(token).GetAwaiter().GetResult();
+        return apps.Where(a => a.IsUwp || (Path.IsPathFullyQualified(a.Location) &&
+                string.Equals(Path.GetExtension(a.Location), ".exe", StringComparison.OrdinalIgnoreCase)))
+            .TakeWhile(_ => !token.IsCancellationRequested)
+            .Select(a => new McpExternalTarget(kind, AppKey(a), AppKey(a), a.Name))
+            .DistinctBy(t => t.Key).ToArray();
     }
     internal static async Task<bool> Dispatch(McpExternalTarget target, CancellationToken token)
     {

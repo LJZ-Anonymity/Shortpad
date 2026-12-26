@@ -51,12 +51,36 @@ namespace Shortpad.Views.Settings.Integration.Mcp
         public bool ApplicationsAllowed
         {
             get => McpWindowsTargets.IsEnabled(McpExternalKind.Application);
-            set { McpWindowsTargets.SetEnabled(McpExternalKind.Application, value); OnPropertyChanged(); }
+            set => SetExternal(McpExternalKind.Application, false, value, nameof(ApplicationsAllowed));
         }
         public bool WindowsAllowed
         {
             get => McpWindowsTargets.IsEnabled(McpExternalKind.Window);
-            set { McpWindowsTargets.SetEnabled(McpExternalKind.Window, value); OnPropertyChanged(); }
+            set => SetExternal(McpExternalKind.Window, false, value, nameof(WindowsAllowed));
+        }
+        public bool ApplicationExecutionAllowed
+        {
+            get => McpWindowsTargets.CanExecute(McpExternalKind.Application);
+            set => SetExternal(McpExternalKind.Application, true, value, nameof(ApplicationExecutionAllowed));
+        }
+        public bool WindowExecutionAllowed
+        {
+            get => McpWindowsTargets.CanExecute(McpExternalKind.Window);
+            set => SetExternal(McpExternalKind.Window, true, value, nameof(WindowExecutionAllowed));
+        }
+        private void SetExternal(McpExternalKind kind, bool execute, bool value, string property)
+        {
+            try
+            {
+                if (!execute && !value)
+                {
+                    McpWindowsTargets.SetEnabled(kind, false, true);
+                    OnPropertyChanged(kind == McpExternalKind.Application ? nameof(ApplicationExecutionAllowed) : nameof(WindowExecutionAllowed));
+                }
+                McpWindowsTargets.SetEnabled(kind, value, execute);
+            }
+            catch { LastError = "保存应用或窗口权限失败。"; }
+            OnPropertyChanged(property);
         }
 
         public McpViewModel()
@@ -436,13 +460,37 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             {
                 if (enabled && !McpActionService.ListConsentItems().Any(x =>
                     x.Uid == item.Uid && x.Fingerprint == item.Fingerprint)) return false;
-                if (!enabled) McpRuntimeState.Revoke(item.Uid);
-                McpConsentRepository.Set(item.Uid, enabled ? item.Fingerprint : null);
+                if (enabled && item.Type == ActionType.LoadPlugin && string.IsNullOrEmpty(item.Fingerprint)) return false;
+                if (!enabled)
+                {
+                    McpRuntimeState.ExcludeImmediately(item.Uid);
+                    McpRuntimeState.Revoke(item.Uid);
+                    McpConsentRepository.Set(item.Uid, null);
+                }
+                if (item.Type == ActionType.LoadPlugin)
+                    McpConsentRepository.Set(item.Uid, enabled ? item.Fingerprint : null);
+                McpPolicyRepository.SetExcluded(item.Uid, !enabled);
+                McpRuntimeState.SetPolicy(McpPolicyRepository.ReadExclusions());
                 McpRuntimeState.SetGrants(McpConsentRepository.Read());
                 RefreshActionConsents();
                 return true;
             }
             catch { LastError = "保存单动作权限失败。"; return false; }
+        }
+
+        internal bool AuthorizeNewVerifiedPlugins()
+        {
+            try
+            {
+                foreach (var item in McpActionService.ListConsentItems().Where(x => x.Type == ActionType.LoadPlugin &&
+                    x.Status.EndsWith("需确认插件指纹", StringComparison.Ordinal) && !string.IsNullOrEmpty(x.Fingerprint) &&
+                    !McpRuntimeState.IsExcluded(x.Uid) && !McpConsentRepository.Read().ContainsKey(x.Uid)))
+                    McpConsentRepository.Set(item.Uid, item.Fingerprint);
+                McpRuntimeState.SetGrants(McpConsentRepository.Read());
+                RefreshActionConsents();
+                return true;
+            }
+            catch { LastError = "保存插件授权失败，请检查单动作列表。"; return false; }
         }
 
         public ObservableCollection<McpCallLogItem> RecentCallLogs => McpRuntimeState.RecentCallLogs;
@@ -761,7 +809,8 @@ namespace Shortpad.Views.Settings.Integration.Mcp
         {
             ApplicationsAllowed = false;
             WindowsAllowed = false;
-            McpWindowsTargets.ClearGrants();
+            ApplicationExecutionAllowed = false;
+            WindowExecutionAllowed = false;
             _openFileEnabled = false;
             _openWebsiteEnabled = false;
             _openFilesEnabled = false;
@@ -776,9 +825,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             OnPropertyChanged(nameof(OpenUriEnabled));
             OnPropertyChanged(nameof(LoadPluginEnabled));
 
-            McpRuntimeState.SetGrants(new());
-            try { McpConsentRepository.Clear(); }
-            catch { LastError = "清除单动作权限失败，请检查设置数据库。"; }
+            // Keep per-action exclusions when types are disabled.
             OnPermissionChanged();
             RefreshActionConsents();
         }

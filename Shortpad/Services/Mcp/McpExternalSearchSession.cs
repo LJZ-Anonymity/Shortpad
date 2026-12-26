@@ -10,7 +10,7 @@ internal enum McpExternalKind { Application, Window }
 // not just a reusable HWND/PID. The dispatcher must recheck identity immediately before acting.
 internal sealed record McpExternalTarget(McpExternalKind Kind, string Key, string Identity, string Name, string? Alias = null);
 
-// No Windows provider is enabled by default. Callers must supply explicit per-scope and per-target grants.
+// Discovery and execution are independently enabled; execution still rechecks target identity.
 internal sealed class McpExternalSearchSession(
     Func<bool> isLoopback,
     Func<McpExternalKind, bool> scopeEnabled,
@@ -43,14 +43,22 @@ internal sealed class McpExternalSearchSession(
             .Take(Math.Clamp(limit, 1, 50)).ToArray();
         if (token.IsCancellationRequested || !isLoopback() || !scopeEnabled(kind.Value)) return [];
 
+        var resolved = matches.Select(x =>
+        {
+            bool executable = authorized(x.Target, true);
+            var target = executable ? read(x.Target.Kind, x.Target.Key) : null;
+            return (Target: target ?? x.Target, Executable: executable && target is not null &&
+                target.Kind == x.Target.Kind && target.Key == x.Target.Key && authorized(target, true));
+        }).ToArray();
+        if (token.IsCancellationRequested || !isLoopback() || !scopeEnabled(kind.Value)) return [];
         lock (gate)
         {
             long now = Now;
             foreach (var key in handles.Where(x => x.Value.Expires <= now).Select(x => x.Key).ToArray()) handles.Remove(key);
-            if (handles.Count + matches.Length > 512) handles.Clear();
-            return matches.Where(x => authorized(x.Target, false)).Select(x =>
+            if (handles.Count + resolved.Length > 512) handles.Clear();
+            return resolved.Where(x => authorized(x.Target, false)).Select(x =>
             {
-                bool executable = authorized(x.Target, true);
+                bool executable = x.Executable;
                 string id = "";
                 if (executable)
                 {

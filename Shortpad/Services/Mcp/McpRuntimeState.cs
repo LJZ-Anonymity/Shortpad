@@ -9,6 +9,27 @@ namespace Shortpad.Services.Mcp;
         private static readonly object PermissionLock = new();
         private static HashSet<ActionType> _allowed = new();
         private static Dictionary<string, string> _grants = new(StringComparer.Ordinal);
+        private static HashSet<string> _excluded = new(StringComparer.Ordinal);
+        private static bool _policyReady;
+
+        internal static void SetPolicy(HashSet<string> excluded)
+        {
+            lock (PermissionLock) { _excluded = new(excluded, StringComparer.Ordinal); _policyReady = true; }
+        }
+
+        internal static void DisablePolicy()
+        {
+            lock (PermissionLock) { _policyReady = false; _excluded.Clear(); }
+        }
+
+        internal static bool IsExcluded(string uid)
+        {
+            lock (PermissionLock) return !_policyReady || string.IsNullOrWhiteSpace(uid) || _excluded.Contains(uid);
+        }
+        internal static void ExcludeImmediately(string uid)
+        {
+            lock (PermissionLock) _excluded.Add(uid);
+        }
 
         internal static void SetGrants(Dictionary<string, string> grants)
         {
@@ -38,7 +59,8 @@ namespace Shortpad.Services.Mcp;
 
         internal static bool IsAllowed(ButtonData data) => data.ActionType is { } type &&
             McpActionConsent.IsSupported(type) && IsAllowed(type) &&
-            HasGrant(data.ActionUid, McpActionConsent.Fingerprint(data));
+            !IsExcluded(data.ActionUid) && (type != ActionType.LoadPlugin ||
+                HasGrant(data.ActionUid, McpActionConsent.Fingerprint(data)));
 
         public static ObservableCollection<McpCallLogItem> RecentCallLogs { get; } = new();
 
@@ -54,7 +76,7 @@ namespace Shortpad.Services.Mcp;
         {
             lock (PermissionLock)
             {
-                return _allowed.Contains(actionType);
+                return _policyReady && _allowed.Contains(actionType);
             }
         }
 
