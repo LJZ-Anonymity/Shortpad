@@ -51,9 +51,12 @@
         <Rectangle HorizontalAlignment="Center" Height="1" Margin="0,0,0,79" Fill="{DynamicResource SliderBrush}" VerticalAlignment="Bottom" Width="648"/>
         <Rectangle HorizontalAlignment="Left" Margin="493,10,0,85" Fill="{DynamicResource SliderBrush}" Width="1"/>
         <TextBox x:Name="TitleTextBox" Style="{StaticResource RoundedTextBox}" Width="138" Margin="520,155,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" TextChanged="UpdateTitle"/>
-        <TextBox x:Name="DescriptionTextBox" Style="{StaticResource RoundedTextBox}" Width="138" TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="520,215,0,0" TextChanged="UsageTextBox_TextChanged"/>
+        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Width="150" Margin="515,185,0,0">
+            <Label Content="功能/用途说明"/>
+            <TextBox x:Name="DescriptionTextBox" Style="{StaticResource RoundedTextBox}" Width="138" TextWrapping="Wrap" HorizontalAlignment="Left" Margin="5,0,0,0" TextChanged="UsageTextBox_TextChanged"/>
+            <TextBlock Text="填写用途与适用场景，便于 AI 选择正确的动作。请勿填写敏感信息。" TextWrapping="Wrap" FontSize="11" Opacity="0.75" Margin="5,5,0,0"/>
+        </StackPanel>
         <Label Content="标题" HorizontalAlignment="Left" Margin="515,125,0,0" VerticalAlignment="Top"/>
-        <Label Content="功能/用途说明" HorizontalAlignment="Left" Margin="515,185,0,0" VerticalAlignment="Top"/>
         <!-- 右边的动作预览 -->
         <Button x:Name="ButtonView" Width="78" Height="78" BorderBrush="{DynamicResource ButtonBorderBrush}" HorizontalAlignment="Left" VerticalAlignment="Top" BorderThickness="1.5,1.5,1.5,1.5" Margin="550,20,0,0" Click="SelectImage" MouseEnter="ButtonView_MouseEnter" MouseLeave="ButtonView_MouseLeave">
             <Button.Template>

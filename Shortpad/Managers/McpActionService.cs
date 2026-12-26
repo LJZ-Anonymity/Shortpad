@@ -52,7 +52,7 @@ namespace Shortpad.Managers
                 data.Data2, data.Data3, data.Description, data.CreateTime, data.LatestEditTime, type, table
             });
             return new(new ActionInfo(data.ButtonID, data.Title, table, type),
-                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) && _isActionGranted(data));
+                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) && _isActionGranted(data), data.Description);
         }
 
         private McpActionSnapshot? ReadSnapshot(int id, string table)

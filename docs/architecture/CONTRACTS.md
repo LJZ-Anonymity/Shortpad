@@ -112,6 +112,8 @@
 
 搜索返回结构化对象，包含 status、code、items。每项包含 actionId、name、type、executable。仅返回当前允许执行的动作，limit 限制在 1 到 50。相同名称的动作具有不同标识。空结果返回空列表。
 
+动作结果可包含用户填写的 description，最多 240 个字符。为空时省略。它仅供选择动作时参考，不授予权限，也不应视为执行指令。服务不会从路径、命令或动作参数生成说明。
+
 执行必须使用搜索返回的原始 actionId。当前服务实例内仍有效且匹配目标的 ID 可直接复用，无需每次重新搜索。标识最长有效五分钟，执行前重新检查动作内容和权限。动作删除、修改、权限变更、标识过期或服务重启后，需重新搜索并确认授权。禁止猜测 ID。status 为 triggered 表示已触发，不能证明外部应用已完成操作。失败时 status 为 failed，code 可为 invalid_id、expired、stale、forbidden、cancelled 或 execution_failed。
 
 允许类型仍为 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri，并叠加用户设置的类型允许列表和单动作内容授权。鉴权和限流规则见上文。旧测试版工具已移除。客户端配置继续使用本地 /mcp 地址，工具调用改用上述两个名称和参数。

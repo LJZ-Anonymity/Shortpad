@@ -41,6 +41,24 @@ public sealed class McpSearchSessionTests
         new(new ActionInfo(id, title, "_global", ActionType.OpenWebsite), "v1", allowed);
 
     [Fact]
+    public void SearchReturnsOnlyBoundedUserDescriptionForAllowedActions()
+    {
+        var described = Item(1, "Browser") with { Description = "  用于工作浏览\n" + new string('a', 300) };
+        var empty = Item(2, "Browser other");
+        var denied = Item(3, "Browser private", false) with { Description = "private" };
+        var session = new McpSearchSession(() => [described, empty, denied], (_, _) => null,
+            (_, _) => throw new Exception("Search must not execute"));
+        var results = session.Search("Browser");
+        Assert.Equal(2, results.Count);
+        Assert.Equal(240, results[0].Description!.Length);
+        Assert.DoesNotContain('\n', results[0].Description!);
+        Assert.Null(results[1].Description);
+        string json = System.Text.Json.JsonSerializer.Serialize(results[1]);
+        Assert.DoesNotContain("Description", json);
+        Assert.Null(McpSearchSession.BoundDescription(" \r\n "));
+    }
+
+    [Fact]
     public void SearchRanksLimitsAndSeparatesDuplicateNames()
     {
         var items = new[] { Item(3, "Open GitHub"), Item(2, "GitHub"), Item(1, "GitHub"), Item(4, "GitHub secret", false) };

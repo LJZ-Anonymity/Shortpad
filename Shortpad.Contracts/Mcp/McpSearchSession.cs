@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace Shortpad.Contracts.Mcp;
 
-public sealed record McpActionSnapshot(ActionInfo Info, string Fingerprint, bool Allowed);
+public sealed record McpActionSnapshot(ActionInfo Info, string Fingerprint, bool Allowed, string? Description = null);
 
 // Handles are local to this service instance and expire without exposing database identifiers.
 public sealed class McpSearchSession(
@@ -45,9 +45,20 @@ public sealed class McpSearchSession(
             {
                 string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
                 handles.Add(id, (x.Snapshot, now + LifetimeMs));
-                return new McpSearchItem(id, x.Snapshot.Info.Name, x.Snapshot.Info.ActionType.ToString(), true);
+                return new McpSearchItem(id, x.Snapshot.Info.Name, x.Snapshot.Info.ActionType.ToString(), true,
+                    BoundDescription(x.Snapshot.Description));
             }).ToArray();
         }
+    }
+
+    // Only the user-written description is supplied here. Never derive it from action parameters.
+    public static string? BoundDescription(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string text = new string(value.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (text.Length == 0) return null;
+        if (text.Length > 240) text = text[..(char.IsHighSurrogate(text[239]) ? 239 : 240)];
+        return text;
     }
 
     public async Task<McpCommandResult> Run(string actionId, CancellationToken cancellationToken)

@@ -1,6 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace Shortpad.Contracts.Mcp;
 
-public sealed record McpSearchItem(string ActionId, string Name, string Type, bool Executable);
+public sealed record McpSearchItem(string ActionId, string Name, string Type, bool Executable,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null);
 public sealed record McpCommandResult(string Status, string Code, string Message);
 
 public interface IMcpSearchSession
