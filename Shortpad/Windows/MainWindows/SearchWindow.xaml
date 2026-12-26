@@ -88,7 +88,6 @@
                         <TextBlock Text="@ 或 /win  ·  搜索已打开窗口" Margin="0,3"/>
                         <TextBlock Text="/  ·  选择搜索类型" Margin="0,3"/>
                         <TextBlock Text="\# 或 \@  ·  搜索以符号开头的动作" Margin="0,3"/>
-                        <TextBlock Text="按住 F1 查看帮助，松开隐藏" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
                 <Border x:Name="ScopePickerSurface" Panel.ZIndex="10" Visibility="{Binding Visibility, ElementName=ScopePicker}"
@@ -117,7 +116,7 @@
                     </StackPanel>
                 </Border>
                 <Grid x:Name="SearchBoxGrid" Height="50" VerticalAlignment="Top">
-                    <TextBox x:Name="SearchBox" Background="Transparent" Text="开始搜索..."  Tag="Placeholder" ToolTip="请输入关键词进行搜索" Width="700" Height="40" FontSize="28" GotFocus="SearchBox_GotFocus" LostFocus="SearchBox_LostFocus" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged" VerticalContentAlignment="Center" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBox x:Name="SearchBox" Background="Transparent" Text="开始搜索(按F1查看说明)..."  Tag="Placeholder" ToolTip="请输入关键词进行搜索" Width="700" Height="40" FontSize="28" GotFocus="SearchBox_GotFocus" LostFocus="SearchBox_LostFocus" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged" VerticalContentAlignment="Center" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBox.Style>
                             <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                 <!-- 正常输入时的前景色，跟随主题 -->

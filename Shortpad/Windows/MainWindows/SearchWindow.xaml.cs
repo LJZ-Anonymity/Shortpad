@@ -33,7 +33,7 @@ namespace Shortpad.Windows.MainWindows
             DependencyProperty.Register("IsPinned", typeof(bool), typeof(SearchWindow),
                 new PropertyMetadata(false));
 
-        private const string PlaceholderText = "开始搜索...";
+        private const string PlaceholderText = "开始搜索(按F1查看说明)...";
         private const string PlaceholderTag = "Placeholder";
         private readonly Lazy<ActionManager> _actionManager = new(() => new ActionManager());
         private readonly Lazy<ButtonManager> _buttonManager = new(() => new ButtonManager());
@@ -57,6 +57,7 @@ namespace Shortpad.Windows.MainWindows
         private int _publishedResultCount;
         private bool _resultsHovered;
         private bool _helpHeld;
+        private bool _loweredForWindowActivation;
         private TextComposition? _activeComposition;
         public Button targetButton;
         public SearchWindow() : this(LookupActions, null, null, null, true)
@@ -529,8 +530,14 @@ namespace Shortpad.Windows.MainWindows
             if (!btn.IsEnabled) return;
             if (btn.Tag is OpenWindowTarget window)
             {
+                // Let the selected window come forward even when search is pinned.
+                bool wasTopmost = Topmost;
+                if (wasTopmost) { _loweredForWindowActivation = true; Topmost = false; }
                 if (!OpenWindowSearch.Activate(window))
+                {
+                    if (wasTopmost) { _loweredForWindowActivation = false; Topmost = true; }
                     actionManager.ShowToast("窗口已关闭或无法激活", ToastType.Warning);
+                }
                 return;
             }
             if (btn.Tag is ApplicationSearchTarget app)
@@ -644,6 +651,16 @@ namespace Shortpad.Windows.MainWindows
             {
                 if (_bingSearch != null) _bingSearch(SearchBox.Text);
                 else SearchBingCommandButton_Click(null, null); // 执行搜索
+            }
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            if (_loweredForWindowActivation)
+            {
+                _loweredForWindowActivation = false;
+                Topmost = IsPinned;
             }
         }
 
