@@ -99,7 +99,7 @@
             <!-- 禁用Shortpad的应用程序 -->
             <GroupBox Header="禁用Shortpad的应用程序" Style="{StaticResource SettingsCardGroup}">
                 <StackPanel>
-                    <Border BorderBrush="{DynamicResource BlacklistFrameBrush}" BorderThickness="1" CornerRadius="6" VerticalAlignment="Top" Margin="0" Height="194">
+                    <Border BorderBrush="{DynamicResource BlacklistFrameBrush}" BorderThickness="1" CornerRadius="6" VerticalAlignment="Top" MinHeight="32" MaxHeight="194">
                         <Grid>
                             <Grid.Triggers>
                                 <EventTrigger RoutedEvent="MouseEnter">

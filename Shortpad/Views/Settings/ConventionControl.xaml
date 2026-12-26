@@ -40,7 +40,7 @@
                             <Button x:Name="WindowsStartupButton" Content="打开 Windows 启动应用设置" Style="{StaticResource SettingsButton}"
                                 HorizontalAlignment="Left" Visibility="Collapsed" Click="WindowsStartup_Click"/>
                             <CheckBox x:Name="FileVerbCheckBox" Content="资源管理器右键菜单 · 添加到 Shortpad"
-                                HorizontalAlignment="Left" Click="FileVerb_Click" Margin="0,8,0,1" ToolTipService.ShowOnDisabled="True">
+                                HorizontalAlignment="Left" Click="FileVerb_Click" Margin="0,1" ToolTipService.ShowOnDisabled="True">
                                 <CheckBox.ToolTip>
                                     <ToolTip MaxWidth="360">
                                         <TextBlock x:Name="FileVerbStatus" TextWrapping="Wrap"/>
