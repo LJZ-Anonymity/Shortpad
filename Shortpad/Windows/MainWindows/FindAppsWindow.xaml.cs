@@ -178,6 +178,7 @@ namespace Shortpad.Windows.MainWindows
         {
             AppManager appManager = new();
             appManager.ClearCache(); // 清空缓存
+            Shortpad.Services.Search.WindowsSearchService.InvalidateApplications();
 
             LoadApplications(); // 重新加载应用
         }

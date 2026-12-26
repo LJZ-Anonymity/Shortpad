@@ -66,12 +66,12 @@ internal sealed class WindowsSearchService
         return database.GetAllButtons(token);
     });
 
-    private static readonly Lazy<Task<IReadOnlyList<ApplicationSearchTargetInfo>>> Applications = new(() => Task.Run(async () =>
+    private static readonly AsyncSnapshotCache<IReadOnlyList<ApplicationSearchTargetInfo>> Applications = new(async () =>
     {
         var apps = await new AppManager().LoadAllApplicationsAsync();
         return (IReadOnlyList<ApplicationSearchTargetInfo>)apps.Select(app =>
             new ApplicationSearchTargetInfo(app.Name, app.Location, app.Tag == "[Windows 商店应用]", Info: app)).ToArray();
-    }));
+    });
 
     private readonly SearchEngine<WindowSearchTarget> actions, applications, windows;
     internal bool UsesSystemApplications { get; }
@@ -93,12 +93,12 @@ internal sealed class WindowsSearchService
 
     private static IReadOnlyList<ApplicationSearchTargetInfo> ReadyApplications()
     {
-        var task = Applications.Value;
-        return task.IsCompletedSuccessfully ? task.Result : [];
+        return Applications.TryGet(out var apps) ? apps! : [];
     }
 
-    internal static Task EnsureApplicationsAsync() => Applications.Value;
-    internal static Task<IReadOnlyList<ApplicationSearchTargetInfo>> GetApplicationsAsync() => Applications.Value;
+    internal static void InvalidateApplications() => Applications.Invalidate();
+    internal static Task EnsureApplicationsAsync() => Applications.GetAsync();
+    internal static Task<IReadOnlyList<ApplicationSearchTargetInfo>> GetApplicationsAsync() => Applications.GetAsync();
 
     internal IReadOnlyList<SearchResult<WindowSearchTarget>> Query(string input, CancellationToken token)
     {
