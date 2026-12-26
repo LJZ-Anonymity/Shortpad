@@ -180,7 +180,7 @@ namespace Shortpad.Windows.MainWindows
 
         private async Task ObserveApplicationsAsync()
         {
-            if (_observingApplications || _searchService?.UsesSystemApplications != true) return;
+            if (_observingApplications || _searchService?.UsesSystemApplications != true || WindowsSearchService.ApplicationsReady) return;
             _observingApplications = true;
             try
             {
@@ -189,6 +189,7 @@ namespace Shortpad.Windows.MainWindows
                     await RefreshSearchAsync();
             }
             catch (Exception ex) { Debug.WriteLine($"Application index failed: {ex.GetType().Name}"); }
+            finally { _observingApplications = false; }
         }
 
         private async Task RefreshSearchAsync()

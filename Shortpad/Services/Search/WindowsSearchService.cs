@@ -97,6 +97,7 @@ internal sealed class WindowsSearchService
     }
 
     internal static void InvalidateApplications() => Applications.Invalidate();
+    internal static bool ApplicationsReady => Applications.TryGet(out _);
     internal static Task EnsureApplicationsAsync() => Applications.GetAsync();
     internal static Task<IReadOnlyList<ApplicationSearchTargetInfo>> GetApplicationsAsync() => Applications.GetAsync();
 

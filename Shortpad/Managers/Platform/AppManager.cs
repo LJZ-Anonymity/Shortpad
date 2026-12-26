@@ -7,6 +7,7 @@ using Windows.ApplicationModel.Core;
 using System.Windows.Media.Imaging;
 using System.Security.Cryptography;
 using Shortpad.Helpers.Platform;
+using Shortpad.Search;
 using Windows.ApplicationModel;
 using System.Windows.Interop;
 using System.ComponentModel;
@@ -51,8 +52,7 @@ namespace Shortpad.Managers.Platform
 
         // 应用索引结果缓存。枚举注册表与 UWP 包并解析图标约需十余秒，
         // 而窗口每次打开都新建 AppManager，没有这层缓存就会反复付这个代价。
-        private static volatile List<AppInfo> _indexCache;
-        private static readonly object _indexLock = new();
+        private static readonly AsyncSnapshotCache<List<AppInfo>> IndexCache = new(() => new AppManager().LoadSnapshotAsync());
 
         static AppManager()
         {
@@ -73,7 +73,7 @@ namespace Shortpad.Managers.Platform
             _addedKeys.Clear();
 
             // 清掉索引结果，下次加载重新枚举（“刷新”按钮依赖这一行为）
-            _indexCache = null;
+            IndexCache.Invalidate();
         }
 
         private static void CleanupIconCache(object state)
@@ -90,10 +90,11 @@ namespace Shortpad.Managers.Platform
 
         public async Task<List<AppInfo>> LoadAllApplicationsAsync()
         {
-            // 命中缓存时直接返回副本，避免调用方改动缓存内的列表
-            var cached = _indexCache;
-            if (cached != null) return new List<AppInfo>(cached);
+            return new List<AppInfo>(await IndexCache.GetAsync());
+        }
 
+        private async Task<List<AppInfo>> LoadSnapshotAsync()
+        {
             _addedKeys.Clear();
 
             var allApps = new ConcurrentBag<AppInfo>();
@@ -106,12 +107,7 @@ namespace Shortpad.Managers.Platform
                 .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
 
-            // 并发加载时可能有多个请求同时到达，保留先写入的那份即可
-            lock (_indexLock)
-            {
-                _indexCache ??= result;
-                return new List<AppInfo>(_indexCache);
-            }
+            return result;
         }
 
         // 注册表应用
