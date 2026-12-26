@@ -762,11 +762,13 @@ namespace Shortpad.Database.Core
         internal List<(ButtonData Data, string TableName)> GetAllButtons(CancellationToken cancellationToken)
         {
             var results = new List<(ButtonData Data, string TableName)>();
+            var tables = GetAllTableNames();
+            cancellationToken.ThrowIfCancellationRequested();
+            using var connection = OpenConnection();
 
-            foreach (var tableName in GetAllTableNames())
+            foreach (var tableName in tables)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var connection = OpenConnection();
                 string quotedTable = QuoteIdentifier(tableName);
                 using var command = new SQLiteCommand($"SELECT * FROM {quotedTable}", connection);
                 using var reader = command.ExecuteReader();
