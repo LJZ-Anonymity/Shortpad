@@ -61,6 +61,8 @@ namespace Shortpad.Managers
 
         /// <summary>图标缓存最多保留的条目数，超出后按最早写入的顺序淘汰</summary>
         private const int IconCacheLimit = 512;
+        private const long IconCacheByteLimit = 64L * 1024 * 1024;
+        private static long _iconCacheBytes;
 
         private static readonly ConcurrentQueue<(string, int)> _iconCacheOrder = new();
         private static readonly object _iconCacheGate = new();
@@ -70,10 +72,13 @@ namespace Shortpad.Managers
             // 只裁到上限为止，正常情况下命中缓存不会进入这里
             lock (_iconCacheGate)
             {
-                while (_iconCache.Count > IconCacheLimit && _iconCacheOrder.TryDequeue(out var oldest))
-                    _iconCache.TryRemove(oldest, out _);
+                while ((_iconCache.Count > IconCacheLimit || _iconCacheBytes > IconCacheByteLimit) && _iconCacheOrder.TryDequeue(out var oldest))
+                    if (_iconCache.TryRemove(oldest, out var removed)) _iconCacheBytes -= EstimatedBytes(removed);
             }
         }
+
+        private static long EstimatedBytes(ImageSource source) => source is BitmapSource bitmap
+            ? (long)bitmap.PixelWidth * bitmap.PixelHeight * 4 : 0;
 
         public ButtonManager()
         {
@@ -532,18 +537,19 @@ namespace Shortpad.Managers
             bmp.Freeze(); // 冻结后支持跨线程使用
 
             // 并发下可能已有同键条目，保留先到的那个即可
-            var actual = _iconCache.GetOrAdd(key, bmp);
-            if (ReferenceEquals(actual, bmp))
+            lock (_iconCacheGate)
             {
-                lock (_iconCacheGate)
+                if (_iconCache.TryGetValue(key, out cached)) return cached;
+                long bytes = EstimatedBytes(bmp);
+                if (bytes <= IconCacheByteLimit)
                 {
+                    _iconCache[key] = bmp;
+                    _iconCacheBytes += bytes;
                     _iconCacheOrder.Enqueue(key);
-                    while (_iconCache.Count > IconCacheLimit && _iconCacheOrder.TryDequeue(out var oldest))
-                        _iconCache.TryRemove(oldest, out _);
+                    TrimIconCache();
                 }
             }
-
-            return actual;
+            return bmp;
         }
 
         // 后台预加载图标
