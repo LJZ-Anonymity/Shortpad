@@ -1,11 +1,36 @@
 using Shortpad.Search;
 using Shortpad.Services.Mcp;
+using Shortpad.Managers;
+using Shortpad.Mcp;
+using Shortpad.Mcp.Tools;
+using System.Net;
 using Xunit;
 
 namespace Shortpad.Tests;
 
 public sealed class McpExternalSearchTests
 {
+    [Fact]
+    public async Task ToolsRouteScopedQueriesAndRejectLanWithoutExecuting()
+    {
+        int calls = 0;
+        var target = new McpExternalTarget(McpExternalKind.Application, "internal", "v1", "Browser");
+        var external = new McpExternalSearchSession(() => McpRequestOrigin.IsLoopback, _ => true,
+            (_, _) => [target], (_, _) => target, (_, _) => true,
+            (_, _) => { calls++; return Task.FromResult(true); });
+        var tools = new ShortpadSearchTools(new McpActionService(external: external));
+        string id;
+        using (McpRequestOrigin.Enter(IPAddress.Loopback))
+            id = Assert.Single(tools.Search("#Browser").Items).ActionId;
+        using (McpRequestOrigin.Enter(IPAddress.Parse("192.0.2.1")))
+        {
+            Assert.Empty(tools.Search("/app Browser").Items);
+            Assert.Equal("forbidden", (await tools.Run(id, default)).Code);
+        }
+        using (McpRequestOrigin.Enter(IPAddress.Loopback))
+            Assert.Equal("triggered", (await tools.Run(id, default)).Status);
+        Assert.Equal(1, calls);
+    }
     [Fact]
     public async Task ScopedTargetsRequireLocalExplicitPermissionAndCurrentIdentity()
     {

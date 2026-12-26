@@ -143,6 +143,7 @@ namespace Shortpad.Mcp
 
                         try
                         {
+                            using var origin = McpRequestOrigin.Enter(context.Connection.RemoteIpAddress);
                             await next();
                         }
                         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)

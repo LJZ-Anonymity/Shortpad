@@ -48,13 +48,27 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         public bool HasUnsavedConfigChanges => _hasUnsavedConfigChanges;
 
+        public bool ApplicationsAllowed
+        {
+            get => McpWindowsTargets.IsEnabled(McpExternalKind.Application);
+            set { McpWindowsTargets.SetEnabled(McpExternalKind.Application, value); OnPropertyChanged(); }
+        }
+        public bool WindowsAllowed
+        {
+            get => McpWindowsTargets.IsEnabled(McpExternalKind.Window);
+            set { McpWindowsTargets.SetEnabled(McpExternalKind.Window, value); OnPropertyChanged(); }
+        }
+
         public McpViewModel()
         {
             // 权限回调与日志回调全部转发到 McpRuntimeState（静态），不再依赖本 VM 实例
             var actionService = new McpActionService(
                 isActionAllowed: McpRuntimeState.IsAllowed,
                 isActionGranted: McpRuntimeState.IsAllowed,
-                onCallLogged: McpRuntimeState.AddLog);
+                onCallLogged: McpRuntimeState.AddLog,
+                external: new McpExternalSearchSession(() => McpRequestOrigin.IsLoopback,
+                    McpWindowsTargets.IsEnabled, McpWindowsTargets.List, McpWindowsTargets.Read,
+                    McpWindowsTargets.Authorized, McpWindowsTargets.Dispatch));
 
             _serverManager = McpServerManager.Instance;
             _serverManager.ConfigureActionService(actionService);
@@ -734,6 +748,9 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void DisableAllActions()
         {
+            ApplicationsAllowed = false;
+            WindowsAllowed = false;
+            McpWindowsTargets.ClearGrants();
             _openFileEnabled = false;
             _openWebsiteEnabled = false;
             _openFilesEnabled = false;

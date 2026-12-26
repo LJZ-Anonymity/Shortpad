@@ -6,12 +6,46 @@ using System.Text.Json;
 using Shortpad.Contracts.Mcp;
 using Shortpad.Contracts.Models;
 using Shortpad.Mcp;
+using Shortpad.Managers;
+using Shortpad.Services.Mcp;
 using Xunit;
 
 namespace Shortpad.Tests;
 
 public sealed class McpLoopbackTests
 {
+    [Fact]
+    public async Task ExternalScopeUsesHttpOriginAndRechecksFakeTarget()
+    {
+        bool allowed = true;
+        int calls = 0;
+        var target = new McpExternalTarget(McpExternalKind.Window, "private", "pid-start-v1", "Editor");
+        McpExternalTarget? current = target;
+        var external = new McpExternalSearchSession(() => McpRequestOrigin.IsLoopback, _ => allowed,
+            (_, _) => [target], (_, _) => current, (_, _) => allowed,
+            (_, _) => { calls++; return Task.FromResult(true); });
+        await using var host = McpServerManager.CreateIsolatedTestHost(new McpActionService(external: external));
+        await host.StartAsync(new McpServerOptions(0, false, "test-token", 100));
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        var endpoint = host.BoundTestEndpoint!;
+        async Task<JsonElement> Call(string name, object args, int id)
+        {
+            using var doc = await Send(client, endpoint, new { jsonrpc = "2.0", id, method = "tools/call",
+                @params = new { name, arguments = args } }, "test-token");
+            return doc.RootElement.GetProperty("result").GetProperty("structuredContent").Clone();
+        }
+        var search = await Call("shortpad_search", new { query = "/win Editor" }, 1);
+        string id = search.GetProperty("items")[0].GetProperty("actionId").GetString()!;
+        current = target with { Identity = "reused" };
+        Assert.Equal("stale", (await Call("shortpad_run", new { actionId = id }, 2)).GetProperty("code").GetString());
+        current = target;
+        allowed = false;
+        Assert.Equal("forbidden", (await Call("shortpad_run", new { actionId = id }, 3)).GetProperty("code").GetString());
+        allowed = true;
+        Assert.Equal("triggered", (await Call("shortpad_run", new { actionId = id }, 4)).GetProperty("status").GetString());
+        Assert.Equal(1, calls);
+    }
+
     private sealed class Fake : IMcpActionService, IMcpSearchSession
     {
         internal long Time;

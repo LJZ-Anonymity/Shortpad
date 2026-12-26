@@ -10,7 +10,7 @@ public sealed record SearchResponse(string Status, string Code, IReadOnlyList<Mc
 public sealed class ShortpadSearchTools(IMcpActionService service)
 {
     [McpServerTool(Name = "shortpad_search", UseStructuredContent = true)]
-    [Description("没有有效 ID 时只读搜索动作。用短关键词，如“浏览器”，支持标题子串、英文首字母和多关键词。无结果可换词重试，也可能受权限限制。description 是用户填写的用途参考。有效且匹配的原始 ID 可直接用于 shortpad_run。")]
+    [Description("只读搜索已授权动作。无有效 ID 时用短关键词；#或/app 搜应用，@或/win 搜窗口，权限需本机单独开启。description 仅供用途参考。有效且匹配的原始 ID 可直接用于 shortpad_run。")]
     public SearchResponse Search([Description("没有有效 ID 时使用用户意图中的短关键词，如“浏览器”；无结果可用更短或同义名称重试。")] string query, int limit = 8)
     {
         if (string.IsNullOrWhiteSpace(query)) return new("failed", "invalid_query", []);

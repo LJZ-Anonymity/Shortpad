@@ -240,6 +240,16 @@
                     <Border Style="{StaticResource McpPermissionRow}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource McpLabel}"><Run Text="打开文件或文件夹"/><Run Text="  · 高危" Foreground="{DynamicResource DeleteIconBrush}"/></TextBlock><TextBlock Text="触发配置中的本地路径、窗口或管理员选项。" Style="{StaticResource McpCaption}"/></StackPanel><CheckBox Grid.Column="1" IsChecked="{Binding OpenFileEnabled, Mode=TwoWay}" Tag="打开文件/文件夹" Click="DangerousActionCheckBox_Click" VerticalAlignment="Center" Margin="16,0,2,0" AutomationProperties.Name="允许打开文件或文件夹"/></Grid></Border>
                     <Border Style="{StaticResource McpPermissionRow}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource McpLabel}"><Run Text="打开多个文件"/><Run Text="  · 高危" Foreground="{DynamicResource DeleteIconBrush}"/></TextBlock><TextBlock Text="一次触发多个已配置的本地文件。" Style="{StaticResource McpCaption}"/></StackPanel><CheckBox Grid.Column="1" IsChecked="{Binding OpenFilesEnabled, Mode=TwoWay}" Tag="打开多个文件" Click="DangerousActionCheckBox_Click" VerticalAlignment="Center" Margin="16,0,2,0" AutomationProperties.Name="允许打开多个文件"/></Grid></Border>
                     <Border Style="{StaticResource McpPermissionRow}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource McpLabel}"><Run Text="执行 URI 协议"/><Run Text="  · 高危" Foreground="{DynamicResource DeleteIconBrush}"/></TextBlock><TextBlock Text="调用由外部应用注册的 URI 协议，例如 steam://。" Style="{StaticResource McpCaption}"/></StackPanel><CheckBox Grid.Column="1" IsChecked="{Binding OpenUriEnabled, Mode=TwoWay}" Tag="执行 URI 协议" Click="DangerousActionCheckBox_Click" VerticalAlignment="Center" Margin="16,0,2,0" AutomationProperties.Name="允许执行 URI 协议"/></Grid></Border>
+                    <Border Style="{StaticResource McpPermissionRow}" Margin="0,10,0,0">
+                        <StackPanel>
+                            <CheckBox Content="允许搜索系统应用" IsChecked="{Binding ApplicationsAllowed, Mode=TwoWay}"/>
+                            <Button Content="选择或撤销应用授权" Style="{StaticResource McpButton}" HorizontalAlignment="Left" Margin="0,5,0,8" Click="ApplicationTargets_Click"/>
+                            <CheckBox Content="允许搜索已打开窗口" IsChecked="{Binding WindowsAllowed, Mode=TwoWay}"/>
+                            <Button Content="选择或撤销窗口授权" Style="{StaticResource McpButton}" HorizontalAlignment="Left" Margin="0,5,0,0" Click="WindowTargets_Click"/>
+                            <TextBlock Text="仅本机可用。须单独授权目标，权限仅在本次运行期间有效。窗口只切换焦点，不读取内容。" Style="{StaticResource McpCaption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <TextBlock x:Name="TargetStatus" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
                     <Expander x:Name="ConsentExpander" Style="{StaticResource ChevronExpander}" Header="单动作授权" Margin="0,12,0,0"
                               Expanded="Consent_Expanded">
                         <StackPanel Margin="0,8,0,0">

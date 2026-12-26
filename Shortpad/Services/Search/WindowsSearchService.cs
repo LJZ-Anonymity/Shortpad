@@ -97,6 +97,7 @@ internal sealed class WindowsSearchService
     }
 
     internal static Task EnsureApplicationsAsync() => Applications.Value;
+    internal static Task<IReadOnlyList<ApplicationSearchTargetInfo>> GetApplicationsAsync() => Applications.Value;
 
     internal IReadOnlyList<SearchResult<WindowSearchTarget>> Query(string input, CancellationToken token)
     {

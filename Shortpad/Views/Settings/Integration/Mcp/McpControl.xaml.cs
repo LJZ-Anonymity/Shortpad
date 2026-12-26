@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.ComponentModel;
 using System.Windows.Input;
 using System.Windows;
+using Shortpad.Services.Mcp;
 
 namespace Shortpad.Views.Settings.Integration.Mcp
 {
@@ -111,6 +112,32 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void Consent_Expanded(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
         private void RefreshConsent_Click(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
+
+        private async void ApplicationTargets_Click(object sender, RoutedEventArgs e) => await ChooseTarget(McpExternalKind.Application);
+        private async void WindowTargets_Click(object sender, RoutedEventArgs e) => await ChooseTarget(McpExternalKind.Window);
+
+        private async Task ChooseTarget(McpExternalKind kind)
+        {
+            try
+            {
+                TargetStatus.Text = "正在读取目标列表…";
+                var choices = await McpWindowsTargets.Choices(kind);
+                if (!IsLoaded) return;
+                var picker = new McpTargetPicker(Window.GetWindow(this), choices);
+                if (picker.ShowDialog() != true || picker.Selected is not { } selected) { TargetStatus.Text = ""; return; }
+                bool revoke = McpWindowsTargets.HasGrant(kind, selected.Key);
+                var target = revoke ? null : await Task.Run(() => McpWindowsTargets.Read(kind, selected.Key));
+                if (!revoke && target is null) { TargetStatus.Text = "目标已消失或无法验证。"; return; }
+                string message = revoke ? $"撤销“{selected.Name}”的 MCP 权限吗？" :
+                    $"允许本机 MCP {(kind == McpExternalKind.Application ? "启动应用" : "切换到窗口")}“{selected.Name}”吗？权限仅本次运行有效。";
+                if (Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(message, "确认目标权限", MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning) != MessageBoxResult.Yes) { TargetStatus.Text = ""; return; }
+                if (revoke) McpWindowsTargets.Revoke(kind, selected.Key);
+                else McpWindowsTargets.SetGrant(target!, true);
+                TargetStatus.Text = revoke ? "已撤销目标权限。" : "已授权目标。";
+            }
+            catch { TargetStatus.Text = "无法读取或验证目标，未修改权限。"; }
+        }
 
         private void Consent_Click(object sender, RoutedEventArgs e)
         {
