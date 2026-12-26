@@ -27,6 +27,13 @@ namespace Shortpad.Windows.MainWindows
         private ICollectionView _applicationView; // ICollectionView接口
         private ScrollViewer scrollViewer; // 滚动条
         private int _loadVersion;
+        public string SearchHighlight
+        {
+            get => (string)GetValue(SearchHighlightProperty);
+            set => SetValue(SearchHighlightProperty, value);
+        }
+        public static readonly DependencyProperty SearchHighlightProperty = DependencyProperty.Register(
+            nameof(SearchHighlight), typeof(string), typeof(FindAppsWindow), new PropertyMetadata(""));
         private readonly System.Windows.Threading.DispatcherTimer _searchDelay = new()
         {
             Interval = TimeSpan.FromMilliseconds(60)
@@ -95,8 +102,7 @@ namespace Shortpad.Windows.MainWindows
 
                 // 整体替换而不是逐个 Add，避免每项都触发一次集合变更通知
                 _allApplications = new ObservableCollection<AppInfo>(apps);
-                foreach (var app in _allApplications)
-                    app.SearchText = searchText;
+                SearchHighlight = searchText;
 
                 _applicationView = CollectionViewSource.GetDefaultView(_allApplications);
                 _applicationView.Filter = BuildFilter(searchText);
@@ -165,10 +171,8 @@ namespace Shortpad.Windows.MainWindows
         {
             string searchText = SearchTextBox.Text.Trim(); // 获取搜索框输入的文本，并去除首尾空格
 
-            // 遍历所有应用，将当前搜索关键字同步到每个AppInfo（用于高亮显示）。
-            // SearchText 的 setter 在关键字未变时直接返回，因此逐项赋值不会产生多余通知。
-            foreach (var app in _allApplications)
-                app.SearchText = searchText;
+            // 只通知已生成的可见行更新高亮。
+            SearchHighlight = searchText;
 
             _applicationView.Filter = BuildFilter(searchText);
         }

@@ -1,9 +1,19 @@
 using System.Windows.Documents;
 using System.Windows.Controls;
 using System.Windows;
+using System.Windows.Data;
+using System.Globalization;
 
 namespace Shortpad.Helpers.UI
 {
+    public sealed class HighlightDataConverter : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+            new HighlightTextData { Text = values[0] as string ?? "", Keyword = values[1] as string ?? "" };
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+            throw new NotSupportedException();
+    }
     /// <summary>
     /// TextBlock 辅助类，实现高亮显示功能（加粗匹配关键字）。
     /// </summary>

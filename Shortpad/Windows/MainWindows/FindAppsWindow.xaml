@@ -20,6 +20,7 @@
 >
     <Window.Resources>
         <conv:HighlightTextConverter x:Key="HighlightTextConverter"/>
+        <helpers:HighlightDataConverter x:Key="HighlightDataConverter"/>
     </Window.Resources>
 
     <Grid>
@@ -48,7 +49,14 @@
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" ToolTip="右键项目复制所在文件夹地址">
                                         <Image Width="16" Height="16" Source="{Binding Icon, IsAsync=True}"/>
-                                        <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" helpers:TextBlockHelper.Highlight="{Binding NameAndSearchText}"/>
+                                        <TextBlock VerticalAlignment="Center" Margin="10,0,0,0">
+                                            <helpers:TextBlockHelper.Highlight>
+                                                <MultiBinding Converter="{StaticResource HighlightDataConverter}">
+                                                    <Binding Path="Name"/>
+                                                    <Binding Path="SearchHighlight" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                </MultiBinding>
+                                            </helpers:TextBlockHelper.Highlight>
+                                        </TextBlock>
                                     </StackPanel>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
@@ -57,7 +65,14 @@
                         <GridViewColumn Width="350" Header="地址">
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock ToolTip="右键项目复制所在文件夹地址" helpers:TextBlockHelper.Highlight="{Binding TagAndSearchText}"/>
+                                    <TextBlock ToolTip="右键项目复制所在文件夹地址">
+                                        <helpers:TextBlockHelper.Highlight>
+                                            <MultiBinding Converter="{StaticResource HighlightDataConverter}">
+                                                <Binding Path="Tag"/>
+                                                <Binding Path="SearchHighlight" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                            </MultiBinding>
+                                        </helpers:TextBlockHelper.Highlight>
+                                    </TextBlock>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
