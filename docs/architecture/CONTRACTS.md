@@ -160,4 +160,4 @@
 
 协议 5 使用 `Shortpad.Contracts.Plugins.IPluginModule` 和 `IPluginHostContext`，宿主产物为 `Shortpad.PluginHost.exe`。旧二进制需要按新契约重新编译。数据库中的 `LoadExtension` 仍按 `LoadPlugin` 读取，动作枚举数值和插件 Id 保持稳定。
 
-为保留已有安装与配置，磁盘上的 `Extensions` 和 `ExtensionData/<Id>` 目录继续使用原名称，不自动搬移或删除。备份归档仍识别原目录名。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`，旧 `SHORTPAD_EXTENSION_ROOT` 仅作为后备读取。
+插件 DLL 放在程序目录的 `Plugins` 下。旧 `Extensions` 安装目录需先迁移至 `Plugins`，并同步更新 LoadPlugin 动作的 Location。插件数据仍保存在 `ExtensionData/<Id>`，备份归档沿用该名称。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`。插件管理中的禁用状态保存在应用数据目录的 `PluginSettings/disabled.json`，禁用优先于面板和 MCP 加载。
