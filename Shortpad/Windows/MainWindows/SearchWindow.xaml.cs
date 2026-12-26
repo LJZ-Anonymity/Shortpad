@@ -197,13 +197,14 @@ namespace Shortpad.Windows.MainWindows
                 return;
 
             UpdateButtonVisibility();
-            UpdateSearchUrl();
             string keyword = SearchBox.Text;
             var scope = ScopedSearchQuery.Parse(keyword);
+            if (scope.Scope == SearchScope.Actions) UpdateSearchUrl();
             _publishedResultCount = 0;
             UpdateResultsScrollBar();
             ScrollViewer.ScrollToTop();
-            foreach (var button in _resultButtons.Values) button.IsEnabled = false;
+            foreach (var button in _resultButtons.Values)
+                if (button.IsEnabled) button.IsEnabled = false;
             SearchHelp.Visibility = (_helpHeld || scope.Scope == SearchScope.Help) ? Visibility.Visible : Visibility.Collapsed;
             ScopePicker.Visibility = scope.Scope == SearchScope.ScopePicker ? Visibility.Visible : Visibility.Collapsed;
             if (ScopePicker.Visibility == Visibility.Visible && ScopePicker.SelectedIndex < 0) ScopePicker.SelectedIndex = 0;
@@ -338,6 +339,7 @@ namespace Shortpad.Windows.MainWindows
         private void AddResultButtons(IReadOnlyList<SearchResult<WindowSearchTarget>> results)
         {
             _publishedResultCount = results.Count;
+            string highlight = ScopedSearchQuery.Parse(SearchBox.Text).Text;
             var ids = results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
             foreach (string id in _resultButtons.Keys.Where(id => !ids.Contains(id)).ToArray())
             {
@@ -352,6 +354,10 @@ namespace Shortpad.Windows.MainWindows
             {
                 if (_resultButtons.TryGetValue(result.Id, out var existing) && Equals(existing.Tag, ResultTag(result.Value)))
                 {
+                    if (existing.Content is Grid grid && grid.Children.OfType<TextBlock>().FirstOrDefault() is { } title &&
+                        title.GetValue(TextBlockHelper.HighlightProperty) is HighlightTextData previous &&
+                        (previous.Keyword != highlight || previous.Text != result.Title))
+                        TextBlockHelper.SetHighlight(title, new HighlightTextData { Text = result.Title, Keyword = highlight });
                     existing.IsEnabled = true;
                     int current = stackPanel.Children.IndexOf(existing);
                     if (current != position) { stackPanel.Children.Remove(existing); stackPanel.Children.Insert(position, existing); }
