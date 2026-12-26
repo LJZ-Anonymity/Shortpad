@@ -111,6 +111,14 @@ namespace Shortpad.Views.Settings.Integration.Mcp
 
         private void Consent_Expanded(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
         private void RefreshConsent_Click(object sender, RoutedEventArgs e) => _viewModel?.RefreshActionConsents();
+        private void RestoreTypeDefaults_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel == null) return;
+            if (Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show(
+                "将已启用的普通动作类型恢复为默认允许。新版中手动取消的动作仍保持禁用。旧版无法区分来源的禁用项会恢复允许。插件权限不变。",
+                "恢复类型默认", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                _viewModel.RestoreEnabledTypeDefaults();
+        }
 
         private void Consent_Click(object sender, RoutedEventArgs e)
         {
@@ -119,7 +127,8 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             bool enable = box.IsChecked == true;
             string risk = item.Type == Shortpad.Contracts.Models.ActionType.LoadPlugin && item.Fingerprint.Split('|') is { Length: 4 } parts
                 ? $"\n插件 {parts[1]}\nSHA-256 {parts[2]}\n插件会以当前用户权限执行本地代码。" : "";
-            if (enable && Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"允许 AI 触发“{item.Name}”吗？{risk}", "确认单动作授权",
+            if (enable && item.Type == Shortpad.Contracts.Models.ActionType.LoadPlugin &&
+                Shortpad.Windows.ToolWindows.ThemeConfirmWindow.Show($"允许 AI 触发“{item.Name}”吗？{risk}", "确认单动作授权",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, item.Granted);

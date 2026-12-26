@@ -352,6 +352,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             get => _openFileEnabled;
             set
             {
+                if (value && !_openFileEnabled && !ApplyTypeDefault(ActionType.OpenFile)) { OnPropertyChanged(); return; }
                 if (SetProperty(ref _openFileEnabled, value))
                     OnPermissionChanged();
             }
@@ -363,6 +364,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             get => _openWebsiteEnabled;
             set
             {
+                if (value && !_openWebsiteEnabled && !ApplyTypeDefault(ActionType.OpenWebsite)) { OnPropertyChanged(); return; }
                 if (SetProperty(ref _openWebsiteEnabled, value))
                     OnPermissionChanged();
             }
@@ -374,6 +376,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             get => _openFilesEnabled;
             set
             {
+                if (value && !_openFilesEnabled && !ApplyTypeDefault(ActionType.OpenFiles)) { OnPropertyChanged(); return; }
                 if (SetProperty(ref _openFilesEnabled, value))
                     OnPermissionChanged();
             }
@@ -385,6 +388,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             get => _openUwpAppEnabled;
             set
             {
+                if (value && !_openUwpAppEnabled && !ApplyTypeDefault(ActionType.OpenUwpApp)) { OnPropertyChanged(); return; }
                 if (SetProperty(ref _openUwpAppEnabled, value))
                     OnPermissionChanged();
             }
@@ -402,16 +406,35 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             get => _openUriEnabled;
             set
             {
+                if (value && !_openUriEnabled && !ApplyTypeDefault(ActionType.OpenUri)) { OnPropertyChanged(); return; }
                 if (SetProperty(ref _openUriEnabled, value))
                     OnPermissionChanged();
             }
         }
+
+        private bool ApplyTypeDefault(params ActionType[] types)
+        {
+            try
+            {
+                McpPolicyRepository.ApplyTypeDefault(types);
+                McpRuntimeState.SetPolicy(McpPolicyRepository.ReadExclusions());
+                RefreshActionConsents();
+                return true;
+            }
+            catch { LastError = "恢复类型默认权限失败，未启用该类型。"; return false; }
+        }
+
+        internal bool RestoreEnabledTypeDefaults() => ApplyTypeDefault(
+            new[] { (OpenFileEnabled, ActionType.OpenFile), (OpenWebsiteEnabled, ActionType.OpenWebsite),
+                (OpenFilesEnabled, ActionType.OpenFiles), (OpenUwpAppEnabled, ActionType.OpenUwpApp),
+                (OpenUriEnabled, ActionType.OpenUri) }.Where(x => x.Item1).Select(x => x.Item2).ToArray());
 
         // 权限变更统一入口：先同步到运行时快照（立即生效），再持久化到数据库
         private void OnPermissionChanged()
         {
             SyncPermissionsToRuntime();
             PersistPermissionsToDatabase();
+            RefreshActionConsents();
         }
 
         // 只更新 AllowedActionTypes 一列，不碰端口 / 令牌 / 局域网 / 速率等

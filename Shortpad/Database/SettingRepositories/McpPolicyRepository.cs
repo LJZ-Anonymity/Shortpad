@@ -15,6 +15,7 @@ internal static class McpPolicyRepository
             using var cmd = new SQLiteCommand("""
                 CREATE TABLE IF NOT EXISTS McpPolicy (Key TEXT PRIMARY KEY, Value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS McpActionExclusion (ActionUid TEXT PRIMARY KEY);
+                CREATE TABLE IF NOT EXISTS McpManualExclusion (ActionUid TEXT PRIMARY KEY);
                 """, db);
             cmd.ExecuteNonQuery();
             return db;
@@ -80,6 +81,30 @@ internal static class McpPolicyRepository
         using var db = Open();
         using var tx = db.BeginTransaction();
         SetExcluded(db, tx, uid, excluded);
+        using var manual = new SQLiteCommand(excluded
+            ? "INSERT OR IGNORE INTO McpManualExclusion VALUES (@uid)"
+            : "DELETE FROM McpManualExclusion WHERE ActionUid=@uid", db, tx);
+        manual.Parameters.AddWithValue("@uid", uid);
+        manual.ExecuteNonQuery();
+        tx.Commit();
+    }
+
+    // Old versions did not distinguish migrated denials from manual exclusions.
+    // Call only after the user explicitly enables a type or restores its defaults.
+    internal static void ApplyTypeDefault(IEnumerable<ActionType> types)
+    {
+        var ordinary = types.Where(t => McpActionConsent.IsSupported(t) && t != ActionType.LoadPlugin).ToHashSet();
+        using var buttons = new ButtonDatabase();
+        var ids = buttons.GetAllButtons().Where(x => x.Data.ActionType is { } t && ordinary.Contains(t))
+            .Select(x => x.Data.ActionUid).Where(uid => Guid.TryParseExact(uid, "N", out _)).Distinct().ToArray();
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        using var cmd = new SQLiteCommand("""
+            DELETE FROM McpActionExclusion WHERE ActionUid=@uid
+            AND NOT EXISTS (SELECT 1 FROM McpManualExclusion WHERE ActionUid=@uid)
+            """, db, tx);
+        var parameter = cmd.Parameters.Add("@uid", System.Data.DbType.String);
+        foreach (var uid in ids) { parameter.Value = uid; cmd.ExecuteNonQuery(); }
         tx.Commit();
     }
 

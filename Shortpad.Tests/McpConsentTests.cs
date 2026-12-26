@@ -17,6 +17,36 @@ namespace Shortpad.Tests;
 public sealed class McpConsentTests
 {
     [Fact]
+    public void EnablingTypeRestoresLegacyDefaultsButKeepsManualExclusions()
+    {
+        Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        using var buttons = new ButtonDatabase();
+        string table = "typetest_" + Guid.NewGuid().ToString("N");
+        string legacy = Guid.NewGuid().ToString("N"), manual = Guid.NewGuid().ToString("N");
+        buttons.CreateButtonTable(table);
+        try
+        {
+            using (var db = buttons.OpenConnection())
+            using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, ActionType, ActionUid) VALUES (1,'legacy','OpenWebsite',@a),(2,'manual','OpenWebsite',@b)", db))
+            { cmd.Parameters.AddWithValue("@a", legacy); cmd.Parameters.AddWithValue("@b", manual); cmd.ExecuteNonQuery(); }
+            McpPolicyRepository.Initialize([]);
+            using (var db = McpSettingsRepository.OpenConnection())
+            using (var cmd = new SQLiteCommand("INSERT INTO McpActionExclusion VALUES (@uid)", db))
+            { cmd.Parameters.AddWithValue("@uid", legacy); cmd.ExecuteNonQuery(); }
+            McpPolicyRepository.SetExcluded(manual, true);
+            McpPolicyRepository.ApplyTypeDefault([ActionType.OpenWebsite]);
+            var excluded = McpPolicyRepository.ReadExclusions();
+            Assert.DoesNotContain(legacy, excluded);
+            Assert.Contains(manual, excluded);
+        }
+        finally
+        {
+            McpPolicyRepository.SetExcluded(legacy, false);
+            McpPolicyRepository.SetExcluded(manual, false);
+            buttons.DeleteButtonTable(table);
+        }
+    }
+    [Fact]
     public void LegacyMigration_PreservesOnlyMatchingUniqueGrants()
     {
         ButtonData Make(ActionType type) => new() { ActionUid = Guid.NewGuid().ToString("N"), ActionType = type };
