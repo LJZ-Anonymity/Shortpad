@@ -6,6 +6,7 @@ using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Models;
 using Shortpad.Contracts.Plugins;
 using Shortpad.Managers;
+using Shortpad.Plugins;
 
 namespace Shortpad.Services.Mcp;
 
@@ -31,10 +32,11 @@ internal static class McpPluginVerification
         if (data.ActionType != ActionType.LoadPlugin || string.IsNullOrWhiteSpace(data.Location)) return null;
         try
         {
-            string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Extensions"));
+            string root = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginFolder);
             string path = Path.GetFullPath(data.Location);
             if (!Path.IsPathFullyQualified(data.Location) || !path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetExtension(path), ".dll", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!PluginAvailabilityStore.Current.IsEnabled(path)) return null;
             for (string? p = path; p is not null; p = Path.GetDirectoryName(p))
             {
                 if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0) return null;

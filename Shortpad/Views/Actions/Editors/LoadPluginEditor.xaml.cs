@@ -6,7 +6,6 @@ using System.Windows.Controls;
 using Shortpad.Database.Core;
 using Shortpad.Plugins;
 using Shortpad.Managers;
-using Microsoft.Win32;
 using Shortpad.Models;
 using WpfAnimatedGif;
 using System.Windows;
@@ -157,16 +156,7 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private string ShowFileDialog()
         {
-            string extensionsDir = Path.Combine(AppContext.BaseDirectory, "Extensions");
-            Directory.CreateDirectory(extensionsDir);
-
-            var dialog = new OpenFileDialog()
-            {
-                Filter = "插件模块 (*.dll)|*.dll",
-                InitialDirectory = extensionsDir, // 默认路径（安装目录下的 Extensions）
-                Title = "选择插件模块DLL文件"
-            };
-            return dialog.ShowDialog() == true ? dialog.FileName : null; // 如果选择文件，则返回文件路径，否则返回null
+            return PluginFileDialog.Select(Window.GetWindow(this));
         }
 
         /// <summary>
@@ -183,6 +173,11 @@ namespace Shortpad.Views.Actions.Editors
 
             try
             {
+                if (!PluginAvailabilityStore.Current.IsEnabled(dllPath))
+                {
+                    toast.Show("此插件已禁用，请先在插件管理中启用。", ToastType.Warning);
+                    return;
+                }
                 var assembly = System.Reflection.Assembly.LoadFrom(dllPath);
                 var moduleType = assembly.GetTypes()
                     .FirstOrDefault(t => typeof(IPluginModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);

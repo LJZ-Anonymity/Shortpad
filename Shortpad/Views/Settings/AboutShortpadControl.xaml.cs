@@ -13,6 +13,7 @@ using Shortpad.Managers;
 using System.Text.Json;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Threading;
 using System.Text;
 using System.IO;
 
@@ -23,9 +24,14 @@ namespace Shortpad.Views.Settings
         private WeakReference<Shortpad.Windows.MainWindows.SettingWindow> weakSettingWindow; // 弱引用设置窗口
         SettingManager settingManager; // 读取设置的管理器
 
+        private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+        private DateTime _usageLoadedAt;
+        private double _usageAtLoad;
+
         public AboutShortpadControl(Shortpad.Windows.MainWindows.SettingWindow settingWindow)
         {
             InitializeComponent();
+            _usageTimer.Tick += (_, _) => RefreshUsageTime();
             
             // 注册编码提供程序，支持GBK等中文编码
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -353,14 +359,32 @@ namespace Shortpad.Views.Settings
             }
         }
 
-        // 控件关闭释放资源
+        private void AboutShortpadGrid_Loaded(object sender, RoutedEventArgs e)
+        {
+            _usageLoadedAt = DateTime.Now;
+            var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
+            _usageAtLoad = (convention?.TotalUsageTime ?? 0) +
+                (_usageLoadedAt - AppStateManager.RecordedTime).TotalSeconds;
+            RefreshUsageTime();
+            _usageTimer.Start();
+        }
+
+        private void RefreshUsageTime()
+        {
+            var now = DateTime.Now;
+            static string FormatDuration(double seconds)
+            {
+                var duration = TimeSpan.FromSeconds(Math.Max(0, seconds));
+                return $"{(long)duration.TotalHours}:{duration:mm}:{duration:ss}";
+            }
+
+            TotalUsageTimeTextBlock.Text = FormatDuration(_usageAtLoad + (now - _usageLoadedAt).TotalSeconds);
+            CurrentUsingTimeTextBlock.Text = FormatDuration((now - AppStateManager.StartTime).TotalSeconds);
+        }
+
         private void AboutShortpadGrid_Unloaded(object sender, RoutedEventArgs e)
         {
-            MainGrid.Children.Clear(); // 清理UI元素
-
-            // 清理事件处理程序
-            VersionLabel.Content = string.Empty; // 清理文本内容
-            TempSize.Text = null; // 清理文本内容
+            _usageTimer.Stop();
         }
 
         // 点击按钮修改配置文件，更改数据文件夹路径

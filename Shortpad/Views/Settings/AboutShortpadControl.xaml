@@ -10,6 +10,7 @@
     d:DesignHeight="870"
     d:DesignWidth="982"
 
+    Loaded="AboutShortpadGrid_Loaded"
     Unloaded="AboutShortpadGrid_Unloaded"
 >
     <Grid x:Name="MainGrid">
@@ -32,6 +33,14 @@
                 </TextBlock.ToolTip>
             </TextBlock>
                 </Grid>
+            <GroupBox Header="使用情况" Style="{StaticResource SettingsCardGroup}">
+                <StackPanel>
+                    <TextBlock Text="总使用时长" Style="{StaticResource SettingsCaption}"/>
+                    <TextBlock x:Name="TotalUsageTimeTextBlock" TextWrapping="Wrap" Text="加载中……" Margin="0,3,0,10"/>
+                    <TextBlock Text="本次使用时长" Style="{StaticResource SettingsCaption}"/>
+                    <TextBlock x:Name="CurrentUsingTimeTextBlock" TextWrapping="Wrap" Text="加载中……" Margin="0,3,0,0"/>
+                </StackPanel>
+            </GroupBox>
             <GroupBox Header="开发团队" Style="{StaticResource SettingsCardGroup}">
                 <Grid>
                     <Label Content="策划、代码、美术：@Anonymity" HorizontalAlignment="Left" VerticalAlignment="Top"/>

@@ -24,7 +24,7 @@ namespace Shortpad.Managers
 
         private const string PendingRootName = ".pending-restore";
         private const string MarkerFileName = "pending.json";
-        private static readonly string[] ManagedDirectories = { "Images", "ExtensionData" };
+        private static readonly string[] ManagedDirectories = { "Images", "ExtensionData", "PluginSettings" };
         private static readonly string[] RequiredDatabases = { "ActionPage.db", "Button.db", "Setting.db" };
         private static readonly string[] SettingTables =
         {
@@ -316,7 +316,7 @@ namespace Shortpad.Managers
             rollbackOk = true;
             string rollbackRoot = Path.Combine(pendingRoot, "rollback-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(rollbackRoot);
-            string[] directories = { "Database", "Images", "ExtensionData" };
+            string[] directories = { "Database", "Images", "ExtensionData", "PluginSettings" };
             var oldMoved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var newPlaced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var emptyCreated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -326,6 +326,9 @@ namespace Shortpad.Managers
                 SQLiteConnection.ClearAllPools();
                 foreach (string directory in directories)
                 {
+                    // 旧备份没有插件启用状态时保留本机状态，避免意外启用插件。
+                    if (directory == "PluginSettings" && !Directory.Exists(Path.Combine(stagingRoot, directory)))
+                        continue;
                     string target = Path.Combine(dataRoot, directory);
                     if (File.Exists(target))
                         throw new IOException($"目标路径是文件，无法替换：{target}");
@@ -660,7 +663,7 @@ namespace Shortpad.Managers
             if (requireAllowedPrefix)
             {
                 string top = parts[0];
-                if (top != "Database" && top != "Images" && top != "ExtensionData")
+                if (top != "Database" && top != "Images" && top != "ExtensionData" && top != "PluginSettings")
                     throw new InvalidDataException($"备份文件包含不允许的目录：{path}");
                 if (top == "Database" && (parts.Length != 2 || !RequiredDatabases.Contains(parts[1])))
                     throw new InvalidDataException($"备份文件包含不允许的数据库文件：{path}");

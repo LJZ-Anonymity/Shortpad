@@ -17,6 +17,46 @@ namespace Shortpad.Tests.UI;
 public sealed class SettingsControlLayoutTests
 {
     [Fact]
+    public void UsageAndVersionAreOnAboutPage()
+    {
+        Assert.StartsWith(System.IO.Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        WpfTestHost.Run(() =>
+        {
+            var window = new SettingWindow { Width = 863, Height = 600, Opacity = 0,
+                ShowActivated = false, ShowInTaskbar = false };
+            var frame = new DispatcherFrame();
+            Exception? failure = null;
+            async void Check()
+            {
+                try
+                {
+                    window.Show();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    var navigate = typeof(SettingWindow).GetMethod("Navigate", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                    var host = (ContentControl)window.FindName("PageHost");
+                    navigate.Invoke(window, [SettingsPageId.About, false, true]);
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    var about = Assert.IsType<AboutShortpadControl>(host.Content);
+                    Assert.NotEmpty(((Label)about.FindName("VersionLabel")).Content.ToString()!);
+                    Assert.NotEqual("加载中……", ((TextBlock)about.FindName("TotalUsageTimeTextBlock")).Text);
+                    Assert.NotEqual("加载中……", ((TextBlock)about.FindName("CurrentUsingTimeTextBlock")).Text);
+                    var timer = (DispatcherTimer)typeof(AboutShortpadControl)
+                        .GetField("_usageTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(about)!;
+                    Assert.True(timer.IsEnabled);
+                    navigate.Invoke(window, [SettingsPageId.Convention, false, true]);
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Assert.False(timer.IsEnabled);
+                }
+                catch (Exception ex) { failure = ex; }
+                finally { window.Close(); frame.Continue = false; }
+            }
+            Dispatcher.CurrentDispatcher.BeginInvoke((Action)Check);
+            Dispatcher.PushFrame(frame);
+            if (failure != null) throw new Exception("About page failed", failure);
+        });
+    }
+
+    [Fact]
     public void BlacklistButtonsRemainAdjacentOnActualSettingsPage()
     {
         Assert.StartsWith(System.IO.Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);

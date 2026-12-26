@@ -1,8 +1,5 @@
 using Shortpad.Windows.MainWindows;
-using System.Windows.Threading;
-using Shortpad.Helpers.Common;
 using System.Windows.Controls;
-using Shortpad.Database.Core;
 using Shortpad.Database.SettingRepositories;
 using System.ComponentModel;
 using System.Windows.Media;
@@ -76,10 +73,7 @@ namespace Shortpad.Views.Settings
         private const string DefaultTrayIconPathRunning = "pack://application:,,,/Resources/Images/States/app_enabled.png"; // 运行时托盘图标路径
         private const string DefaultTrayIconPathPaused = "pack://application:,,,/Resources/Images/States/app_disabled.png"; // 暂停时托盘图标路径
         private WeakReference<Shortpad.Windows.MainWindows.SettingWindow> weakSettingWindow; // 弱引用设置窗口
-        private double currentSessionTime; // 当次应用使用时长
         SettingManager settingManager; // 设置管理器
-        private double totalUsageTime; // 总使用时长
-        private DispatcherTimer timer; // 定时器
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -136,7 +130,6 @@ namespace Shortpad.Views.Settings
         private async void InitializeAsync()
         {
             await LoadSettingsAsync(); // 异步加载设置
-            await LoadUsageTimeAsync(); // 异步加载使用时长
         }
 
         // 异步加载设置
@@ -145,7 +138,6 @@ namespace Shortpad.Views.Settings
             settingManager.LoadConventionsAsync(); // 初始化缓存数据
             Application.Current.Dispatcher.Invoke(() =>
             {
-                VersionLabel.Content = $"当前版本：{VersionHelper.CurrentVersion}"; // 加载版本信息（程序集版本）
                 AutoStartCheckBox.IsChecked = settingManager.conventions.AutoStart; // 加载开机自启动设置
                 RefreshAutoStart();
                 ShowNotificationCheckBox.IsChecked = settingManager.conventions.ShowNotification; // 加载显示启动完成提示设置
@@ -160,49 +152,6 @@ namespace Shortpad.Views.Settings
                 PanelTitleTextBox.Text = string.IsNullOrWhiteSpace(settingManager.conventions.PanelTitle)
                     ? ConventionRepository.DefaultPanelTitle // 老库可能为空，回退默认标题
                     : settingManager.conventions.PanelTitle; // 加载面板标题设置
-            });
-        }
-
-        // 异步加载使用时长
-        private async Task LoadUsageTimeAsync()
-        {
-            DateTime currentTime = DateTime.Now; // 获取当前时间
-            var Conventions = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取设置信息
-            totalUsageTime = Conventions.TotalUsageTime + (currentTime - AppStateManager.RecordedTime).TotalSeconds; // 加载总使用时长
-            currentSessionTime = (currentTime - AppStateManager.StartTime).TotalSeconds; // 更新当次应用使用时长
-            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; // 创建定时器
-            timer.Tick += Timer_Tick; // 定时器每秒更新使用时长
-            timer.Start(); // 启动定时器
-            Application.Current.Dispatcher.Invoke(() => // 更新界面显示
-            {
-                // 当次应用使用时长
-                var currentSessionTimeSpan = TimeSpan.FromSeconds(currentSessionTime);
-                double currentSessionHours = currentSessionTimeSpan.TotalHours;
-                CurrentUsingTimeTextBlock.Text = $"{currentSessionHours:0}:{currentSessionTimeSpan:mm}:{currentSessionTimeSpan:ss}";
-
-                // 总使用时长
-                var totalTimeSpan = TimeSpan.FromSeconds(totalUsageTime);
-                double totalHours = totalTimeSpan.TotalHours;
-                TotalUsageTimeTextBlock.Text = $"{totalHours:0}:{totalTimeSpan:mm}:{totalTimeSpan:ss}";
-            });
-        }
-
-        // 定时器每秒更新使用时长
-        private void Timer_Tick(object sender, EventArgs e)
-        {
-            currentSessionTime += 1; // 更新当次应用使用时长
-            totalUsageTime += 1; // 更新总使用时长
-            Application.Current.Dispatcher.Invoke(() => // 更新界面显示
-            {
-                // 当次应用使用时长
-                var currentSessionTimeSpan = TimeSpan.FromSeconds(currentSessionTime);
-                double currentSessionHours = currentSessionTimeSpan.TotalHours;
-                CurrentUsingTimeTextBlock.Text = $"{currentSessionHours:0}:{currentSessionTimeSpan:mm}:{currentSessionTimeSpan:ss}";
-
-                // 总使用时长
-                var totalTimeSpan = TimeSpan.FromSeconds(totalUsageTime);
-                double totalHours = totalTimeSpan.TotalHours;
-                TotalUsageTimeTextBlock.Text = $"{totalHours:0}:{totalTimeSpan:mm}:{totalTimeSpan:ss}";
             });
         }
 
@@ -344,21 +293,5 @@ namespace Shortpad.Views.Settings
             }
         }
 
-        // 窗体关闭释放资源
-        private void ConventionGrid_Unloaded(object sender, RoutedEventArgs e)
-        {
-            timer.Stop(); // 停止定时器
-            totalUsageTime = 0; // 清空总使用时长
-            currentSessionTime = 0; // 清空当次应用使用时长
-            AutoStartCheckBox = null;
-            ShowNotificationCheckBox = null;
-            ShowAddImageCheckBox = null;
-            HideTooltipCheckBox = null;
-            LongPressThresholdTextBox = null;
-            MouseMovePixelsTextBox = null;
-            LoopPageFlippingCheckBox = null;
-            CurrentUsingTimeTextBlock = null;
-            TotalUsageTimeTextBlock = null;
-        }
     }
 }

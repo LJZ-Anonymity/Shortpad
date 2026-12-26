@@ -1,24 +1,91 @@
-﻿<UserControl
-    x:Class="Shortpad.Views.Settings.Integration.Plugins.PluginManagementControl"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:local="clr-namespace:Shortpad.Views.Settings.Integration.Plugins"
+<UserControl x:Class="Shortpad.Views.Settings.Integration.Plugins.PluginManagementControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    mc:Ignorable="d"
-
-    d:DesignHeight="870"
-    d:DesignWidth="982"
->
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="15*"/>
-            <ColumnDefinition Width="952*"/>
-        </Grid.ColumnDefinitions>
-        <!-- 工具-插件管理 -->
-        <RadioButton Content="管理插件" ToolTip="插件管理" IsChecked="True" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
-        <Grid Margin="10,43,0,0" Grid.ColumnSpan="2">
-            
-        </Grid>
-    </Grid>
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="PluginListItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Surface" Background="Transparent" CornerRadius="5" Padding="8,5">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ListItemSelectedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PluginManagementButton" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
+            <Setter Property="Width" Value="Auto"/>
+            <Setter Property="MinWidth" Value="56"/>
+            <Setter Property="Padding" Value="10,0"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="10,8">
+        <StackPanel>
+            <GroupBox Header="插件管理" Style="{StaticResource SettingsCardGroup}">
+                <StackPanel>
+                    <WrapPanel>
+                        <Button Content="从文件安装" Style="{StaticResource PluginManagementButton}" Click="Install_Click"/>
+                        <Button Content="打开插件目录" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="OpenFolder_Click"/>
+                        <Button Content="刷新" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Refresh_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="Summary" Style="{StaticResource SettingsCaption}" Margin="0,10,0,6"/>
+                    <ListBox x:Name="PluginList" MinHeight="70" MaxHeight="300"
+                             Background="{DynamicResource PopupSurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                             ItemContainerStyle="{StaticResource PluginListItem}"
+                             SelectionChanged="PluginList_SelectionChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                    <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="6,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Status}" Style="{StaticResource SettingsCaption}" Margin="12,0,0,0"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </GroupBox>
+            <GroupBox x:Name="Details" Header="插件详情" Style="{StaticResource SettingsCardGroup}" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="PluginName" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PluginInfo" Style="{StaticResource SettingsCaption}" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="PluginDescription" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="PluginPath" Style="{StaticResource SettingsCaption}" Margin="0,6,0,10" TextTrimming="CharacterEllipsis"/>
+                    <CheckBox x:Name="EnabledCheck" Content="允许使用此插件" HorizontalAlignment="Left" Click="Enabled_Click"/>
+                    <TextBlock Text="启用后可由面板动作按需启动。禁用会停止该插件的宿主。" Style="{StaticResource SettingsCaption}" Margin="0,4,0,10"/>
+                    <WrapPanel>
+                        <Button x:Name="StartButton" Content="启动" Style="{StaticResource PluginManagementButton}" Click="Start_Click"/>
+                        <Button x:Name="StopButton" Content="停止宿主" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Stop_Click"/>
+                        <Button Content="卸载" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Uninstall_Click"/>
+                    </WrapPanel>
+                </StackPanel>
+            </GroupBox>
+            <TextBlock x:Name="Feedback" Style="{StaticResource SettingsCaption}" Margin="0,0,0,10"/>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

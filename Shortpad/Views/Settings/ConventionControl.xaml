@@ -10,7 +10,6 @@
     d:DesignHeight="870"
     d:DesignWidth="982"
     
-    Unloaded="ConventionGrid_Unloaded"
 >
     <Grid>
         <Grid.ColumnDefinitions>
@@ -40,7 +39,7 @@
                             <Button x:Name="WindowsStartupButton" Content="打开 Windows 启动应用设置" Style="{StaticResource SettingsButton}"
                                 HorizontalAlignment="Left" Visibility="Collapsed" Click="WindowsStartup_Click"/>
                             <CheckBox x:Name="FileVerbCheckBox" Content="资源管理器右键菜单 · 添加到 Shortpad"
-                                HorizontalAlignment="Left" Click="FileVerb_Click" Margin="0,8,0,1" ToolTipService.ShowOnDisabled="True">
+                                HorizontalAlignment="Left" Click="FileVerb_Click" Margin="0,1" ToolTipService.ShowOnDisabled="True">
                                 <CheckBox.ToolTip>
                                     <ToolTip MaxWidth="360">
                                         <TextBlock x:Name="FileVerbStatus" TextWrapping="Wrap"/>
@@ -114,17 +113,6 @@
                             </Popup>
                         </Grid>
                     </GroupBox>
-                <GroupBox Header="软件更新" Style="{StaticResource SettingsCardGroup}">
-                    <Label x:Name="VersionLabel" Content="当前版本：" VerticalAlignment="Top" FontSize="14" HorizontalContentAlignment="Right" HorizontalAlignment="Left"/>
-                </GroupBox>
-                <GroupBox Header="使用情况" Style="{StaticResource SettingsCardGroup}">
-                    <StackPanel>
-                        <TextBlock Text="总使用时长" Style="{StaticResource SettingsCaption}"/>
-                        <TextBlock x:Name="TotalUsageTimeTextBlock" TextWrapping="Wrap" Text="加载中……" Margin="0,3,0,10"/>
-                        <TextBlock Text="本次使用时长" Style="{StaticResource SettingsCaption}"/>
-                        <TextBlock x:Name="CurrentUsingTimeTextBlock" TextWrapping="Wrap" Text="加载中……" Margin="0,3,0,0"/>
-                    </StackPanel>
-                </GroupBox>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

@@ -21,6 +21,10 @@ public sealed class ConfigArchiveTests : IDisposable
     {
         string source = CreateDataRoot("source", "新配置");
         string target = CreateDataRoot("target", "旧配置");
+        Directory.CreateDirectory(Path.Combine(source, "PluginSettings"));
+        Directory.CreateDirectory(Path.Combine(target, "PluginSettings"));
+        File.WriteAllText(Path.Combine(source, "PluginSettings", "disabled.json"), "[\"one.dll\"]");
+        File.WriteAllText(Path.Combine(target, "PluginSettings", "disabled.json"), "[\"two.dll\"]");
         File.Delete(Path.Combine(source, "Images", "only-old.txt"));
         string archive = Path.Combine(GetTestRoot("archives"), "backup.spbackup");
 
@@ -32,6 +36,7 @@ public sealed class ConfigArchiveTests : IDisposable
         Assert.Contains(exported.Files, file => file.Path == "Database/Setting.db");
         Assert.Contains(exported.Files, file => file.Path == "Images/logo.png");
         Assert.Contains(exported.Files, file => file.Path == "ExtensionData/sample/config.json");
+        Assert.Contains(exported.Files, file => file.Path == "PluginSettings/disabled.json");
 
         using (var zip = ZipFile.OpenRead(archive))
         {
@@ -56,6 +61,7 @@ public sealed class ConfigArchiveTests : IDisposable
 
             Assert.Equal("新配置", File.ReadAllText(Path.Combine(target, "Images", "logo.png")));
             Assert.Equal("{\"enabled\":true}", File.ReadAllText(Path.Combine(target, "ExtensionData", "sample", "config.json")));
+            Assert.Equal("[\"one.dll\"]", File.ReadAllText(Path.Combine(target, "PluginSettings", "disabled.json")));
             Assert.False(File.Exists(Path.Combine(target, "Images", "only-old.txt")));
             Assert.True(File.Exists(Path.Combine(target, "logs", "old.log")));
             Assert.False(File.Exists(Path.Combine(target, "Database", "old-marker.txt")));

@@ -23,6 +23,15 @@ namespace Shortpad.Plugins
     /// </summary>
     public class ModuleLoader
     {
+        internal event Action? PluginStateChanged;
+
+        private void NotifyPluginStateChanged()
+        {
+            var handlers = PluginStateChanged;
+            if (handlers is null) return;
+            foreach (Action handler in handlers.GetInvocationList())
+                try { handler(); } catch (Exception ex) { Debug.WriteLine(ex); }
+        }
         private static readonly TimeSpan GateWaitTimeout = TimeSpan.FromSeconds(3);
         private static readonly TimeSpan ShutdownBudget = TimeSpan.FromSeconds(3);
         private const int CommandTimeoutMs = 5000;
@@ -73,7 +82,8 @@ namespace Shortpad.Plugins
             try
             {
                 string path = NormalizeHostKey(modulePath);
-                if (_isShuttingDown || !IsPathUnderRoot(path, GetDefaultPluginRoot()) || !authorized()) return false;
+                if (_isShuttingDown || !IsPathUnderRoot(path, GetDefaultPluginRoot()) ||
+                    !PluginAvailabilityStore.Current.IsEnabled(path) || !authorized()) return false;
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 string actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
                 if (!string.Equals(actual, hash, StringComparison.Ordinal) || !authorized()) return false;
@@ -117,10 +127,71 @@ namespace Shortpad.Plugins
                     ShutdownHandles(
                         new List<(string Name, PluginHostHandle Handle)> { (moduleName, handle) },
                         DateTime.UtcNow + ShutdownBudget);
+                    NotifyPluginStateChanged();
                 }
             }
             finally
             {
+                _lifecycleGate.Release();
+            }
+        }
+
+        /// <summary>停止该文件关联的普通及已验证宿主，不删除插件或数据。</summary>
+        internal void UnloadPluginFile(string path)
+        {
+            string full = NormalizeHostKey(path);
+            if (!_lifecycleGate.Wait(GateWaitTimeout))
+                throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
+            try
+            {
+                List<(string Name, PluginHostHandle Handle)> handles;
+                lock (_hostsLock)
+                {
+                    handles = _hosts.Where(x => string.Equals(x.Value.ModulePath, full, StringComparison.OrdinalIgnoreCase))
+                        .Select(x => (x.Key, x.Value)).ToList();
+                    foreach (var item in handles) _hosts.Remove(item.Name);
+                }
+                ShutdownHandles(handles, DateTime.UtcNow + ShutdownBudget);
+                NotifyPluginStateChanged();
+            }
+            finally { _lifecycleGate.Release(); }
+        }
+
+        /// <summary>通过临时宿主读取信息，不调用插件的 ActivateAsync。</summary>
+        internal ModuleMetadata InspectPluginFile(string path)
+        {
+            string full = NormalizeHostKey(path);
+            string root = GetDefaultPluginRoot();
+            if (!IsPathUnderRoot(full, root) || !PluginAvailabilityStore.Current.IsEnabled(full))
+                throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
+            if (!_lifecycleGate.Wait(GateWaitTimeout))
+                throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
+            Process? process = null;
+            PluginHostHandle? handle = null;
+            try
+            {
+                if (_isShuttingDown || !PluginAvailabilityStore.Current.IsEnabled(full))
+                    throw new UnauthorizedAccessException("插件已禁用或程序正在退出。");
+                string pipe = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
+                process = StartHostProcess(ResolveHostExecutable(), full, pipe, root,
+                    Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder));
+                handle = ConnectToHost(pipe, process, full);
+                return RequestMetadata(handle);
+            }
+            finally
+            {
+                if (handle is not null)
+                {
+                    var deadline = DateTime.UtcNow + ShutdownBudget;
+                    TrySendBeforeDeadline(handle, "shutdown", deadline);
+                    WaitForProcessExit(process, deadline);
+                    handle.Dispose();
+                }
+                else if (process is not null)
+                {
+                    try { if (!process.HasExited) process.Kill(true); } catch { }
+                    process.Dispose();
+                }
                 _lifecycleGate.Release();
             }
         }
@@ -145,6 +216,7 @@ namespace Shortpad.Plugins
                 }
 
                 ShutdownHandles(snapshot, DateTime.UtcNow + ShutdownBudget);
+                NotifyPluginStateChanged();
             }
             catch (Exception ex)
             {
@@ -228,6 +300,11 @@ namespace Shortpad.Plugins
                 _toast.Show($"插件模块不在插件目录内（{pluginRoot}），已取消加载", ToastType.Warning);
                 return;
             }
+            if (!PluginAvailabilityStore.Current.IsEnabled(moduleKey))
+            {
+                _toast.Show("此插件已被禁用，请在插件管理中启用。", ToastType.Warning);
+                return;
+            }
 
             PluginHostHandle? existing = GetHost(moduleKey);
             if (existing is not null)
@@ -290,6 +367,7 @@ namespace Shortpad.Plugins
                 if (authorized is not null && !authorized()) throw new UnauthorizedAccessException("插件授权已撤回。");
                 ActivateHandle(handle);
                 handle.Ready = true;
+                NotifyPluginStateChanged();
             }
             catch
             {
@@ -349,7 +427,7 @@ namespace Shortpad.Plugins
         }
 
         private static string GetDefaultPluginRoot()
-            => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Extensions"));
+            => Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginFolder);
 
         private static bool IsPathUnderRoot(string fullModulePath, string rootPath)
         {
@@ -393,6 +471,7 @@ namespace Shortpad.Plugins
             if (removed is null) return;
 
             ReleaseHandle(removed, graceful: false, deadline: DateTime.UtcNow);
+            NotifyPluginStateChanged();
 
             if (shouldWarn)
             {

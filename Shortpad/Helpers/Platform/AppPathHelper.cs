@@ -75,7 +75,7 @@ namespace Shortpad.Helpers.Platform
         /// <summary>
         /// 扩展文件夹路径
         /// </summary>
-        public static string PluginFolder => Path.Combine(ProgramRoot, "Extensions");
+        public static string PluginFolder => Path.Combine(ProgramRoot, "Plugins");
 
         /// <summary>
         /// 确保目录存在，如果不存在则创建
