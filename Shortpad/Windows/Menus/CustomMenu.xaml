@@ -88,7 +88,7 @@
                         <TextBlock Text="终止动作" Style="{StaticResource MenuButtonTextBlock}"/>
                     </Grid>
                 </Button>-->
-                <Button Click="SwitchTheme" ToolTip="切换主题" Style="{StaticResource MenuButton}">
+                <Button x:Name="ThemeButton" Click="ThemeSubmenuClick" MouseEnter="ThemeSubmenuEnter" MouseLeave="ThemeSubmenuLeave" ToolTip="切换主题" Style="{StaticResource MenuButton}">
                     <Grid>
                         <ui:IconImage Source="{x:Static icons:LucideIcons.SunMoon}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Text="切换主题模式" Style="{StaticResource MenuButtonTextBlock}"/>

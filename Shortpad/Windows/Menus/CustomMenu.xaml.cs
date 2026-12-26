@@ -1,8 +1,11 @@
 using Shortpad.Managers.Platform;
 using Shortpad.Helpers.Platform;
+using Shortpad.Helpers.UI;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Diagnostics;
 using Shortpad.Managers;
+using Shortpad.Contracts.Models;
 using Shortpad.UI.Media;
 using System.Windows;
 using System.IO;
@@ -12,10 +15,17 @@ namespace Shortpad.Windows.Menus
     public partial class CustomMenu : BaseMenuWindow
     {
         private readonly App app = (App.Current as App);
+        private readonly OperationSubmenuController _submenus = new();
 
         public CustomMenu()
         {
             InitializeComponent();
+            _submenus.Register(ThemeButton,
+            [
+                new("亮色", null, (_, _) => SelectTheme(ThemePreferenceMode.Light), IsChecked: () => ThemePreference.Mode == ThemePreferenceMode.Light),
+                new("暗色", null, (_, _) => SelectTheme(ThemePreferenceMode.Dark), IsChecked: () => ThemePreference.Mode == ThemePreferenceMode.Dark),
+                new("跟随当前电脑主题", null, (_, _) => SelectTheme(ThemePreferenceMode.System), IsChecked: () => ThemePreference.Mode == ThemePreferenceMode.System)
+            ]);
         }
 
         // 重写基类的窗口加载方法
@@ -55,13 +65,18 @@ namespace Shortpad.Windows.Menus
             base.Visibility = Visibility.Hidden; // 隐藏当前窗口
         }
 
-        private void SwitchTheme(object sender, RoutedEventArgs e)
+        private void ThemeSubmenuEnter(object sender, MouseEventArgs e) => _submenus.Open(ThemeButton, false);
+        private void ThemeSubmenuLeave(object sender, MouseEventArgs e) => _submenus.ScheduleClose();
+        private void ThemeSubmenuClick(object sender, RoutedEventArgs e) => _submenus.Open(ThemeButton, true);
+
+        private void SelectTheme(ThemePreferenceMode mode)
         {
-            AppStateManager.IsDarkMode = !AppStateManager.IsDarkMode;
-
-            // 主题变了，字体也要跟着换成该主题自己的；否则会沿用另一主题的字体
-            try { Shortpad.App.RefreshGlobalFontForActiveTheme(); } catch { }
-
+            if (!ThemePreference.Select(mode))
+            {
+                new ToastManager().Show("保存主题模式失败，请查看日志。", ToastType.Error);
+                return;
+            }
+            _submenus.CloseAll();
             base.Visibility = Visibility.Hidden; // 隐藏当前窗口
         }
 
@@ -98,6 +113,7 @@ namespace Shortpad.Windows.Menus
         // 关闭窗口前释放资源
         protected override void OnClosed(EventArgs e)
         {
+            _submenus.Dispose();
             base.OnClosed(e);
         }
     }

@@ -854,7 +854,7 @@ namespace Shortpad.Windows.Menus
                 [
                     new("动作ID", Shortpad.UI.Media.LucideIcons.File, CopyActionID_Click),
                     new("动作名称", Shortpad.UI.Media.LucideIcons.File, CopyActionName_Click)
-                ])
+                ], ShowChildrenIndicator: false)
             ]);
         }
 

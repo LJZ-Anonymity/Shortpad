@@ -147,6 +147,7 @@ namespace Shortpad
                 CheckAndUpdateDatabase(); // 检查并升级数据库
                 ProcessSceneIndex.Refresh(); // 建立进程场景内存索引，呼出时不再查库
 
+                ThemePreference.Initialize();
                 RestoreGlobalFontFamilyFromDatabase(); // 恢复全局字体设置
                 ApplyDefaultWindowStyle();
                 InitializeMainWindow();
@@ -1186,6 +1187,7 @@ namespace Shortpad
         // 退出应用释放资源
         protected override void OnExit(ExitEventArgs e)
         {
+            ThemePreference.Dispose();
             // 每一步独立容错：退出阶段任一步抛异常都不应让后续清理被跳过，
             // 否则会残留全局钩子或后台服务。
             SafeCleanup("释放托盘图标", DisposeTaskbarIcon);

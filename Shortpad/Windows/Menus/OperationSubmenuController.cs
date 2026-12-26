@@ -8,8 +8,8 @@ using Shortpad.UI.UserControls;
 
 namespace Shortpad.Windows.Menus;
 
-internal sealed record OperationMenuEntry(string Label, ImageSource Icon, RoutedEventHandler? Execute,
-    OperationMenuEntry[]? Children = null);
+internal sealed record OperationMenuEntry(string Label, ImageSource? Icon, RoutedEventHandler? Execute,
+    OperationMenuEntry[]? Children = null, Func<bool>? IsChecked = null, bool ShowChildrenIndicator = true);
 
 // Each level owns a Popup anchored to the actual parent button.
 internal sealed class OperationSubmenuController : IDisposable
@@ -57,11 +57,20 @@ internal sealed class OperationSubmenuController : IDisposable
         foreach (var entry in entries)
         {
             var content = new Grid();
-            var icon = new IconImage { Source = entry.Icon, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(7, 0, 0, 0) };
-            icon.SetResourceReference(IconImage.ColorProperty, "ImageBrush");
-            var label = new TextBlock { Text = entry.Label + (entry.Children != null ? "  ›" : ""), Margin = new Thickness(30, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            if (entry.IsChecked != null)
+            {
+                var check = new CheckBox { IsChecked = entry.IsChecked(), IsHitTestVisible = false, Focusable = false,
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) };
+                content.Children.Add(check);
+            }
+            else if (entry.Icon != null)
+            {
+                var icon = new IconImage { Source = entry.Icon, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(7, 0, 0, 0) };
+                icon.SetResourceReference(IconImage.ColorProperty, "ImageBrush");
+                content.Children.Add(icon);
+            }
+            var label = new TextBlock { Text = entry.Label + (entry.Children != null && entry.ShowChildrenIndicator ? "  ›" : ""), Margin = new Thickness(30, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            content.Children.Add(icon);
             content.Children.Add(label);
             var button = new Button { Content = content, Tag = entry.Children, HorizontalContentAlignment = HorizontalAlignment.Left };
             button.SetResourceReference(FrameworkElement.StyleProperty, "MenuButton");
