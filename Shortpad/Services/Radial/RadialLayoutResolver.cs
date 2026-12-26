@@ -31,7 +31,7 @@ internal static class RadialLayoutResolver
         // Usage counters do not change the action identity.
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1, data.Data2,
+            data.ActionUid, data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1, data.Data2,
             data.Data3, data.Description, data.CreateTime, data.LatestEditTime, data.ActionType
         });
         return Convert.ToHexString(SHA256.HashData(bytes));

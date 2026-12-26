@@ -5,6 +5,7 @@ namespace Shortpad.Windows.MainWindows
     {
         Convention = 111,
         PanelTriggers = 121,
+        Radial = 122,
         FunctionShortcuts = 131,
         Blacklist = 141,
         Appearance = 151,
@@ -20,6 +21,7 @@ namespace Shortpad.Windows.MainWindows
         {
             111 => SettingsPageId.Convention,
             121 => SettingsPageId.PanelTriggers,
+            122 => SettingsPageId.Radial,
             131 => SettingsPageId.FunctionShortcuts,
             141 => SettingsPageId.Blacklist,
             151 => SettingsPageId.Appearance,

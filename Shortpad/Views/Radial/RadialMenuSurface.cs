@@ -11,13 +11,27 @@ internal sealed class RadialMenuSurface(RadialLayout layout) : FrameworkElement
 {
     internal const double SizeDip = 300;
     internal RadialDirection? Highlight { get; set; }
-    private static readonly Brush Normal = Frozen(Color.FromArgb(238, 37, 39, 44));
-    private static readonly Brush Selected = Frozen(Color.FromRgb(0, 95, 184));
-    private static readonly Brush Inactive = Frozen(Color.FromArgb(210, 49, 50, 53));
-    private static readonly Pen Edge = new(Frozen(Color.FromRgb(105, 108, 115)), 1);
-    private static readonly Brush Text = Brushes.White;
-    private static Brush Frozen(Color color)
+    private static DependencyProperty ThemeColor(string name, Color fallback) =>
+        DependencyProperty.Register(name, typeof(Color), typeof(RadialMenuSurface),
+            new FrameworkPropertyMetadata(fallback, FrameworkPropertyMetadataOptions.AffectsRender));
+    private static readonly DependencyProperty CardColor = ThemeColor("Card", Color.FromRgb(41, 41, 41));
+    private static readonly DependencyProperty BackgroundColor = ThemeColor("Surface", Color.FromRgb(32, 32, 32));
+    private static readonly DependencyProperty BorderColor = ThemeColor("Edge", Color.FromRgb(61, 61, 61));
+    private static readonly DependencyProperty TextColor = ThemeColor("Text", Colors.White);
+    private static readonly DependencyProperty SelectedColor = ThemeColor("Selected", Color.FromRgb(50, 108, 243));
+
+    internal void UseTheme()
     {
+        SetResourceReference(CardColor, "SettingsCardColor");
+        SetResourceReference(BackgroundColor, "SettingsBackgroundColor");
+        SetResourceReference(BorderColor, "SettingsBorderColor");
+        SetResourceReference(TextColor, "SettingsTextColor");
+        SetResourceReference(SelectedColor, "AccentColor");
+    }
+
+    private static Brush Frozen(Color color, byte? alpha = null)
+    {
+        if (alpha.HasValue) color.A = alpha.Value;
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         return brush;
@@ -26,6 +40,11 @@ internal sealed class RadialMenuSurface(RadialLayout layout) : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
+        var normal = Frozen((Color)GetValue(CardColor), 245);
+        var inactive = Frozen((Color)GetValue(BackgroundColor), 225);
+        var selected = Frozen((Color)GetValue(SelectedColor));
+        var textBrush = Frozen((Color)GetValue(TextColor));
+        var edge = new Pen(Frozen((Color)GetValue(BorderColor)), 1);
         var center = new Point(SizeDip / 2, SizeDip / 2);
         static Point At(Point c, double radius, double angle) =>
             new(c.X + radius * Math.Sin(angle), c.Y - radius * Math.Cos(angle));
@@ -43,10 +62,11 @@ internal sealed class RadialMenuSurface(RadialLayout layout) : FrameworkElement
             }
             geometry.Freeze();
             var action = layout.Slots[i];
-            dc.DrawGeometry(action == null ? Inactive : Highlight == (RadialDirection)i ? Selected : Normal, Edge, geometry);
+            bool highlighted = action != null && Highlight == (RadialDirection)i;
+            dc.DrawGeometry(action == null ? inactive : highlighted ? selected : normal, edge, geometry);
             string label = action?.Title ?? "—";
             var text = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                new Typeface("Segoe UI"), 12, Text, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+                new Typeface("Segoe UI"), 12, highlighted ? Brushes.White : textBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip)
             {
                 MaxTextWidth = 74, MaxTextHeight = 30, Trimming = TextTrimming.CharacterEllipsis,
                 TextAlignment = TextAlignment.Center

@@ -28,6 +28,7 @@ internal sealed class RadialMenuWindow : Window
         Topmost = true;
         ResizeMode = ResizeMode.NoResize;
         surface = new RadialMenuSurface(layout);
+        surface.UseTheme();
         Content = surface;
     }
 

@@ -2,7 +2,7 @@ using Shortpad.Input;
 
 namespace Shortpad.Services.Radial;
 
-// Opt-in adapter for a future host. It does not install hooks, read the OS, or show a window.
+// Opt-in session used by the input host. It does not install hooks or access the UI.
 // Route calls must be serialized by the caller; the commit gate independently guards async lookup.
 internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
     Func<RadialLayout, RadialCommitGate> createGate)

@@ -253,6 +253,7 @@ namespace Shortpad.Windows.MainWindows
             {
                 new(SettingsPageId.Convention, "基础设置", "常规", "启动 面板 托盘 更新", LucideIcons.Settings, () => new ConventionControl(this)),
                 new(SettingsPageId.PanelTriggers, "基础设置", "面板触发", "弹出面板 鼠标 键盘 快捷键", LucideIcons.Smartphone, () => new OpenMainWindowControl(this)),
+                new(SettingsPageId.Radial, "基础设置", "轮盘菜单", "八方向 触发 动作 场景", LucideIcons.Settings, () => new RadialSettingsControl(), false),
                 new(SettingsPageId.FunctionShortcuts, "基础设置", "功能快捷键", "全局 快捷键", LucideIcons.Settings, () => new FunctionShortcutKeysControl(this), Hidden: true),
                 new(SettingsPageId.Blacklist, "基础设置", "黑名单", "禁用 应用 全屏 白名单", LucideIcons.Ban, () => new BlacklistControl(this)),
                 new(SettingsPageId.Appearance, "基础设置", "外观", "主题 颜色 字体 背景 圆角", LucideIcons.Shirt, () => new AppearanceControl(this)),

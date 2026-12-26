@@ -54,6 +54,7 @@ using Shortpad.Input;
 
 using Shortpad.Platform.Files;
 using Shortpad.Services.Files;
+using Shortpad.Services.Radial;
 
 namespace Shortpad
 {
@@ -71,8 +72,10 @@ namespace Shortpad
         private bool _isOpenKeyClickedOutside = false; // 是否在外部按下了唤出键
         private KeyCode? _lastKeyCode = null; // 上一个按键码
         private string _previewRunningPath; // 预览运行图标路径
+        private RadialInputHost? radial;
+        internal void ReloadRadial() => radial?.Reload();
         private string _previewPausedPath; // 预览暂停图标路径
-        private TaskPoolGlobalHook? hook; // 全局钩子
+        private EventLoopGlobalHook? hook; // 全局钩子
         private TaskbarIcon? taskbarIcon; // 托盘图标
         private static readonly Lazy<HashSet<string>> KnownSystemFontNames = new(
             () => new HashSet<string>(
@@ -476,13 +479,29 @@ namespace Shortpad
         // 初始化钩子
         private async Task InitializeHookAsync()
         {
-            hook = new(); // 创建钩子
-            hook.KeyPressed += Hook_KeyPressed; // 按键按下事件
-            hook.KeyReleased += Hook_KeyReleased; // 按键松开事件
-            hook.MousePressed += Hook_MousePressed; // 鼠标按下事件
-            hook.MouseReleased += Hook_MouseReleased; // 鼠标松开事件
+            radial ??= new RadialInputHost(Dispatcher, CanProcessHook);
+            radial.Reload();
+            hook = new();
+            // 保持旧处理器在线程池执行，轮盘只消费按顺序到达的物理事件。
+            hook.KeyPressed += OrderedKeyPressed;
+            hook.KeyReleased += OrderedKeyReleased;
+            hook.MouseMoved += OrderedMouseMoved;
+            hook.MousePressed += (_, e) => _ = Task.Run(() => Hook_MousePressed(this, e));
+            hook.MouseReleased += (_, e) => _ = Task.Run(() => Hook_MouseReleased(this, e));
             await hook.RunAsync().ConfigureAwait(false); // 启动钩子
         }
+
+        private void OrderedKeyPressed(object? sender, KeyboardHookEventArgs e)
+        {
+            if (radial?.Key(e, true) != true) _ = Task.Run(() => Hook_KeyPressed(this, e));
+        }
+
+        private void OrderedKeyReleased(object? sender, KeyboardHookEventArgs e)
+        {
+            if (radial?.Key(e, false) != true) _ = Task.Run(() => Hook_KeyReleased(this, e));
+        }
+
+        private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
 
         // 鼠标按下事件
         private void Hook_MousePressed(object? sender, MouseHookEventArgs e)
@@ -1165,7 +1184,8 @@ namespace Shortpad
             var toast = new ToastManager(); // 消息提醒管理器
             try
             {
-                hook?.Dispose(); // 销毁当前钩子
+                radial?.Suspend();
+                DisposeHook(); // 销毁当前钩子
                 hook = null; // 清空钩子
                 if (AppStateManager.Pause) InitializeHookAsync(); // 重新初始化钩子
             }
@@ -1192,6 +1212,7 @@ namespace Shortpad
             // 每一步独立容错：退出阶段任一步抛异常都不应让后续清理被跳过，
             // 否则会残留全局钩子或后台服务。
             SafeCleanup("释放托盘图标", DisposeTaskbarIcon);
+            SafeCleanup("释放轮盘", () => radial?.Dispose());
             SafeCleanup("释放全局钩子", DisposeHook);
 
             // 再卸载扩展宿主
@@ -1270,10 +1291,10 @@ namespace Shortpad
         {
             if (hook != null)
             {
-                hook.MouseReleased -= Hook_MouseReleased; // 移除鼠标松开事件处理器
-                hook.MousePressed -= Hook_MousePressed; // 移除鼠标按下事件处理器
-                hook.KeyReleased -= Hook_KeyReleased; // 移除按键松开事件处理器
-                hook.KeyPressed -= Hook_KeyPressed; // 移除按键按下事件处理器
+                hook.MouseMoved -= OrderedMouseMoved;
+                hook.KeyReleased -= OrderedKeyReleased;
+                hook.KeyPressed -= OrderedKeyPressed;
+                // Dispose releases the remaining mouse handlers with the hook.
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
             }

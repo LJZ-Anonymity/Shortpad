@@ -1,0 +1,35 @@
+<UserControl x:Class="Shortpad.Views.Settings.RadialSettingsControl"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8">
+  <StackPanel>
+   <GroupBox Header="轮盘触发" Style="{StaticResource SettingsCardGroup}">
+    <StackPanel Margin="4">
+     <CheckBox x:Name="EnabledBox" Content="启用八方向轮盘" HorizontalAlignment="Left"/>
+     <TextBlock Text="默认关闭。触发键会传递给当前应用，请选择未被其他软件占用的独立功能键。"
+        Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6"/>
+     <StackPanel Orientation="Horizontal" Margin="0,4">
+      <TextBlock Text="触发键" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <ComboBox x:Name="KeyBox" Width="110" HorizontalAlignment="Left"/>
+     </StackPanel>
+     <TextBlock Text="按住触发键并移动鼠标选择方向，松开执行所绑定的动作。Esc、其他按键或切换前台窗口取消。请仅绑定您信任的动作。"
+       TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
+    </StackPanel>
+   </GroupBox>
+   <GroupBox Header="方向绑定" Style="{StaticResource SettingsCardGroup}">
+    <StackPanel Margin="4">
+     <TextBlock Text="场景可以继承全局方向、禁用方向或指定动作。动作变更后请重新绑定。"
+       TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8"/>
+     <ComboBox x:Name="SceneBox" HorizontalAlignment="Left" MinWidth="180" MaxWidth="400"
+       SelectionChanged="SceneChanged" Margin="0,0,0,8"/>
+     <Grid x:Name="SlotsGrid"/>
+    </StackPanel>
+   </GroupBox>
+   <StackPanel Orientation="Horizontal" Margin="4,8">
+    <Button x:Name="SaveButton" Content="保存轮盘设置" Style="{StaticResource SettingsButton}" Click="SaveClick"/>
+    <Button Content="重新载入" Style="{StaticResource SettingsButton}" Click="ReloadClick" Margin="8,0,0,0"/>
+   </StackPanel>
+   <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="4"/>
+  </StackPanel>
+ </ScrollViewer>
+</UserControl>
