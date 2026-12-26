@@ -40,7 +40,12 @@ namespace Shortpad.Windows.MainWindows
         // 初始化窗口
         private async void SettingWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            if (_initializing || _navigationReady) return;
+            _initializing = true;
+            try
+            {
             await _settingManager.CacheOriginalSettingsAsync(); // 缓存原始设置
+            if (_closed) return;
             var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
             _rememberPage = convention?.RememberLastPage == true;
             Navigate(_rememberPage ? SettingsPageIds.FromStored(convention!.LastPage) : SettingsPageId.Convention,
@@ -48,10 +53,13 @@ namespace Shortpad.Windows.MainWindows
             _navigationReady = true;
 
             CancelSettingsButton.Visibility = Visibility.Hidden; // 初始化时隐藏撤销按钮，因为还没有修改
+            }
+            finally { _initializing = false; }
         }
 
         protected override void OnClosed(EventArgs e)
         {
+            _closed = true;
             base.OnClosed(e);
             TestButtonHoverState.IsHovered = false;
             PageHost.Content = null;
@@ -254,6 +262,8 @@ namespace Shortpad.Windows.MainWindows
         private ListCollectionView? _pageView;
         private SettingsPageId? _currentPage;
         private bool _navigationReady;
+        private bool _initializing;
+        private bool _closed;
         private bool _navigating;
         private bool _filtering;
         private bool _rememberPage;
@@ -267,6 +277,7 @@ namespace Shortpad.Windows.MainWindows
             {
                 if (_radial.CanUndo) CancelSettingsButton.Visibility = Visibility.Visible;
             };
+            _radial.SectionSelected += NotifyRadialSection;
             return _radial;
         }
 
@@ -302,9 +313,16 @@ namespace Shortpad.Windows.MainWindows
                 .All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
         }
 
+        private static SettingsPageId ParentPage(SettingsPageId id) => id switch
+        {
+            SettingsPageId.Privacy => SettingsPageId.About,
+            SettingsPageId.RadialActions => SettingsPageId.Radial,
+            _ => id
+        };
+
         private void Navigate(SettingsPageId id, bool record = true, bool force = false)
         {
-            PageEntry? page = _pages.FirstOrDefault(p => p.Id == (id == SettingsPageId.Privacy ? SettingsPageId.About : id));
+            PageEntry? page = _pages.FirstOrDefault(p => p.Id == ParentPage(id));
             if (page == null)
             {
                 id = SettingsPageId.Convention;
@@ -320,6 +338,8 @@ namespace Shortpad.Windows.MainWindows
                 var content = page.Create();
                 PageHost.Content = content;
                 _currentPage = id;
+                if (content is RadialSettingsControl radial)
+                    radial.SelectSection(id == SettingsPageId.RadialActions);
                 NavigationList.SelectedItem = _pageView?.Contains(page) == true ? page : null;
                 SettingsFooter.Visibility = page.ShowFooter ? Visibility.Visible : Visibility.Collapsed;
                 if (id == SettingsPageId.Privacy && content is AboutShortpadControl about)
@@ -336,6 +356,15 @@ namespace Shortpad.Windows.MainWindows
         {
             if (_navigating || _currentPage is not (SettingsPageId.About or SettingsPageId.Privacy)) return;
             var id = privacy ? SettingsPageId.Privacy : SettingsPageId.About;
+            if (_currentPage == id) return;
+            _currentPage = id;
+            if (_navigationReady) RecordCurrentPage();
+        }
+
+        private void NotifyRadialSection(bool actions)
+        {
+            if (_navigating || _currentPage is not (SettingsPageId.Radial or SettingsPageId.RadialActions)) return;
+            var id = actions ? SettingsPageId.RadialActions : SettingsPageId.Radial;
             if (_currentPage == id) return;
             _currentPage = id;
             if (_navigationReady) RecordCurrentPage();
@@ -375,7 +404,7 @@ namespace Shortpad.Windows.MainWindows
                 _pageView.Refresh();
                 // Filtering only previews results. It never opens or records a page.
                 NavigationList.SelectedItem = _pages.FirstOrDefault(p =>
-                    p.Id == (_currentPage == SettingsPageId.Privacy ? SettingsPageId.About : _currentPage)
+                    p.Id == (_currentPage is { } current ? ParentPage(current) : (SettingsPageId?)null)
                     && MatchesSearch(p, SearchBox.Text));
             }
             finally { _filtering = false; }

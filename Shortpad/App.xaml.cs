@@ -55,7 +55,6 @@ using Shortpad.Mcp;
 using SharpHook;
 using System.IO;
 
-
 namespace Shortpad
 {
     public partial class App : Application
@@ -506,14 +505,32 @@ namespace Shortpad
 
         private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
 
-        private bool radialOwnsRightButton;
+        private readonly HashSet<MouseButton> radialOwnedButtons = new();
+        private readonly HashSet<MouseButton> panelOwnedButtons = new();
+
+        private static bool IsRadialSuppressible(MouseButton button) =>
+            button is MouseButton.Button2 or MouseButton.Button4 or MouseButton.Button5;
+
+        private bool OwnsPanelSideButton(MouseButton button)
+        {
+            if (AppStateManager.Pause || !CanProcessHook()) return false;
+            var conditions = AppStateManager.OpenMainWindowConditions;
+            return conditions != null && (button == MouseButton.Button4 && conditions.OpenMainWindowByX1MouseClick ||
+                button == MouseButton.Button5 && conditions.OpenMainWindowByX2MouseClick);
+        }
 
         private void OrderedMousePressed(object? sender, MouseHookEventArgs e)
         {
             bool owned = radial?.MouseButton(e, true) == true;
-            if (!e.IsEventSimulated && e.Data.Button == MouseButton.Button2 && owned)
+            if (!e.IsEventSimulated && owned && IsRadialSuppressible(e.Data.Button))
             {
-                radialOwnsRightButton = true;
+                radialOwnedButtons.Add(e.Data.Button);
+                e.SuppressEvent = true;
+            }
+            else if (!e.IsEventSimulated && !owned &&
+                e.Data.Button is MouseButton.Button4 or MouseButton.Button5 && OwnsPanelSideButton(e.Data.Button))
+            {
+                panelOwnedButtons.Add(e.Data.Button);
                 e.SuppressEvent = true;
             }
             if (!owned) _ = Task.Run(() => Hook_MousePressed(this, e));
@@ -521,11 +538,16 @@ namespace Shortpad
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
         {
-            if (!e.IsEventSimulated && e.Data.Button == MouseButton.Button2 && radialOwnsRightButton)
+            if (!e.IsEventSimulated && radialOwnedButtons.Remove(e.Data.Button))
             {
-                radialOwnsRightButton = false;
                 radial?.MouseButton(e, false);
                 e.SuppressEvent = true;
+                return;
+            }
+            if (!e.IsEventSimulated && panelOwnedButtons.Remove(e.Data.Button))
+            {
+                e.SuppressEvent = true;
+                _ = Task.Run(() => Hook_MouseReleased(this, e));
                 return;
             }
             if (radial?.MouseButton(e, false) != true) _ = Task.Run(() => Hook_MouseReleased(this, e));
@@ -1320,7 +1342,7 @@ namespace Shortpad
             if (hook != null)
             {
                 hook.MouseMoved -= OrderedMouseMoved;
-            hook.MouseDragged -= OrderedMouseMoved;
+                hook.MouseDragged -= OrderedMouseMoved;
                 hook.MousePressed -= OrderedMousePressed;
                 hook.MouseReleased -= OrderedMouseReleased;
                 hook.KeyReleased -= OrderedKeyReleased;

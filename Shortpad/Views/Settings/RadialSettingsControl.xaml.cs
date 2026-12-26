@@ -57,6 +57,7 @@ public partial class RadialSettingsControl : UserControl
     private bool appliedSinceOpen;
     private RadialConfiguration? original;
     internal event Action? DraftChanged;
+    internal event Action<bool>? SectionSelected;
     private SceneChoice[] scenes = [];
     private Point? dragStart;
     private ActionChoice? dragAction;
@@ -69,6 +70,22 @@ public partial class RadialSettingsControl : UserControl
         PreviewHost.Child = surface;
         Loaded += (_, _) => { if (!loadedDraft) { LoadDraft(); original = snapshot?.Configuration; } };
     }
+
+    private void SectionClick(object sender, RoutedEventArgs e)
+    {
+        if (Tabs != null && sender is RadioButton button)
+            Tabs.SelectedIndex = button == ActionsSection ? 1 : 0;
+    }
+
+    private void SectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource != Tabs || MenuSection == null || ActionsSection == null) return;
+        MenuSection.IsChecked = Tabs.SelectedIndex == 0;
+        ActionsSection.IsChecked = Tabs.SelectedIndex == 1;
+        if (Tabs.SelectedIndex >= 0) SectionSelected?.Invoke(Tabs.SelectedIndex == 1);
+    }
+
+    internal void SelectSection(bool actions) => Tabs.SelectedIndex = actions ? 1 : 0;
 
     private static IEnumerable<TriggerChoice> TriggerChoices(int saved)
     {

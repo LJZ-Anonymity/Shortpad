@@ -314,10 +314,11 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (!active || session == null || config == null) { CloseVisual(); return; }
             if (!RadialDesktop.TryCursor(out var point)) { StopLocked(); return; }
-            // The right-button down is suppressed by the synchronous hook. Windows may
+            // Right and side-button downs are suppressed by the synchronous hook. Windows may
             // therefore report it as up through GetAsyncKeyState. Its paired physical
             // release is tracked by the hook instead; the gesture timeout still applies.
-            bool isDown = key == RadialTriggers.Right || RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
+            bool isDown = key is RadialTriggers.Right or RadialTriggers.X1 or RadialTriggers.X2 ||
+                RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
             if (releaseWatchdog.Observe(isDown, Environment.TickCount64))
             {
                 // Lost release after a grace period: cancel only, never synthesize execution.
