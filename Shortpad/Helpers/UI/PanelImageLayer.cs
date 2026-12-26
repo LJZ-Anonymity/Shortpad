@@ -1,5 +1,5 @@
-using System.Windows;
 using System.Windows.Media;
+using System.Windows;
 
 namespace Shortpad.Helpers.UI;
 
@@ -12,12 +12,15 @@ public sealed class PanelImageLayer : FrameworkElement
         nameof(Id), typeof(int), typeof(PanelImageLayer), new FrameworkPropertyMetadata(-1, MappingChanged));
     public static readonly DependencyProperty WholePageProperty = DependencyProperty.Register(
         nameof(WholePage), typeof(bool), typeof(PanelImageLayer), new FrameworkPropertyMetadata(false, MappingChanged));
+    public static readonly DependencyProperty TitleBarProperty = DependencyProperty.Register(
+        nameof(TitleBar), typeof(bool), typeof(PanelImageLayer), new FrameworkPropertyMetadata(false, MappingChanged));
     public static readonly DependencyProperty RadiusProperty = DependencyProperty.Register(
         nameof(Radius), typeof(double), typeof(PanelImageLayer), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public string? Table { get => (string?)GetValue(TableProperty); set => SetValue(TableProperty, value); }
     public int Id { get => (int)GetValue(IdProperty); set => SetValue(IdProperty, value); }
     public bool WholePage { get => (bool)GetValue(WholePageProperty); set => SetValue(WholePageProperty, value); }
+    public bool TitleBar { get => (bool)GetValue(TitleBarProperty); set => SetValue(TitleBarProperty, value); }
     public double Radius { get => (double)GetValue(RadiusProperty); set => SetValue(RadiusProperty, value); }
 
     private ImageBrush? _brush;
@@ -42,7 +45,7 @@ public sealed class PanelImageLayer : FrameworkElement
     private void BackgroundChanged(object? sender, EventArgs e) => Refresh();
     private void Refresh()
     {
-        _brush = PanelBackground.Current.CreateBrush(Table, Id, WholePage);
+        _brush = PanelBackground.Current.CreateBrush(Table, Id, WholePage, TitleBar);
         InvalidateVisual();
     }
 

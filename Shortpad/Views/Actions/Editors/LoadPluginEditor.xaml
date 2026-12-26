@@ -1,12 +1,12 @@
 <UserControl
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:Shortpad.Views.Actions.Editors"
     x:Class="Shortpad.Views.Actions.Editors.LoadPluginEditor"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     mc:Ignorable="d"
 
     d:DesignHeight="289"
@@ -30,7 +30,7 @@
                     <StackPanel>
                         <Button Name="SelectExtensionButton" Style="{StaticResource MenuButton}" Click="SelectExtensionButton_Click" Margin="0,3,0,0">
                             <Grid>
-                                <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Text="选择插件" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
                             </Grid>
                         </Button>

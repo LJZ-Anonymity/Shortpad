@@ -1,21 +1,21 @@
-﻿<local:BaseMenuWindow
+<local:BaseMenuWindow
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns:local="clr-namespace:Shortpad.Windows.Menus"
     x:Class="Shortpad.Windows.Menus.OperationMenu"
     mc:Ignorable="d"
 
+    SizeToContent="WidthAndHeight"
     AllowsTransparency="True"
     ShowInTaskbar="False"
     ResizeMode="NoResize"
     Background="{x:Null}"
     WindowStyle="None"
     Topmost="True"
-    SizeToContent="WidthAndHeight"
 >
     <Grid>
         <Grid x:Name="MainGrid" Width="204" Margin="15,13,15,15" HorizontalAlignment="Left" VerticalAlignment="Top">
@@ -48,7 +48,7 @@
                     <Rectangle x:Name="Rectangle2" Height="1" Fill="{DynamicResource SliderBrush}" Width="204" Margin="0,3"/>
                     <Button x:Name="SuspendAction" Click="Submenu_Click" Style="{StaticResource MenuButton}" ToolTip="悬浮动作" MouseEnter="Submenu_Enter" MouseLeave="Submenu_Leave">
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Panels}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="悬浮"/>
                         </Grid>
                     </Button>
@@ -80,7 +80,7 @@
                     </Button>
                     <Button x:Name="PasteIcon" ToolTip="设置动作图标为剪贴板图片" Style="{StaticResource MenuButton}" Click="PasteIcon_Click">
                         <Grid>
-                            <ui:IconImage Source="/Resources/Images/States/app_enabled.png" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardPaste}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="粘贴图标"/>
                         </Grid>
                     </Button>

@@ -1,16 +1,19 @@
-using System.IO;
 using System.Security.Cryptography;
-using System.Text.Json;
 using Shortpad.Helpers.Platform;
+using System.Text.Json;
 using Shortpad.Input;
+using System.IO;
 
 namespace Shortpad.Services.Radial;
 
 internal sealed record RadialConfiguration(int Format, long Revision, bool Enabled, int TriggerKey,
     RadialOptions Options, RadialActionRef?[] Global, Dictionary<string, RadialSlot[]> Scenes)
 {
-    internal static RadialConfiguration Default() => new(1, 0, false, 0, new(12, 20, 10000),
-        new RadialActionRef?[8], new(StringComparer.OrdinalIgnoreCase));
+    public double Diameter { get; init; } = 300;
+    public double FontSize { get; init; } = 12;
+
+    internal static RadialConfiguration Default() => new(5, 0, false, 0, new(12, 20, 10000),
+        new RadialActionRef?[RadialGeometry.SlotCount], new(StringComparer.OrdinalIgnoreCase)) { Diameter = 740 };
 }
 
 internal sealed record RadialConfigurationSnapshot(RadialConfiguration Configuration, string? ETag);
@@ -35,7 +38,7 @@ internal sealed class RadialConfigurationStore(string path)
         var config = JsonSerializer.Deserialize<RadialConfiguration>(bytes, Json)
             ?? throw new InvalidDataException("轮盘配置为空。");
         Validate(config);
-        return new(config, Convert.ToHexString(SHA256.HashData(bytes)));
+        return new(Upgrade(config), Convert.ToHexString(SHA256.HashData(bytes)));
     }
 
     internal RadialConfigurationSnapshot Save(RadialConfiguration value, string? expectedETag)
@@ -47,7 +50,7 @@ internal sealed class RadialConfigurationStore(string path)
         using var writeLock = new FileStream(fullPath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var previous = Load();
         if (previous.ETag != expectedETag) throw new InvalidOperationException("轮盘配置已更改，请重新载入。");
-        var next = value with { Revision = checked(previous.Configuration.Revision + 1) };
+        var next = Upgrade(value) with { Revision = checked(previous.Configuration.Revision + 1) };
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(next, Json);
         if (bytes.Length > MaxBytes) throw new InvalidDataException("轮盘配置过大。");
         string temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -64,11 +67,41 @@ internal sealed class RadialConfigurationStore(string path)
         return new(next, Convert.ToHexString(SHA256.HashData(bytes)));
     }
 
+    internal static RadialConfiguration Upgrade(RadialConfiguration config)
+    {
+        Validate(config);
+        if (config.Format == 5) return config;
+        if (config.Format == 4) return config with { Format = 5, Diameter = config.Diameter * (370.0 / 340) };
+        config = UpgradeToFour(config);
+        return config with { Format = 5, Diameter = config.Diameter * (370.0 / 340) };
+    }
+
+    private static RadialConfiguration UpgradeToFour(RadialConfiguration config)
+    {
+        if (config.Format == 3) return config with { Format = 4, Diameter = config.Diameter * (340.0 / 300) };
+        if (config.Format == 2) return config with { Format = 4, Diameter = config.Diameter * 2 * (340.0 / 300) };
+        // The original eight directional bindings survive in ring one. Added scene slots inherit;
+        // newly added global slots start empty. Loading alone never rewrites the source file.
+        var global = new RadialActionRef?[RadialGeometry.SlotCount];
+        Array.Copy(config.Global, global, RadialGeometry.Directions);
+        var scenes = config.Scenes.ToDictionary(p => p.Key, p =>
+        {
+            var slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
+            Array.Copy(p.Value, slots, RadialGeometry.Directions);
+            return slots;
+        }, StringComparer.OrdinalIgnoreCase);
+        return config with { Format = 4, Diameter = config.Diameter * 2 * (340.0 / 300), Global = global, Scenes = scenes };
+    }
+
     internal static void Validate(RadialConfiguration config)
     {
-        if (config.Format != 1 || config.Revision < 0 || !config.Options.IsValid ||
-            config.TriggerKey < 0 || config.Enabled && config.TriggerKey == 0 ||
-            config.Global?.Length != 8 || config.Scenes == null)
+        int count = config.Format == 1 ? RadialGeometry.Directions : RadialGeometry.SlotCount;
+        if (config.Format is not (1 or 2 or 3 or 4 or 5) || config.Revision < 0 || !config.Options.IsValid ||
+            !double.IsFinite(config.Diameter) || config.Diameter < (config.Format == 5 ? 440 * (370.0 / 300) : config.Format == 4 ? 440 * (340.0 / 300) : config.Format == 3 ? 440 : 220) ||
+            config.Diameter > (config.Format == 5 ? 1200 * (370.0 / 300) : config.Format == 4 ? 1200 * (340.0 / 300) : config.Format == 3 ? 1200 : 600) ||
+            !double.IsFinite(config.FontSize) || config.FontSize < 9 || config.FontSize > 24 ||
+            config.TriggerKey < 0 && !RadialTriggers.IsMouse(config.TriggerKey) || config.Enabled && config.TriggerKey == 0 ||
+            config.Global?.Length != count || config.Scenes == null)
             throw new InvalidDataException("轮盘配置无效。");
         static bool ValidAction(RadialActionRef? a) => a == null ||
             !string.IsNullOrWhiteSpace(a.Table) && a.ButtonId > 0 &&
@@ -78,7 +111,7 @@ internal sealed class RadialConfigurationStore(string path)
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, slots) in config.Scenes)
         {
-            if (string.IsNullOrWhiteSpace(name) || !names.Add(name) || slots?.Length != 8 ||
+            if (string.IsNullOrWhiteSpace(name) || !names.Add(name) || slots?.Length != count ||
                 slots.Any(s => s == null || !Enum.IsDefined(s.Mode) ||
                     (s.Mode == RadialSlotMode.Action ? s.Action == null || !ValidAction(s.Action) : s.Action != null)))
                 throw new InvalidDataException("轮盘场景配置无效。");

@@ -1,8 +1,8 @@
-using System.Windows;
-using System.Windows.Media;
 using Brushes = System.Windows.Media.Brushes;
 using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
+using System.Windows.Media;
+using System.Windows;
 
 namespace Shortpad.UI.Media;
 
@@ -253,6 +253,24 @@ public static class LucideIcons
     public static DrawingImage Settings { get; } = Create(
         Geometry.Parse("M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"),
         new EllipseGeometry(new Point(12, 12), 3, 3));
+
+    public static DrawingImage Radar { get; } = Create(
+        new EllipseGeometry(new Point(12, 12), 10, 10),
+        new EllipseGeometry(new Point(12, 12), 6, 6),
+        new EllipseGeometry(new Point(12, 12), 2, 2),
+        Geometry.Parse("M12,12 L19,5"));
+    public static DrawingImage Puzzle { get; } = Create(
+        Geometry.Parse("M19,13 L19,19 Q19,21 17,21 L13,21 L13,18 C13,16 9,16 9,18 L9,21 L5,21 Q3,21 3,19 L3,13 L6,13 C8,13 8,9 6,9 L3,9 L3,5 Q3,3 5,3 L9,3 L9,6 C9,8 13,8 13,6 L13,3 L17,3 Q19,3 19,5 L19,9 L22,9 C24,9 24,13 22,13 Z"));
+    public static DrawingImage Keyboard { get; } = Create(
+        new RectangleGeometry(new Rect(2, 5, 20, 14), 2, 2),
+        Geometry.Parse("M6,9 h.01 M10,9 h.01 M14,9 h.01 M18,9 h.01 M6,12 h.01 M10,12 h.01 M14,12 h.01 M18,12 h.01 M8,15 h8"));
+    public static DrawingImage Panels { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        Geometry.Parse("M3,9 H21 M9,9 V21"));
+    public static DrawingImage ImageRefresh { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
+        new EllipseGeometry(new Point(8.5, 8.5), 1.5, 1.5),
+        Geometry.Parse("M21,15 L16,10 L5,21"));
 
     private static DrawingImage Create(params Geometry[] paths)
     {

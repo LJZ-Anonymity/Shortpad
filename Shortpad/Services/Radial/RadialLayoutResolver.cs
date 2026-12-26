@@ -1,6 +1,7 @@
-using Shortpad.Contracts.Models;
 using System.Security.Cryptography;
+using Shortpad.Contracts.Models;
 using System.Text.Json;
+using Shortpad.Input;
 
 namespace Shortpad.Services.Radial;
 
@@ -10,9 +11,10 @@ internal static class RadialLayoutResolver
     internal static RadialLayout Resolve(long revision, long windowIdentity, IReadOnlyList<RadialActionRef?> global,
         IReadOnlyList<RadialSlot>? scene, Func<RadialActionRef, bool> isValid)
     {
-        if (global.Count != 8 || scene != null && scene.Count != 8) throw new ArgumentException("需要八个方向");
-        var slots = new RadialActionRef?[8];
-        for (int i = 0; i < 8; i++)
+        if ((global.Count != RadialGeometry.Directions && global.Count != RadialGeometry.SlotCount) ||
+            scene != null && scene.Count != global.Count) throw new ArgumentException("轮盘槽位数量无效");
+        var slots = new RadialActionRef?[global.Count];
+        for (int i = 0; i < slots.Length; i++)
         {
             var slot = scene?[i];
             var action = slot?.Mode switch

@@ -46,28 +46,24 @@
 	</PropertyGroup>
 
 	<Target Name="CopyHostAfterBuild" AfterTargets="Build">
-		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj"
-		         Targets="Build"
-		         Properties="Configuration=$(Configuration)" />
+		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
 		<ItemGroup>
 			<_HostFiles Include="$(PluginHostOutputDir)**\*.*" />
 		</ItemGroup>
 		<Warning Condition="'@(_HostFiles)' == ''" Text="[Shortpad] 未找到 PluginHost 输出：$(PluginHostOutputDir)，扩展功能将不可用。" />
 		<Copy SourceFiles="@(_HostFiles)" DestinationFolder="$(OutDir)%(RecursiveDir)" SkipUnchangedFiles="true" />
-		<Message Text="[Shortpad] 已复制 Host 文件 (@(_HostFiles->Count())) 个到 $(OutDir)" Importance="high" />
+		<Message Text="[Shortpad] 已复制 Host 文件 (@(_HostFiles-&gt;Count())) 个到 $(OutDir)" Importance="high" />
 	</Target>
 
 	<Target Name="CopyHostAfterPublish" AfterTargets="Publish">
-		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj"
-		         Targets="Build"
-		         Properties="Configuration=$(Configuration)" />
+		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
 		<ItemGroup>
 			<_HostFiles Remove="@(_HostFiles)" />
 			<_HostFiles Include="$(PluginHostOutputDir)**\*.*" />
 		</ItemGroup>
 		<Error Condition="'@(_HostFiles)' == ''" Text="[Shortpad] 发布前未找到 PluginHost 输出：$(PluginHostOutputDir)。请先构建 PluginHost。" />
 		<Copy SourceFiles="@(_HostFiles)" DestinationFolder="$(PublishDir)%(RecursiveDir)" SkipUnchangedFiles="true" />
-		<Message Text="[Shortpad] 已复制 Host 文件 (@(_HostFiles->Count())) 个到 $(PublishDir)" Importance="high" />
+		<Message Text="[Shortpad] 已复制 Host 文件 (@(_HostFiles-&gt;Count())) 个到 $(PublishDir)" Importance="high" />
 	</Target>
 
 	<ItemGroup>
@@ -89,10 +85,6 @@
 	<ItemGroup>
 		<Resource Include="VersionInfo.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Resource>
-
-		<Resource Include="..\ComponentLicenses.txt">
-			<Link>ComponentLicenses.txt</Link>
 		</Resource>
 
 		<Resource Include="Resources\Images\**\*.*" />

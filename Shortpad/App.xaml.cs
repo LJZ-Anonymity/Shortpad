@@ -35,6 +35,9 @@ using Shortpad.Contracts.Models;
 using Shortpad.Database.Upgrade;
 using System.Windows.Threading;
 using Shortpad.Models.Settings;
+using Shortpad.Services.Radial;
+using Shortpad.Platform.Files;
+using Shortpad.Services.Files;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
 using System.Windows.Interop;
@@ -47,14 +50,11 @@ using System.Diagnostics;
 using Shortpad.Managers;
 using System.Windows;
 using SharpHook.Data;
+using Shortpad.Input;
 using Shortpad.Mcp;
 using SharpHook;
 using System.IO;
-using Shortpad.Input;
 
-using Shortpad.Platform.Files;
-using Shortpad.Services.Files;
-using Shortpad.Services.Radial;
 
 namespace Shortpad
 {
@@ -75,7 +75,7 @@ namespace Shortpad
         private RadialInputHost? radial;
         internal void ReloadRadial() => radial?.Reload();
         private string _previewPausedPath; // 预览暂停图标路径
-        private EventLoopGlobalHook? hook; // 全局钩子
+        private SimpleGlobalHook? hook; // 全局钩子
         private TaskbarIcon? taskbarIcon; // 托盘图标
         private static readonly Lazy<HashSet<string>> KnownSystemFontNames = new(
             () => new HashSet<string>(
@@ -479,15 +479,18 @@ namespace Shortpad
         // 初始化钩子
         private async Task InitializeHookAsync()
         {
-            radial ??= new RadialInputHost(Dispatcher, CanProcessHook);
+            // Radial gestures use their own policy; the panel's optional fullscreen rule
+            // must not disable the wheel in maximized or fullscreen applications.
+            radial ??= new RadialInputHost(Dispatcher, () => !IsBannedFromShortpad() && !TestButtonHoverState.IsHovered);
             radial.Reload();
             hook = new();
             // 保持旧处理器在线程池执行，轮盘只消费按顺序到达的物理事件。
             hook.KeyPressed += OrderedKeyPressed;
             hook.KeyReleased += OrderedKeyReleased;
             hook.MouseMoved += OrderedMouseMoved;
-            hook.MousePressed += (_, e) => _ = Task.Run(() => Hook_MousePressed(this, e));
-            hook.MouseReleased += (_, e) => _ = Task.Run(() => Hook_MouseReleased(this, e));
+            hook.MouseDragged += OrderedMouseMoved;
+            hook.MousePressed += OrderedMousePressed;
+            hook.MouseReleased += OrderedMouseReleased;
             await hook.RunAsync().ConfigureAwait(false); // 启动钩子
         }
 
@@ -502,6 +505,31 @@ namespace Shortpad
         }
 
         private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
+
+        private bool radialOwnsRightButton;
+
+        private void OrderedMousePressed(object? sender, MouseHookEventArgs e)
+        {
+            bool owned = radial?.MouseButton(e, true) == true;
+            if (!e.IsEventSimulated && e.Data.Button == MouseButton.Button2 && owned)
+            {
+                radialOwnsRightButton = true;
+                e.SuppressEvent = true;
+            }
+            if (!owned) _ = Task.Run(() => Hook_MousePressed(this, e));
+        }
+
+        private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
+        {
+            if (!e.IsEventSimulated && e.Data.Button == MouseButton.Button2 && radialOwnsRightButton)
+            {
+                radialOwnsRightButton = false;
+                radial?.MouseButton(e, false);
+                e.SuppressEvent = true;
+                return;
+            }
+            if (radial?.MouseButton(e, false) != true) _ = Task.Run(() => Hook_MouseReleased(this, e));
+        }
 
         // 鼠标按下事件
         private void Hook_MousePressed(object? sender, MouseHookEventArgs e)
@@ -1292,9 +1320,11 @@ namespace Shortpad
             if (hook != null)
             {
                 hook.MouseMoved -= OrderedMouseMoved;
+            hook.MouseDragged -= OrderedMouseMoved;
+                hook.MousePressed -= OrderedMousePressed;
+                hook.MouseReleased -= OrderedMouseReleased;
                 hook.KeyReleased -= OrderedKeyReleased;
                 hook.KeyPressed -= OrderedKeyPressed;
-                // Dispose releases the remaining mouse handlers with the hook.
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
             }

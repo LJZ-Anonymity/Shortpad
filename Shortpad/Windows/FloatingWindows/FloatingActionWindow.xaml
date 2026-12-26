@@ -2,10 +2,10 @@
     d:DataContext="{d:DesignInstance Type=viewmodels:FloatingActionWindowViewModel}"
     xmlns:viewmodels="clr-namespace:Shortpad.Windows.FloatingWindows.ViewModels"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    x:Class="Shortpad.Windows.FloatingWindows.FloatingActionWindow"
     xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
-    xmlns:local="clr-namespace:Shortpad.Windows.FloatingWindows"
+    x:Class="Shortpad.Windows.FloatingWindows.FloatingActionWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:local="clr-namespace:Shortpad.Windows.FloatingWindows"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
@@ -101,28 +101,32 @@
             </Border.Style>
         </Border>
         <!-- 窗口内容 -->
-        <Border x:Name="Border" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}" CornerRadius="{Binding Win11CornerRadius, Converter={StaticResource IntToCornerRadiusConverter}}" Background="{Binding BackgroundColor}" helpers:ClipHelper.ClipToBounds="True">
-            <Grid Background="{Binding BackgroundColor}">
+        <Border x:Name="Border" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}" CornerRadius="{Binding Win11CornerRadius, Converter={StaticResource IntToCornerRadiusConverter}}" Background="{Binding BackgroundColor}" SnapsToDevicePixels="True">
+            <Grid>
                 <Button x:Name="Button" MouseEnter="Button_MouseEnter" MouseLeave="Button_MouseLeave" PreviewMouseLeftButtonDown="Button_PreviewMouseLeftButtonDown" PreviewMouseMove="Button_PreviewMouseMove" PreviewMouseLeftButtonUp="Button_PreviewMouseLeftButtonUp" Click="Button_Click" MouseRightButtonDown="Button_MouseRightButtonDown" Tag="{Binding ButtonData}">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="#F3F3F3" BorderThickness="1" CornerRadius="{Binding DataContext.Win11CornerRadius, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource IntToCornerRadiusConverter}}">
+                            <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="{Binding DataContext.Win11CornerRadius, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource IntToCornerRadiusConverter}}">
                                 <Grid>
                                     <helpers:PanelImageLayer x:Name="panelImage"
                                         Table="{Binding DataContext.TableName, RelativeSource={RelativeSource AncestorType=Window}}"
                                         Id="{Binding DataContext.ButtonID, RelativeSource={RelativeSource AncestorType=Window}}"
                                         Radius="{Binding DataContext.Win11CornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <Border x:Name="hoverTint" Background="{TemplateBinding Background}" Opacity="0.28" Visibility="Collapsed"
+                                        CornerRadius="{Binding DataContext.Win11CornerRadius, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource IntToCornerRadiusConverter}}" IsHitTestVisible="False"/>
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="panelImage" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="hoverTint" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Button.Template>
                 </Button>
+                <Border BorderBrush="#F3F3F3" BorderThickness="1" IsHitTestVisible="False"
+                    CornerRadius="{Binding Win11CornerRadius, Converter={StaticResource IntToCornerRadiusConverter}}"/>
             </Grid>
         </Border>
     </Grid>

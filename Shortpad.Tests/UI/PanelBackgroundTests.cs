@@ -1,13 +1,24 @@
-using System.Windows;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
 using Shortpad.Helpers.UI;
+using System.Windows;
 using Xunit;
 
 namespace Shortpad.Tests.UI;
 
 public sealed class PanelBackgroundTests
 {
+    [Fact]
+    public void TitleStrip_UsesAdjacentImageWithoutStretchingOutsideBounds()
+    {
+        var image = new Rect(0, 0, 400, 400);
+        Assert.Equal(new Rect(.1, 49d / 400, .8, 31d / 400),
+            PanelBackgroundMapping.TitleViewbox(image, new Rect(40, 80, 320, 240), 31));
+        Assert.Equal(new Rect(.1, 0, .8, 31d / 400),
+            PanelBackgroundMapping.TitleViewbox(image, new Rect(40, 0, 320, 240), 31));
+        Assert.Null(PanelBackgroundMapping.TitleViewbox(image, new Rect(-10, 0, 320, 240), 31));
+    }
+
     [Fact]
     public void SlotAndPageMapping_UsesImageCoordinatesAndRejectsInvalidSlots()
     {

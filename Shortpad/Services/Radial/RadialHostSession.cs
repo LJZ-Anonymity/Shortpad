@@ -18,7 +18,7 @@ internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
     internal bool Arm(RadialConfiguration config, bool conflictsWithLegacy)
     {
         if (tracking) return false;
-        RadialConfigurationStore.Validate(config);
+        config = RadialConfigurationStore.Upgrade(config);
         Disarm();
         if (!config.Enabled || config.TriggerKey == 0 || conflictsWithLegacy) return false;
         // Copy mutable arrays so editing a settings draft cannot change a live gesture.
@@ -27,7 +27,7 @@ internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
             Global = config.Global.ToArray(),
             Scenes = config.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
         };
-        router = new(config.Options);
+        router = new(config.Options, config.Diameter);
         return true;
     }
 

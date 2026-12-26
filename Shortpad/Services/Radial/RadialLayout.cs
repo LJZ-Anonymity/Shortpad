@@ -5,5 +5,5 @@ internal enum RadialSlotMode { Inherit, Disabled, Action }
 internal sealed record RadialSlot(RadialSlotMode Mode, RadialActionRef? Action = null);
 internal sealed record RadialLayout(long Revision, long WindowIdentity, IReadOnlyList<RadialActionRef?> Slots)
 {
-    internal byte EnabledMask => (byte)Slots.Select((slot, i) => slot == null ? 0 : 1 << i).Aggregate(0, (a, b) => a | b);
+    internal uint EnabledMask => Slots.Select((slot, i) => slot == null ? 0u : 1u << i).Aggregate(0u, (a, b) => a | b);
 }

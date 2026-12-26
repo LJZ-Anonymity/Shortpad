@@ -37,13 +37,13 @@ internal sealed class RadialCommitGate(
         lock (gate)
         {
             if (update.Status != RadialStatus.Committed || update.Token == 0 || update.Token != activeToken ||
-                update.Direction is not { } direction || (int)direction is < 0 or > 7) return false;
+                update.SlotIndex < 0 || update.SlotIndex >= (layout?.Slots.Count ?? 0)) return false;
             snapshot = layout;
             acceptedGeneration = generation;
             activeToken = 0;
             layout = null;
         }
-        if (snapshot == null || snapshot.Slots[(int)update.Direction!.Value] is not { } action) return false;
+        if (snapshot == null || snapshot.Slots[update.SlotIndex] is not { } action) return false;
         bool Matches()
         {
             var state = current();

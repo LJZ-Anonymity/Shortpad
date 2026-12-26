@@ -1,15 +1,17 @@
-using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Threading;
-using Microsoft.Win32;
-using SharpHook;
-using SharpHook.Data;
-using Shortpad.Database.Core;
 using Shortpad.Helpers.Platform;
+using System.Windows.Threading;
 using Shortpad.Helpers.Common;
-using Shortpad.Input;
-using Shortpad.Managers;
+using System.Windows.Interop;
+using Shortpad.Database.Core;
 using Shortpad.Views.Radial;
+using System.Windows.Media;
+using Shortpad.UI.Media;
+using Shortpad.Managers;
+using Microsoft.Win32;
+using SharpHook.Data;
+using System.Windows;
+using Shortpad.Input;
+using SharpHook;
 
 namespace Shortpad.Services.Radial;
 
@@ -22,10 +24,11 @@ internal sealed class RadialInputHost : IDisposable
     private RadialHostSession? session;
     private RadialConfiguration? config;
     private HashSet<RadialActionRef> valid = new();
+    private IReadOnlyDictionary<RadialActionRef, ImageSource> icons = new Dictionary<RadialActionRef, ImageSource>();
     private WindowContextSnapshot context = new(0, 0, false, null);
     private RadialCoordinateFrame frame;
     private bool active, disposed, blockedUntilUp, escapeOwned;
-    private RadialPoint lastPoint;
+    private readonly RadialReleaseWatchdog releaseWatchdog = new();
     private int key;
     private long topology, generation, reloadGeneration;
     private RadialMenuWindow? window;
@@ -40,7 +43,8 @@ internal sealed class RadialInputHost : IDisposable
         SystemEvents.DisplaySettingsChanged += DisplayChanged;
     }
 
-    internal static bool IsTrigger(int virtualKey) => virtualKey is >= 0x7C and <= 0x87;
+    internal static bool IsTrigger(int value) => RadialTriggers.IsSupported(value);
+    private static bool Conflicts(int value) => RadialTriggers.Conflicts(value, AppStateManager.OpenMainWindowConditions);
     internal static KeyCode ToHookKey(int virtualKey) =>
         Enum.Parse<KeyCode>("VcF" + (virtualKey - 0x70 + 1));
 
@@ -57,6 +61,7 @@ internal sealed class RadialInputHost : IDisposable
             session = null;
             config = null;
             valid = new();
+            icons = new Dictionary<RadialActionRef, ImageSource>();
         }
         _ = Task.Run(() =>
         {
@@ -66,15 +71,24 @@ internal sealed class RadialInputHost : IDisposable
                 var next = loaded with { Scenes = new(loaded.Scenes, StringComparer.OrdinalIgnoreCase) };
                 if (!next.Enabled || !IsTrigger(next.TriggerKey)) return;
                 using var db = new ButtonDatabase();
-                var refs = db.GetAllButtons().Where(x => x.Data.ActionType != null)
-                    .Select(x => new RadialActionRef(x.TableName, x.Data.ButtonID,
-                        RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title)).ToHashSet();
+                var bound = next.Global.Concat(next.Scenes.Values.SelectMany(s => s).Select(s => s.Action))
+                    .OfType<RadialActionRef>().ToHashSet();
+                var refs = new HashSet<RadialActionRef>();
+                var loadedIcons = new Dictionary<RadialActionRef, ImageSource>();
+                foreach (var x in db.GetAllButtons().Where(x => x.Data.ActionType != null))
+                {
+                    var reference = new RadialActionRef(x.TableName, x.Data.ButtonID,
+                        RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title);
+                    refs.Add(reference);
+                    if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
+                }
                 lock (sync)
                 {
                     if (disposed || request != reloadGeneration) return;
                     config = next;
-                    blockedUntilUp = RadialDesktop.IsDown(next.TriggerKey);
+                    blockedUntilUp = RadialDesktop.IsDown(RadialTriggers.VirtualKey(next.TriggerKey));
                     valid = refs;
+                    icons = loadedIcons;
                     var created = new RadialHostSession(IsValid, layout =>
                         RadialWindowsActions.CreateGate(layout, ReadExecution, IsValid, dispatcher));
                     if (created.Arm(next, false)) session = created;
@@ -82,6 +96,21 @@ internal sealed class RadialInputHost : IDisposable
             }
             catch (Exception ex) { AppLog.Error("加载轮盘配置失败", ex); }
         });
+    }
+
+    private static ImageSource LoadRadialIcon(string? path)
+    {
+        if (LegacyIconMap.TryResolve(path, out var legacy)) return legacy!;
+        if (!string.IsNullOrWhiteSpace(path) && !path.StartsWith(new string((char)92, 2), StringComparison.Ordinal)
+            && System.IO.Path.IsPathFullyQualified(path))
+        {
+            try
+            {
+                if (System.IO.File.Exists(path)) return ButtonManager.LoadIconSource(path, 32);
+            }
+            catch { }
+        }
+        return LucideIcons.File;
     }
 
     private bool IsValid(RadialActionRef action)
@@ -129,7 +158,7 @@ internal sealed class RadialInputHost : IDisposable
                 return true;
             }
             if (disposed || session == null || config == null) return false;
-            bool trigger = code == ToHookKey(config.TriggerKey);
+            bool trigger = RadialTriggers.IsFunction(config.TriggerKey) && code == ToHookKey(config.TriggerKey);
             if (!trigger)
             {
                 if (active && down && RadialDesktop.TryCursor(out var cursor))
@@ -139,50 +168,78 @@ internal sealed class RadialInputHost : IDisposable
                 }
                 return false;
             }
-            if (trigger && blockedUntilUp)
+            if ((e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0 && down)
+                return false;
+            return Trigger(down);
+        }
+    }
+
+    internal bool MouseButton(MouseHookEventArgs e, bool down)
+    {
+        if (e.IsEventSimulated) return false;
+        lock (sync)
+        {
+            if (disposed || session == null || config == null) return false;
+            int button = RadialTriggers.FromMouse(e.Data.Button);
+            if (button == 0 || button != config.TriggerKey)
             {
-                if (!down) blockedUntilUp = false;
+                if (active && down && RadialDesktop.TryCursor(out var cursor)) CancelLocked(cursor);
                 return false;
             }
-            if (!RadialDesktop.TryCursor(out var point)) { StopLocked(); return trigger && active; }
-            if (down)
-            {
-                if (active) return true;
-                // Independent function keys only, without modifier chords.
-                if ((e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0 ||
-                    !RadialDesktop.TryFrame(point, topology, out frame)) return false;
-                context = ReadContext();
-                var result = session.Begin(new(InputEdge.Down, config.TriggerKey, point, Environment.TickCount64),
-                    frame, context, false);
-                if (result.Update.Status != RadialStatus.Tracking) return false;
-                active = true;
-                lastPoint = point;
-                key = config.TriggerKey;
-                long gesture = ++generation;
-                var layout = new RadialLayout(config.Revision, context.WindowIdentity,
-                    RadialLayoutResolver.Resolve(config.Revision, context.WindowIdentity, config.Global,
-                        config.Scenes.GetValueOrDefault(context.Scene ?? ""), IsValid).Slots);
-                dispatcher.BeginInvoke(() => Show(gesture, result.Update.Token, layout, point));
-                return true;
-            }
+            if (down && (e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0)
+                return false;
+            return Trigger(down, new RadialPoint(e.Data.X, e.Data.Y));
+        }
+    }
 
-            if (!active) return false;
-            var current = ReadContext();
-            var release = session.Route(new(InputEdge.Up, key, lastPoint, Environment.TickCount64),
-                current, config.Revision, topology, false);
-            active = false;
-            ++generation;
-            CloseVisual();
-            // The gate consumes the token synchronously before its first await.
-            if (release.Update.Status == RadialStatus.Committed)
-                _ = Commit(session, release.Update);
+    // Called under sync, after identifying the configured physical trigger.
+    private bool Trigger(bool down, RadialPoint? mouseEventPoint = null)
+    {
+        if (session == null || config == null) return false;
+        if (blockedUntilUp)
+        {
+            if (!down) blockedUntilUp = false;
+            return false;
+        }
+        RadialPoint point;
+        if (mouseEventPoint is { } eventPoint) point = eventPoint;
+        else if (!RadialDesktop.TryCursor(out point)) { StopLocked(); return false; }
+        if (down)
+        {
+            if (active) return true;
+            if (Conflicts(config.TriggerKey) || !RadialDesktop.TryFrame(point, topology, out frame)) return false;
+            context = ReadContext();
+            var result = session.Begin(new(InputEdge.Down, config.TriggerKey, point, Environment.TickCount64),
+                frame, context, false);
+            if (result.Update.Status != RadialStatus.Tracking) return false;
+            active = true;
+            latestPreview = result.Update;
+            releaseWatchdog.Reset();
+            key = config.TriggerKey;
+            long gesture = ++generation;
+            var layout = RadialLayoutResolver.Resolve(config.Revision, context.WindowIdentity, config.Global,
+                config.Scenes.GetValueOrDefault(context.Scene ?? ""), IsValid);
+            double diameter = config.Diameter, fontSize = config.FontSize;
+            dispatcher.BeginInvoke(() => Show(gesture, result.Update.Token, layout, point, diameter, fontSize));
             return true;
         }
+
+        if (!active) return false;
+        var current = ReadContext();
+        releaseWatchdog.Reset();
+        var release = session.Route(new(InputEdge.Up, key, point, Environment.TickCount64),
+            current, config.Revision, topology, Conflicts(config.TriggerKey));
+        active = false;
+        ++generation;
+        CloseVisual();
+        if (release.Update.Status == RadialStatus.Committed)
+            _ = Commit(session, release.Update);
+        return true;
     }
 
     private static async Task Commit(RadialHostSession host, RadialUpdate update)
     {
-        try { await host.CommitAsync(update); }
+        try { if (!await host.CommitAsync(update)) AppLog.Warn("轮盘释放已命中，但执行校验未通过。"); }
         catch (Exception ex) { AppLog.Error("执行轮盘动作失败", ex); }
     }
 
@@ -193,10 +250,9 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (!active || session == null || config == null) return;
             var point = new RadialPoint(e.Data.X, e.Data.Y);
-            lastPoint = point;
             var current = context with { Allowed = RadialDesktop.ForegroundIdentity() == context.WindowIdentity };
             var update = session.Route(new(InputEdge.Move, 0, point, Environment.TickCount64),
-                current, config.Revision, topology, false).Update;
+                current, config.Revision, topology, Conflicts(config.TriggerKey)).Update;
             if (update.Status == RadialStatus.Cancelled) { ++generation; CloseVisual(); return; }
             if (update.Status == RadialStatus.Tracking)
             {
@@ -218,7 +274,7 @@ internal sealed class RadialInputHost : IDisposable
         }
     }
 
-    private void Show(long gesture, long token, RadialLayout layout, RadialPoint origin)
+    private void Show(long gesture, long token, RadialLayout layout, RadialPoint origin, double diameter, double fontSize)
     {
         lock (sync)
         {
@@ -226,14 +282,18 @@ internal sealed class RadialInputHost : IDisposable
             try
             {
                 window?.Close();
-                window = new RadialMenuWindow(token, layout, new Point(0, 0));
+                var currentIcons = icons;
+                window = new RadialMenuWindow(token, layout, new Point(0, 0), diameter, fontSize,
+                    action => currentIcons.GetValueOrDefault(action));
                 var hwnd = new WindowInteropHelper(window).EnsureHandle();
-                int width = (int)Math.Ceiling(RadialMenuSurface.SizeDip * frame.DpiX / 96);
-                int height = (int)Math.Ceiling(RadialMenuSurface.SizeDip * frame.DpiY / 96);
+                RadialDesktop.MakeNonActivating(hwnd);
+                int width = (int)Math.Ceiling(diameter * frame.DpiX / 96);
+                int height = (int)Math.Ceiling(diameter * frame.DpiY / 96);
                 if (!RadialDesktop.SetWindowPos(hwnd, -1, (int)origin.X - width / 2,
                     (int)origin.Y - height / 2, width, height, 0x0010 | 0x0004))
                     throw new InvalidOperationException("无法定位轮盘。");
                 window.Show();
+                window.Preview(latestPreview);
                 RadialDesktop.SetWindowPos(hwnd, -1, (int)origin.X - width / 2,
                     (int)origin.Y - height / 2, width, height, 0x0010 | 0x0004);
                 watchdog ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, Watch, dispatcher);
@@ -254,20 +314,25 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (!active || session == null || config == null) { CloseVisual(); return; }
             if (!RadialDesktop.TryCursor(out var point)) { StopLocked(); return; }
-            if (!RadialDesktop.IsDown(key))
+            // The right-button down is suppressed by the synchronous hook. Windows may
+            // therefore report it as up through GetAsyncKeyState. Its paired physical
+            // release is tracked by the hook instead; the gesture timeout still applies.
+            bool isDown = key == RadialTriggers.Right || RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
+            if (releaseWatchdog.Observe(isDown, Environment.TickCount64))
             {
-                // A missed release must never execute an action.
+                // Lost release after a grace period: cancel only, never synthesize execution.
                 session.ResetAfterVerifiedTriggerUp();
                 active = false;
                 ++generation;
                 CloseVisual();
                 return;
             }
+            if (!isDown) return; // The real release event may already be queued by the hook.
             bool sameFrame = RadialDesktop.TryFrame(frame.PhysicalOrigin, topology, out var now) &&
                 now.DpiX == frame.DpiX && now.DpiY == frame.DpiY;
             var current = context with { Allowed = sameFrame && ReadContext() == context };
             var update = session.Route(new(InputEdge.Tick, 0, point, Environment.TickCount64),
-                current, config.Revision, topology, false).Update;
+                current, config.Revision, topology, Conflicts(config.TriggerKey)).Update;
             if (update.Status == RadialStatus.Cancelled) { ++generation; CloseVisual(); }
         }
     }

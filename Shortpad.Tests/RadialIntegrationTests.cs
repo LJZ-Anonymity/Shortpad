@@ -1,7 +1,8 @@
-using SharpHook.Data;
 using Shortpad.Contracts.Models;
-using Shortpad.Input;
+using Shortpad.Models.Settings;
 using Shortpad.Services.Radial;
+using SharpHook.Data;
+using Shortpad.Input;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -21,13 +22,70 @@ public sealed class RadialIntegrationTests
     }
 
     [Fact]
+    public void MouseTriggers_RespectPanelBindingsAndMapPhysicalKeys()
+    {
+        var panel = new OpenMainWindow();
+        foreach (int trigger in new[] { RadialTriggers.Middle, RadialTriggers.Right, RadialTriggers.X1, RadialTriggers.X2 })
+        {
+            Assert.True(RadialTriggers.IsSupported(trigger));
+            Assert.False(RadialTriggers.Conflicts(trigger, panel));
+        }
+        Assert.Equal(0x04, RadialTriggers.VirtualKey(RadialTriggers.Middle));
+        Assert.Equal(0x02, RadialTriggers.VirtualKey(RadialTriggers.Right));
+        Assert.Equal(0x05, RadialTriggers.VirtualKey(RadialTriggers.X1));
+        Assert.Equal(0x06, RadialTriggers.VirtualKey(RadialTriggers.X2));
+        panel.OpenMainWindowByMiddleMouseClickLonger = true;
+        panel.OpenMainWindowByRightMouseClick_Move = true;
+        panel.OpenMainWindowByX1MouseClick = true;
+        panel.OpenMainWindowByX2MouseClick = true;
+        foreach (int trigger in new[] { RadialTriggers.Middle, RadialTriggers.Right, RadialTriggers.X1, RadialTriggers.X2 })
+            Assert.True(RadialTriggers.Conflicts(trigger, panel));
+        panel.OpenMainWindowByMiddleMouseClickLonger = false;
+        panel.OpenMainWindowByCtrl_MiddleMouseClick = true;
+        panel.OpenMainWindowByRightMouseClick_Move = false;
+        panel.OpenMainWindowByCtrl_RightMouseClick = true;
+        Assert.True(RadialTriggers.Conflicts(RadialTriggers.Middle, panel));
+        Assert.True(RadialTriggers.Conflicts(RadialTriggers.Right, panel));
+    }
+
+    [Fact]
+    public void MouseTrigger_ConfigurationIsAccepted()
+    {
+        var config = RadialConfiguration.Default() with { Enabled = true, TriggerKey = RadialTriggers.Right };
+        RadialConfigurationStore.Validate(config);
+        Assert.Throws<System.IO.InvalidDataException>(() =>
+            RadialConfigurationStore.Validate(config with { TriggerKey = -99 }));
+    }
+
+    [Fact]
+    public void AppearanceConfiguration_ValidatesAndRoundTrips()
+    {
+        var config = RadialConfiguration.Default() with { Diameter = 840, FontSize = 16 };
+        RadialConfigurationStore.Validate(config);
+        var json = System.Text.Json.JsonSerializer.Serialize(config);
+        var restored = System.Text.Json.JsonSerializer.Deserialize<RadialConfiguration>(json)!;
+        Assert.Equal(840, restored.Diameter);
+        Assert.Equal(16, restored.FontSize);
+        var legacy = System.Text.Json.JsonSerializer.Deserialize<RadialConfiguration>(
+            "{\"Format\":1,\"Revision\":0,\"Enabled\":false,\"TriggerKey\":0,\"Options\":{\"DeadZone\":12,\"MoveThreshold\":20,\"MaxAgeMs\":10000},\"Global\":[null,null,null,null,null,null,null,null],\"Scenes\":{}}")!;
+        Assert.Equal(300, legacy.Diameter);
+        Assert.Equal(12, legacy.FontSize);
+        RadialConfigurationStore.Validate(legacy);
+        var upgraded = RadialConfigurationStore.Upgrade(legacy);
+        Assert.Equal(740, upgraded.Diameter, 8);
+        Assert.Equal(upgraded.Diameter, RadialConfigurationStore.Upgrade(upgraded).Diameter);
+        Assert.Throws<System.IO.InvalidDataException>(() => RadialConfigurationStore.Validate(config with { Diameter = double.NaN }));
+        Assert.Throws<System.IO.InvalidDataException>(() => RadialConfigurationStore.Validate(config with { FontSize = 25 }));
+    }
+
+    [Fact]
     public async Task SceneOverride_CancelAndReleaseNeverDispatch()
     {
         var data = new ButtonData { ButtonID = 1, Title = "测试", ActionType = ActionType.OpenFile };
         var action = new RadialActionRef("page", 1, RadialLayoutResolver.Fingerprint(data), data.Title);
         var config = RadialConfiguration.Default() with { Enabled = true, TriggerKey = 0x7C, Revision = 1 };
         config.Global[0] = action;
-        var slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), 8).ToArray();
+        var slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
         slots[0] = new(RadialSlotMode.Disabled);
         config.Scenes["editor"] = slots;
         int dispatched = 0;

@@ -1,7 +1,7 @@
-using System.IO;
 using Shortpad.Contracts.Models;
-using Shortpad.Input;
 using Shortpad.Services.Radial;
+using Shortpad.Input;
+using System.IO;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -28,7 +28,7 @@ public sealed class RadialHostSessionTests
             Assert.False(initial.Configuration.Enabled);
             Assert.Null(initial.ETag);
             var config = Config(Data());
-            var slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), 8).ToArray();
+            var slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
             slots[0] = new(RadialSlotMode.Disabled);
             config.Scenes.Add("editor", slots);
             var saved = store.Save(config, initial.ETag);

@@ -1,10 +1,10 @@
+using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
-using Shortpad.Input;
 using Shortpad.Services.Radial;
 using Shortpad.Views.Radial;
-using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Shortpad.Input;
+using System.Windows;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -27,7 +27,7 @@ public sealed class RadialLayoutTests
         scene[2] = new(RadialSlotMode.Action, invalid);
         scene[3] = new(RadialSlotMode.Action, null);
         var result = RadialLayoutResolver.Resolve(1, 2, global, scene, x => x.ButtonId != 99);
-        Assert.Equal((byte)0xF1, result.EnabledMask);
+        Assert.Equal(0xF1u, result.EnabledMask);
         Assert.Null(result.Slots[1]);
         Assert.Null(result.Slots[2]);
         Assert.Throws<ArgumentException>(() => RadialLayoutResolver.Resolve(1, 2, [], null, _ => true));
@@ -96,6 +96,68 @@ public sealed class RadialLayoutTests
                 bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
                 Assert.Contains(pixels, x => x != 0);
             }
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Overlay_DrawsActionIconAlongsideTitle()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var layout = Layout(Data());
+            byte[] Render(bool withIcon)
+            {
+                var surface = new RadialMenuSurface(layout)
+                {
+                    EditMode = true,
+                    IconResolver = withIcon ? _ => Shortpad.UI.Media.LucideIcons.File : null
+                };
+                surface.Measure(new Size(480, 480));
+                surface.Arrange(new Rect(0, 0, 480, 480));
+                var bitmap = new RenderTargetBitmap(480, 480, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(surface);
+                var pixels = new byte[480 * 480 * 4];
+                bitmap.CopyPixels(pixels, 480 * 4, 0);
+                return pixels;
+            }
+            Assert.False(Render(false).SequenceEqual(Render(true)));
+        });
+    }
+
+    [Fact]
+    public void Overlay_ExtendedRingHiddenUntilHoverAndVisibleInEditor()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var data = Data();
+            var global = new RadialActionRef?[24];
+            global[16] = Ref(data);
+            var layout = RadialLayoutResolver.Resolve(2, 3, global, null, _ => true);
+            var window = new RadialMenuWindow(10, layout, new Point(150, 150)) { Opacity = 0 };
+            var surface = Assert.IsType<RadialMenuSurface>(window.Content);
+            surface.Measure(new Size(300, 300));
+            surface.Arrange(new Rect(0, 0, 300, 300));
+            byte AlphaAtOuter()
+            {
+                // Invalidation is deferred until the next WPF layout/render pass.
+                surface.Measure(new Size(300, 300));
+                surface.Arrange(new Rect(0, 0, 300, 300));
+                surface.UpdateLayout();
+                var bitmap = new RenderTargetBitmap(300, 300, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(surface);
+                var pixel = new byte[4];
+                bitmap.CopyPixels(new Int32Rect(150, 25, 1, 1), pixel, 4, 0);
+                return pixel[3];
+            }
+            Assert.Equal(0, AlphaAtOuter());
+            window.Preview(new(RadialStatus.Tracking, 10, RadialDirection.N, 2, true));
+            Assert.True(AlphaAtOuter() > 0);
+            window.Preview(new(RadialStatus.Tracking, 10, RadialDirection.N, 1, false));
+            Assert.Equal(0, AlphaAtOuter());
+            surface.EditMode = true;
+            surface.InvalidateVisual();
+            Assert.True(AlphaAtOuter() > 0);
             window.Close();
         });
     }

@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using Shortpad.Input;
 using Shortpad.Helpers.Platform;
+using Shortpad.Input;
 
 namespace Shortpad.Services.Radial;
 
@@ -14,6 +14,17 @@ internal static class RadialDesktop
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
     [DllImport("user32.dll", SetLastError = true)]
     internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
+    [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
+    [DllImport("user32.dll", EntryPoint="GetWindowLongW")] private static extern int GetWindowLong(nint hwnd, int index);
+    [DllImport("user32.dll", EntryPoint="SetWindowLongW")] private static extern int SetWindowLong(nint hwnd, int index, int value);
+    internal static void MakeNonActivating(nint hwnd)
+    {
+        const int exStyle = -20, flags = 0x08000000 | 0x20; // WS_EX_NOACTIVATE | WS_EX_TRANSPARENT
+        if (IntPtr.Size == 8) SetWindowLongPtr(hwnd, exStyle, GetWindowLongPtr(hwnd, exStyle) | (nint)flags);
+        else SetWindowLong(hwnd, exStyle, GetWindowLong(hwnd, exStyle) | flags);
+    }
 
     internal static bool TryCursor(out RadialPoint point)
     {

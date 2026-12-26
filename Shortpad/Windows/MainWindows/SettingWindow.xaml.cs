@@ -1,13 +1,11 @@
-using Shortpad.Views.Settings.Integration.Mcp;
-using Shortpad.Views.Settings;
 using Shortpad.Views.Settings.Integration.Plugins;
+using Shortpad.Views.Settings.Integration.Mcp;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using System.Windows.Threading;
-using System.Windows.Data;
-using Shortpad.UI.Media;
 using System.Windows.Controls;
+using Shortpad.Views.Settings;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using System.ComponentModel;
@@ -15,8 +13,10 @@ using System.Windows.Shapes;
 using System.Windows.Input;
 using System.Windows.Media;
 using Shortpad.Helpers.UI;
+using System.Windows.Data;
 using System.Diagnostics;
 using System.Reflection;
+using Shortpad.UI.Media;
 using Shortpad.Managers;
 using Microsoft.Win32;
 using System.Windows;
@@ -64,6 +64,11 @@ namespace Shortpad.Windows.MainWindows
         // 撤销修改
         private async void CancelSettingsButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_radial is { CanUndo: true } && !_radial.UndoDraft(out var radialError))
+            {
+                ShowRadialError(radialError);
+                return;
+            }
             _settingManager.RestoreOriginalSettings(); // 恢复原始设置
             RefreshCurrentSettingsDisplay(); // 刷新当前显示的界面
             await SaveSettingsAsync(); // 只保存设置，不显示信息
@@ -76,7 +81,13 @@ namespace Shortpad.Windows.MainWindows
         // 应用设置
         private async void ApplySettings(object sender, RoutedEventArgs e)
         {
-            if (_settingManager.IsSettingsChanged()) // 检查是否需要显示撤销按钮
+            if (_radial != null && !_radial.ApplyDraft(out var radialError))
+            {
+                Navigate(SettingsPageId.Radial);
+                ShowRadialError(radialError);
+                return;
+            }
+            if (_settingManager.IsSettingsChanged() || _radial?.CanUndo == true) // 检查是否需要显示撤销按钮
             {
                 CancelSettingsButton.Visibility = Visibility.Visible;
             }
@@ -246,19 +257,34 @@ namespace Shortpad.Windows.MainWindows
         private bool _navigating;
         private bool _filtering;
         private bool _rememberPage;
+        private RadialSettingsControl? _radial;
+
+        private RadialSettingsControl GetRadialPage()
+        {
+            if (_radial != null) return _radial;
+            _radial = new RadialSettingsControl();
+            _radial.DraftChanged += () =>
+            {
+                if (_radial.CanUndo) CancelSettingsButton.Visibility = Visibility.Visible;
+            };
+            return _radial;
+        }
+
+        private static void ShowRadialError(string? error) =>
+            new ToastManager().Show(error ?? "轮盘设置失败。", ToastType.Common);
 
         private void InitializeNavigation()
         {
             _pages = new()
             {
                 new(SettingsPageId.Convention, "基础设置", "常规", "启动 面板 托盘 更新", LucideIcons.Settings, () => new ConventionControl(this)),
-                new(SettingsPageId.PanelTriggers, "基础设置", "面板触发", "弹出面板 鼠标 键盘 快捷键", LucideIcons.Smartphone, () => new OpenMainWindowControl(this)),
-                new(SettingsPageId.Radial, "基础设置", "轮盘菜单", "八方向 触发 动作 场景", LucideIcons.Settings, () => new RadialSettingsControl(), false),
-                new(SettingsPageId.FunctionShortcuts, "基础设置", "功能快捷键", "全局 快捷键", LucideIcons.Settings, () => new FunctionShortcutKeysControl(this), Hidden: true),
+                new(SettingsPageId.PanelTriggers, "基础设置", "面板触发", "弹出面板 鼠标 键盘 快捷键", LucideIcons.Panels, () => new OpenMainWindowControl(this)),
+                new(SettingsPageId.Radial, "基础设置", "轮盘菜单", "八方向 触发 动作 场景", LucideIcons.Radar, GetRadialPage),
+                new(SettingsPageId.FunctionShortcuts, "基础设置", "功能快捷键", "全局 快捷键", LucideIcons.Keyboard, () => new FunctionShortcutKeysControl(this), Hidden: true),
                 new(SettingsPageId.Blacklist, "基础设置", "黑名单", "禁用 应用 全屏 白名单", LucideIcons.Ban, () => new BlacklistControl(this)),
                 new(SettingsPageId.Appearance, "基础设置", "外观", "主题 颜色 字体 背景 圆角", LucideIcons.Shirt, () => new AppearanceControl(this)),
                 new(SettingsPageId.Mcp, "插件与集成", "MCP", "AI Codex Claude Cursor 连接 权限", LucideIcons.Link, () => new McpControl(), false),
-                new(SettingsPageId.Plugins, "插件与集成", "插件管理", "插件 工具 扩展", LucideIcons.LayoutGrid, () => new PluginManagementControl()),
+                new(SettingsPageId.Plugins, "插件与集成", "插件管理", "插件 工具 扩展", LucideIcons.Puzzle, () => new PluginManagementControl()),
                 new(SettingsPageId.About, "关于", "关于 Shortpad", "版本 隐私 许可 备份 数据", LucideIcons.Info, () => new AboutShortpadControl(this), false)
             };
             _pageView = new ListCollectionView(_pages);

@@ -225,20 +225,15 @@ namespace Shortpad.Helpers.Platform
         /// </summary>
         public static bool IsFullScreen()
         {
-            nint hWnd = GetForegroundWindow(); // 获取当前活动窗口句柄
-            uint style = GetWindowLong(hWnd, GWL_STYLE); // 获取窗口样式
-            int screenWidth = (int)GetSystemMetrics(SM_CXSCREEN); // 获取屏幕宽度
-            int screenHeight = (int)GetSystemMetrics(SM_CYSCREEN); // 获取屏幕高度
-
-            if (!GetClientRect(hWnd, out RECT rect))
-                return false; // 窗口客户区矩形获取失败
-            int windowWidth = rect.right - rect.left; // 窗口宽度
-            int windowHeight = rect.bottom - rect.top; // 窗口高度
-
-            bool isFullScreenCondition1 = (style & WS_POPUP) == WS_POPUP && (style & WS_CAPTION) != WS_CAPTION; // 窗口为弹出窗口且无标题栏
-            bool isFullScreenCondition2 = windowWidth == screenWidth && windowHeight == screenHeight; // 窗口大小等于屏幕大小
-            bool isFullScreenCondition3 = IsZoomed(hWnd); // 窗口最大化
-            return isFullScreenCondition1 || isFullScreenCondition2 || isFullScreenCondition3; // 返回是否全屏
+            nint hWnd = GetForegroundWindow();
+            uint style = GetWindowLong(hWnd, GWL_STYLE);
+            int screenWidth = (int)GetSystemMetrics(SM_CXSCREEN);
+            int screenHeight = (int)GetSystemMetrics(SM_CYSCREEN);
+            if (!GetClientRect(hWnd, out RECT rect)) return false;
+            int windowWidth = rect.right - rect.left;
+            int windowHeight = rect.bottom - rect.top;
+            return ((style & WS_POPUP) == WS_POPUP && (style & WS_CAPTION) != WS_CAPTION)
+                || (windowWidth == screenWidth && windowHeight == screenHeight) || IsZoomed(hWnd);
         }
 
         /// <summary>

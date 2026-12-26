@@ -4,7 +4,7 @@ namespace Shortpad.Input
     internal readonly record struct RoutedInput(InputEdge Edge, int PhysicalKey, RadialPoint Point,
         long Time, bool Injected = false);
     internal readonly record struct RadialRouteContext(bool Enabled, bool Allowed, bool ConflictsWithLegacy,
-        int TriggerKey, long Revision, byte EnabledMask);
+        int TriggerKey, long Revision, uint EnabledMask);
     internal readonly record struct InputRouteResult(bool ForwardToLegacy, bool SuppressPhysical,
         RadialUpdate Update = default);
 
@@ -14,9 +14,9 @@ namespace Shortpad.Input
     }
 
     // Called synchronously by a future input adapter. No I/O, hooks or UI access.
-    internal sealed class RadialInputRouter(RadialOptions options) : IInputRouter
+    internal sealed class RadialInputRouter(RadialOptions options, double diameter = 0) : IInputRouter
     {
-        private readonly RadialMenuInputStateMachine machine = new(options);
+        private readonly RadialMenuInputStateMachine machine = new(options, diameter);
         private int? ownedKey;
         private long token;
 
