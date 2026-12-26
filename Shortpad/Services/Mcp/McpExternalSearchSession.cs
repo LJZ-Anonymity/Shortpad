@@ -1,0 +1,92 @@
+using System.Security.Cryptography;
+using Shortpad.Contracts.Mcp;
+using Shortpad.Search;
+
+namespace Shortpad.Services.Mcp;
+
+internal enum McpExternalKind { Application, Window }
+
+// Key and Identity stay on the server. Window identity must include process creation identity,
+// not just a reusable HWND/PID. The dispatcher must recheck identity immediately before acting.
+internal sealed record McpExternalTarget(McpExternalKind Kind, string Key, string Identity, string Name, string? Alias = null);
+
+// No Windows provider is enabled by default. Callers must supply explicit per-scope and per-target grants.
+internal sealed class McpExternalSearchSession(
+    Func<bool> isLoopback,
+    Func<McpExternalKind, bool> scopeEnabled,
+    Func<McpExternalKind, CancellationToken, IReadOnlyList<McpExternalTarget>> list,
+    Func<McpExternalKind, string, McpExternalTarget?> read,
+    Func<McpExternalTarget, bool, bool> authorized,
+    Func<McpExternalTarget, CancellationToken, Task<bool>> dispatch,
+    Func<long>? clock = null)
+{
+    private readonly object gate = new();
+    private readonly Dictionary<string, (McpExternalTarget Target, long Expires)> handles = new();
+    private long Now => clock?.Invoke() ?? Environment.TickCount64;
+    internal const string Prefix = "ext_";
+
+    internal IReadOnlyList<McpSearchItem> Search(ScopedSearchQuery query, int limit, CancellationToken token = default)
+    {
+        McpExternalKind? kind = query.Scope switch
+        {
+            SearchScope.Applications => McpExternalKind.Application,
+            SearchScope.Windows => McpExternalKind.Window,
+            _ => null
+        };
+        if (kind is null || string.IsNullOrWhiteSpace(query.Text) || token.IsCancellationRequested ||
+            !isLoopback() || !scopeEnabled(kind.Value)) return [];
+
+        var matches = list(kind.Value, token)
+            .Where(t => t.Kind == kind && !string.IsNullOrEmpty(t.Key) && !string.IsNullOrEmpty(t.Identity) && authorized(t, false))
+            .Select(t => (Target: t, Score: SearchMatcher.Score(t.Name, query.Text, t.Alias is null ? null : [t.Alias])))
+            .Where(x => x.Score.HasValue).OrderBy(x => x.Score).ThenBy(x => x.Target.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(Math.Clamp(limit, 1, 50)).ToArray();
+        if (token.IsCancellationRequested || !isLoopback() || !scopeEnabled(kind.Value)) return [];
+
+        lock (gate)
+        {
+            long now = Now;
+            foreach (var key in handles.Where(x => x.Value.Expires <= now).Select(x => x.Key).ToArray()) handles.Remove(key);
+            if (handles.Count + matches.Length > 512) handles.Clear();
+            return matches.Where(x => authorized(x.Target, false)).Select(x =>
+            {
+                bool executable = authorized(x.Target, true);
+                string id = "";
+                if (executable)
+                {
+                    id = Prefix + Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+                    handles.Add(id, (x.Target, now + 30_000));
+                }
+                return new McpSearchItem(id, x.Target.Name, x.Target.Kind.ToString(), executable);
+            }).ToArray();
+        }
+    }
+
+    internal async Task<McpCommandResult> Run(string id, CancellationToken token)
+    {
+        if (token.IsCancellationRequested) return new("failed", "cancelled", "请求已取消。");
+        if (!isLoopback()) return new("failed", "forbidden", "仅允许本机访问。");
+        (McpExternalTarget Target, long Expires) entry;
+        lock (gate)
+        {
+            if (!handles.TryGetValue(id, out entry)) return new("failed", "invalid_id", "请重新搜索。");
+            if (entry.Expires <= Now) { handles.Remove(id); return new("failed", "expired", "请重新搜索。"); }
+        }
+        try
+        {
+            var target = entry.Target;
+            if (!scopeEnabled(target.Kind) || !authorized(target, false) || !authorized(target, true))
+                return new("failed", "forbidden", "权限已撤回。");
+            var current = read(target.Kind, target.Key);
+            if (current is null || current.Kind != target.Kind || current.Key != target.Key || current.Identity != target.Identity)
+                return new("failed", "stale", "目标已改变或消失，请重新搜索。");
+            if (!isLoopback() || !scopeEnabled(current.Kind) || !authorized(current, false) || !authorized(current, true))
+                return new("failed", "forbidden", "权限已撤回。");
+            token.ThrowIfCancellationRequested();
+            return await dispatch(current, token)
+                ? new("triggered", "ok", "已触发。") : new("failed", "execution_failed", "目标未能执行。");
+        }
+        catch (OperationCanceledException) { return new("failed", "cancelled", "请求已取消。"); }
+        catch (Exception) { return new("failed", "execution_failed", "目标处理失败。"); }
+    }
+}

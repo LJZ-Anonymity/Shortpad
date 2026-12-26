@@ -2,6 +2,7 @@
 using Shortpad.Contracts.Mcp;
 using Shortpad.Database.Core;
 using Shortpad.Services.Mcp;
+using Shortpad.Search;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -15,6 +16,7 @@ namespace Shortpad.Managers
         private readonly Func<ButtonData, bool> _isActionGranted;
         private readonly Func<ButtonData, string, CancellationToken, Task>? _dispatch;
         private readonly McpSearchSession _session;
+        private readonly McpExternalSearchSession? _external;
 
         private static readonly char[] WordSeparators = { ' ', '\t', '-', '_', '.', '(', ')', '[', ']', '+', '/', '\\' };
 
@@ -22,11 +24,13 @@ namespace Shortpad.Managers
             Func<ActionType, bool>? isActionAllowed = null,
             Action<string, string, string>? onCallLogged = null,
             Func<ButtonData, bool>? isActionGranted = null,
-            Func<ButtonData, string, CancellationToken, Task>? dispatch = null)
+            Func<ButtonData, string, CancellationToken, Task>? dispatch = null,
+            McpExternalSearchSession? external = null)
         {
             _isActionAllowed = isActionAllowed;
             _isActionGranted = isActionGranted ?? (_ => false);
             _dispatch = dispatch;
+            _external = external;
             _onCallLogged = onCallLogged;
             _session = new McpSearchSession(
                 () => _db.GetAllButtons().Where(x => x.Data.ActionType.HasValue)
@@ -90,9 +94,17 @@ namespace Shortpad.Managers
             }).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
 
-        public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8) => _session.Search(query, limit);
+        public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8)
+        {
+            var scope = ScopedSearchQuery.Parse(query);
+            if (_external is not null && scope.Scope is SearchScope.Applications or SearchScope.Windows)
+                return _external.Search(scope, limit);
+            return _session.Search(query, limit);
+        }
+
         public Task<McpCommandResult> Run(string actionId, CancellationToken cancellationToken)
-            => _session.Run(actionId, cancellationToken);
+            => _external is not null && actionId?.StartsWith(McpExternalSearchSession.Prefix, StringComparison.Ordinal) == true
+                ? _external.Run(actionId, cancellationToken) : _session.Run(actionId, cancellationToken);
 
         public IReadOnlyList<ActionInfo> SearchByName(string keyword)
         {
