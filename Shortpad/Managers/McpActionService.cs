@@ -208,7 +208,7 @@ namespace Shortpad.Managers
             }
         }
 
-        private static bool IsBlockedActionType(ActionType actionType) => actionType switch
+        internal static bool IsBlockedActionType(ActionType actionType) => actionType switch
         {
             ActionType.OpenFile or
             ActionType.OpenWebsite or

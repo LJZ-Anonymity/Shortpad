@@ -54,6 +54,35 @@ public sealed class McpConsentTests
     }
 
     [Fact]
+    public async Task PluginAndOtherBlockedTypesCannotBeGrantedOrDispatched()
+    {
+        Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
+        using var db = new ButtonDatabase();
+        string table = "plugindenytest_" + Guid.NewGuid().ToString("N");
+        db.CreateButtonTable(table);
+        try
+        {
+            string title = "测试禁止插件" + Guid.NewGuid().ToString("N");
+            using (var connection = db.OpenConnection())
+            using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, ActionType, Location) VALUES (1, @title, 'LoadPlugin', 'missing.dll')", connection))
+            {
+                cmd.Parameters.AddWithValue("@title", title);
+                cmd.ExecuteNonQuery();
+            }
+            int dispatched = 0;
+            var service = new McpActionService(_ => true, isActionGranted: _ => true,
+                dispatch: (_, _, _) => { dispatched++; return Task.CompletedTask; });
+            Assert.True(McpActionService.IsBlockedActionType(ActionType.LoadPlugin));
+            Assert.True(McpActionService.IsBlockedActionType(ActionType.OpenActionPage));
+            Assert.False(McpActionConsent.IsSupported(ActionType.LoadPlugin));
+            Assert.Empty(service.Search(title));
+            Assert.Equal("invalid_id", (await service.Run("fabricated", default)).Code);
+            Assert.Equal(0, dispatched);
+        }
+        finally { db.DeleteButtonTable(table); }
+    }
+
+    [Fact]
     public void Migration_AssignsDistinctIdsAndIsRepeatable()
     {
         string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".db");

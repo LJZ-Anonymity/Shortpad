@@ -243,7 +243,7 @@
                     <Expander x:Name="ConsentExpander" Style="{StaticResource ChevronExpander}" Header="单动作授权" Margin="0,12,0,0"
                               Expanded="Consent_Expanded">
                         <StackPanel Margin="0,8,0,0">
-                            <TextBlock Text="同时满足类型开关和单动作授权才可执行。动作内容更改后需要重新授权。" Style="{StaticResource McpCaption}"/>
+                            <TextBlock Text="同时满足类型开关和单动作授权才可执行。动作内容更改后需要重新授权。插件执行本地代码，当前宿主无法固定验证依赖，暂不允许 MCP 调用。" Style="{StaticResource McpCaption}"/>
                             <Button Content="刷新动作列表" Style="{StaticResource McpButton}" HorizontalAlignment="Left"
                                     Click="RefreshConsent_Click" Margin="0,6,0,6"/>
                             <ListBox x:Name="ActionConsentList" ItemsSource="{Binding ActionConsents}" MaxHeight="240" Background="Transparent" BorderThickness="0"
