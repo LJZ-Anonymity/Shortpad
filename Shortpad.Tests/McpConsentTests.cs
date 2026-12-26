@@ -8,6 +8,7 @@ using Shortpad.Database.SettingRepositories;
 using Shortpad.Managers;
 using Shortpad.Helpers.Platform;
 using Shortpad.Mcp;
+using Shortpad.Services.Search;
 using System.Net;
 using Xunit;
 
@@ -79,6 +80,7 @@ public sealed class McpConsentTests
             using (var connection = db.OpenConnection())
             using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, ActionType, Location) VALUES (1, @title, 'LoadPlugin', 'fake.dll')", connection))
             { cmd.Parameters.AddWithValue("@title", title); cmd.ExecuteNonQuery(); }
+            WindowsSearchService.InvalidateActions();
             var data = db.GetButtonDataByID(1, table);
             bool type = false, grant = false;
             int calls = 0;
@@ -130,6 +132,7 @@ public sealed class McpConsentTests
                 cmd.Parameters.AddWithValue("@title", title);
                 cmd.ExecuteNonQuery();
             }
+            WindowsSearchService.InvalidateActions();
             var data = db.GetButtonDataByID(1, table);
             var grants = new Dictionary<string, string>();
             int calls = 0;
@@ -148,6 +151,8 @@ public sealed class McpConsentTests
             using (var cmd = new SQLiteCommand($"UPDATE {ButtonDatabase.QuoteIdentifier(table)} SET Data1 = 'changed' WHERE ButtonID = 1", connection))
                 cmd.ExecuteNonQuery();
             Assert.Equal("stale", (await service.Run(id, default)).Code);
+            // Direct SQL bypasses the normal action-edit invalidation path.
+            WindowsSearchService.InvalidateActions();
             Assert.Empty(service.Search(title));
             Assert.Equal(1, calls);
         }

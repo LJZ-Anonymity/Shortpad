@@ -26,6 +26,7 @@ internal static class WpfTestHost
         EnsureStarted();
         _dispatcher!.Invoke(() =>
         {
+            TestEnvironment.EnsureSettingsDatabase();
             EnsureApplicationResources();
             action();
         });

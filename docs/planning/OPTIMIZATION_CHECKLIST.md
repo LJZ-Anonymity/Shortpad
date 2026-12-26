@@ -47,7 +47,7 @@
 
 ### 近期处理
 
-- [x] **PERF-02｜补齐真实运行指标。** 已新增 `scripts/measure-perf-baseline.ps1` 并把环境、方法和结果写入 [PERF_BASELINE.md](../verification/PERF_BASELINE.md)：覆盖冷启动（窗口创建/日志就绪/预创建隐藏）、首次与重复呼出及隐藏、设置窗口开关、预热后的长时驻留空闲 CPU，以及工作集、私有内存、线程数与句柄数。脚本隔离 Release 应用与数据目录，会拒绝锁屏/安全桌面和其他 Shortpad 实例，默认空闲预热 20 秒。**验收：** 120 秒空闲采样 CPU 125ms（0.104% 单核），工作集 204.1MB、私有内存 127.8MB、线程 17、句柄 937；报告同时保留未预热长测数据以说明启动后后台活动。交互式复测说明见报告末尾。
+- [x] **PERF-02｜补齐真实运行指标。** 环境、方法和结果见 [PERF_BASELINE.md](../verification/PERF_BASELINE.md)：覆盖冷启动、呼出及隐藏、设置窗口开关、空闲 CPU、工作集、私有内存、线程数与句柄数。原测量脚本已移除。**验收：** 120 秒空闲采样 CPU 125ms（0.104% 单核），工作集 204.1MB、私有内存 127.8MB、线程 17、句柄 937；报告保留未预热长测数据。
 - [x] **PERF-03｜检查场景识别的同步等待。** 已测原路径在正常数据库下约 1.601ms、WAL 写事务下约 1.259ms，但架构上仍可能等待至 500ms。新增 [ProcessSceneIndex](../../Shortpad/Managers/ProcessSceneIndex.cs)：启动时在数据库检查后建立“场景标签 → 规范化进程路径”快照，场景新增、修改、页数变更和删除后立即刷新；呼出路径命中时只做内存查找（实测 0.0024ms，重建约 2.69ms），只有未加载或失败时才回退原数据库查询。**验收：** `ProcessSceneIndexTests` 覆盖路径规范化匹配、场景变更立即刷新、空场景不索引，共 3 条通过。
 - [x] **PERF-04｜核实测试按钮悬停轮询成本。** 确认该状态只被 `Hook_MousePressed` 与 `CanProcessHook` 两处读取。删除启动于 `App.xaml.cs` 的 30ms `DispatcherTimer`，改由 `OpenMainWindowGrid` 测试按钮的 `MouseEnter`/`MouseLeave` 更新 `TestButtonHoverState`，并在控件卸载、设置窗口关闭或失活时复位。**验收：** `TestButtonHoverTests` 覆盖进入、离开、卸载复位与窗口关闭；应用启动/退出不再创建或停止悬停定时器。
 - [x] **PERF-05｜复核显式垃圾回收。** 逐处测量关闭/卸载路径后确认：后台 `Task.Run(GC.Collect)` 无可复现的工作集下降，`ConventionControl` 的 UI 线程直接 GC 回收约 5MB 托管对象但增加约 20ms 卡顿且工作集上升。已移除主窗、设置窗、动作页管理窗的后台 GC 和 `ConventionControl` 的 UI 线程 GC，保留资源释放逻辑与 `ShutdownGcTests`。**验收：** 测量数据见 [PERF_BASELINE.md](../verification/PERF_BASELINE.md)，`ShutdownGcTests` 覆盖资源释放与可回收性。

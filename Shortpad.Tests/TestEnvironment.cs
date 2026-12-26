@@ -2,6 +2,10 @@ using System.Reflection;
 using System.Windows;
 using System.IO;
 using System.Runtime.CompilerServices;
+using Shortpad.Database.Core;
+using Shortpad.Database.SettingRepositories;
+using System.Data.SQLite;
+using Shortpad.Helpers.Platform;
 
 namespace Shortpad.Tests;
 
@@ -12,6 +16,27 @@ namespace Shortpad.Tests;
 /// </summary>
 internal static class TestEnvironment
 {
+    internal static void EnsureSettingsDatabase()
+    {
+        string root = Path.GetFullPath(AppPathHelper.AppDataRoot);
+        if (!root.StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("测试数据库必须位于临时目录。");
+        Directory.CreateDirectory(AppPathHelper.DatabaseFolder);
+        // 其他测试可能先打开 Setting.db 并创建空文件，静态构造不会补齐已有文件的表。
+        using var connection = DatabaseHelper.OpenConnection("Setting.db");
+        bool HasTable(string name)
+        {
+            using var command = new SQLiteCommand("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name", connection);
+            command.Parameters.AddWithValue("@name", name);
+            return Convert.ToInt32(command.ExecuteScalar()) != 0;
+        }
+        if (!HasTable("Convention")) ConventionRepository.EnsureInitialized();
+        if (!HasTable("OpenMainWindow")) OpenMainWindowRepository.EnsureInitialized();
+        if (!HasTable("Appearance")) AppearanceRepository.EnsureInitialized();
+        BlacklistRepository.EnsureBlacklistInitialized();
+        McpSettingsRepository.EnsureInitialized();
+    }
+
     [ModuleInitializer]
     internal static void Initialize()
     {

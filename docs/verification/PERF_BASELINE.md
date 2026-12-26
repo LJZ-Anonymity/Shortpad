@@ -31,7 +31,7 @@
 
 ## 2. 真实运行指标（PERF-02）
 
-测量脚本：[scripts/measure-perf-baseline.ps1](../../scripts/measure-perf-baseline.ps1)。
+本节记录此前的交互式测量。原测量脚本已移除，历史结果仍保留供参考。
 
 脚本复制 Release 输出到临时目录、使用独立数据目录，从全新数据库启动 Shortpad；通过全局 Ctrl 按键测量呼出、通过 UI Automation 点击设置按钮测量设置窗口开关、通过 `Process.TotalProcessorTime` 测量空闲 CPU，并记录工作集、私有内存、线程与句柄数。测量会向系统发送全局输入，必须在已解锁、无其他 Shortpad 实例的交互式桌面上运行；脚本会拒绝锁屏/安全桌面，默认先预热 20 秒再采样空闲 CPU。
 
@@ -122,9 +122,9 @@
 - **图标预热并行。** `ButtonManager.PrewarmAsync` 先合并 `_global` 与当前通用场景第 0 页的图片路径并去重，再以最多 4 个并行度预热图标；图标 FIFO 缓存的入队与淘汰改为在同一把锁内完成，避免并发预热时缓存记录与淘汰顺序不一致。
 - **减少重复查询。** `MainWindow.InitializeAsync` 复用已解析的通用场景类型，不再在 `InitializePageGrids` 中重复查询；`ButtonDatabase.GetButtonDataByPage` 的表存在性检查与分页查询复用同一连接，少开一次数据库。
 
-验证：Release 构建成功，测试 194/194 通过。本轮未重跑需要空闲桌面输入的交互式基线，因此不给出端到端耗时的对比数值；后续可用 `scripts/measure-perf-baseline.ps1` 复测。
+验证：Release 构建成功，测试 194/194 通过。本轮未重跑需要空闲桌面输入的交互式基线，因此不给出端到端耗时的对比数值。
 
 ## 未做的事与复测说明
 
-- PERF-02 的交互式测量依赖真实已解锁桌面和前台输入，且需要关闭全部 Shortpad 实例；重新测量可直接运行 `scripts/measure-perf-baseline.ps1`（默认 20 秒空闲预热）。脚本会在锁屏或已有 Shortpad 实例时直接拒绝执行。
+- PERF-02 的交互式测量依赖真实已解锁桌面和前台输入，且需要关闭全部 Shortpad 实例。原测量脚本已移除，复测需按本报告的指标重新采集。
 - 设置窗口首次打开和开关耗时仍明显高于主面板呼出，属于后续优化候选，不影响本次基线建立。
