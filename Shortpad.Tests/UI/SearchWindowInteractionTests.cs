@@ -176,7 +176,7 @@ public sealed class SearchWindowInteractionTests
 
         // 使用真实 SQLite 提供者和窗口，数据仅写入测试临时根目录。
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var database = new ButtonDatabase();
+        var database = new ButtonDatabase();
         string table = "searchtest_" + Guid.NewGuid().ToString("N");
         database.CreateButtonTable(table);
         SearchWindow? databaseWindow = null;

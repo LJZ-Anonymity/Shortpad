@@ -92,7 +92,7 @@ namespace Shortpad.Windows.MainWindows
 
         private static List<(ButtonData Data, string TableName)> LookupActions(string keyword, CancellationToken token)
         {
-            using var database = new ButtonDatabase();
+            var database = new ButtonDatabase();
             return database.GetButtonsByTitle(keyword, token);
         }
 
@@ -554,7 +554,7 @@ namespace Shortpad.Windows.MainWindows
             var tag = (Tuple<string, ButtonData>)btn.Tag; // 提取表名和按钮数据
             if (_searchService != null && _execute == null)
             {
-                using var db = new ButtonDatabase();
+                var db = new ButtonDatabase();
                 var current = db.GetButtonDataByID(tag.Item2.ButtonID, tag.Item1);
                 if (current == null || current.ActionUid != tag.Item2.ActionUid ||
                     current.LatestEditTime != tag.Item2.LatestEditTime)

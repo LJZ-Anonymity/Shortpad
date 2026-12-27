@@ -70,7 +70,7 @@ internal sealed class FileImportWindow : Window
         if (pages.SelectedItem is not Page page) return;
         try
         {
-            using var db = new ButtonDatabase();
+            var db = new ButtonDatabase();
             var occupied = db.GetButtonDataByTableName(page.Table).Select(b => b.ButtonID).ToHashSet();
             int rows = page.Table == "_global" ? 3 : 4;
             for (int row = 1; row <= rows; row++)

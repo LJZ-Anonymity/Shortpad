@@ -88,7 +88,7 @@ namespace Shortpad.Managers
                 {
                     try
                     {
-                        using var db = new ButtonDatabase();
+                        var db = new ButtonDatabase();
                         db.IncreaseActionUsedTimes(data.ButtonID, tableName);
                     }
                     catch { } // 忽略数据库操作异常，避免影响主流程

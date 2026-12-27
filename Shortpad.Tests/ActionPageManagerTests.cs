@@ -10,7 +10,7 @@ namespace Shortpad.Tests;
 /// 不需要真的打开"场景与动作"窗口。
 /// </summary>
 [Collection(SharedDatabaseCollection.Name)]
-public sealed class ActionPageManagerTests : IDisposable
+public sealed class ActionPageManagerTests
 {
     private readonly ActionPageManager _manager = new();
     private readonly ActionPageDatabase _pages = new();
@@ -22,13 +22,6 @@ public sealed class ActionPageManagerTests : IDisposable
     {
         if (_pages.SceneExists(table)) return;
         _pages.CreateAndInitTable(table, "", table, "");
-    }
-
-    public void Dispose()
-    {
-        _manager.Dispose();
-        _pages.Dispose();
-        _buttons.Dispose();
     }
 
     [Fact]

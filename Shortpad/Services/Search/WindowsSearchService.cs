@@ -62,7 +62,7 @@ internal sealed class WindowsSearchService
 {
     private static readonly SearchSnapshotCache<List<(ButtonData Data, string TableName)>> Actions = new(token =>
     {
-        using var database = new ButtonDatabase();
+        var database = new ButtonDatabase();
         return database.GetAllButtons(token);
     });
 

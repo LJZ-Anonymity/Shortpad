@@ -19,7 +19,7 @@ namespace Shortpad.Managers
     /// 只编排数据层调用与规则判断，不引用 Window 或任何控件，
     /// 因此核心流程可以不创建窗口直接测试。
     /// </summary>
-    public sealed class ActionPageManager : IDisposable
+    public sealed class ActionPageManager
     {
         /// <summary>单个场景允许的动作页上限</summary>
         public const int MaxPageCount = 10;
@@ -105,6 +105,5 @@ namespace Shortpad.Managers
             return ActionPageResult.Success;
         }
 
-        public void Dispose() => _buttons.Dispose();
     }
 }

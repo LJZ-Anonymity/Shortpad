@@ -119,7 +119,7 @@ namespace Shortpad.Managers
 
         internal static IReadOnlyList<McpConsentItem> ListConsentItems()
         {
-            using var db = new ButtonDatabase();
+            var db = new ButtonDatabase();
             var rows = db.GetAllButtons().Where(x => x.Data.ActionType is { } type &&
                 McpActionConsent.IsSupported(type) && Guid.TryParseExact(x.Data.ActionUid, "N", out _)).ToArray();
             var unique = rows.GroupBy(x => x.Data.ActionUid, StringComparer.Ordinal)

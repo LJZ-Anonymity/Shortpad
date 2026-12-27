@@ -70,7 +70,7 @@ internal sealed class RadialInputHost : IDisposable
                 var loaded = RadialConfigurationStore.ForCurrentUser().Load().Configuration;
                 var next = loaded with { Scenes = new(loaded.Scenes, StringComparer.OrdinalIgnoreCase) };
                 if (!next.Enabled || !IsTrigger(next.TriggerKey)) return;
-                using var db = new ButtonDatabase();
+                var db = new ButtonDatabase();
                 var bound = next.Global.Concat(next.Scenes.Values.SelectMany(s => s).Select(s => s.Action))
                     .OfType<RadialActionRef>().ToHashSet();
                 var refs = new HashSet<RadialActionRef>();

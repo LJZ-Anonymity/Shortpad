@@ -21,7 +21,7 @@ public sealed class McpConsentTests
     public void EnablingTypeRestoresLegacyDefaultsButKeepsManualExclusions()
     {
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var buttons = new ButtonDatabase();
+        var buttons = new ButtonDatabase();
         string table = "typetest_" + Guid.NewGuid().ToString("N");
         string legacy = Guid.NewGuid().ToString("N"), manual = Guid.NewGuid().ToString("N");
         buttons.CreateButtonTable(table);
@@ -71,7 +71,7 @@ public sealed class McpConsentTests
     public async Task VerifiedPluginRequiresLocalTypeGrantAndUnchangedPackage()
     {
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string table = "pluginverifytest_" + Guid.NewGuid().ToString("N");
         db.CreateButtonTable(table);
         try
@@ -120,7 +120,7 @@ public sealed class McpConsentTests
     public async Task RealActionService_RequiresCurrentIndividualConsent()
     {
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string table = "consenttest_" + Guid.NewGuid().ToString("N");
         db.CreateButtonTable(table);
         try
@@ -163,7 +163,7 @@ public sealed class McpConsentTests
     public async Task PluginAndOtherBlockedTypesCannotBeGrantedOrDispatched()
     {
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string table = "plugindenytest_" + Guid.NewGuid().ToString("N");
         db.CreateButtonTable(table);
         try

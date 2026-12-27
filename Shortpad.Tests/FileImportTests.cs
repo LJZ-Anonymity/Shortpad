@@ -57,7 +57,7 @@ public sealed class FileImportTests
     public void ImportDoesNotOverwriteAndInvalidatesSearch()
     {
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string table = "fileimport_" + Guid.NewGuid().ToString("N");
         db.CreateButtonTable(table);
         try
@@ -125,7 +125,7 @@ public sealed class FileImportTests
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + " 中文.txt");
         File.WriteAllText(file, "test");
         var pages = new ActionPageDatabase();
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         db.CreateButtonTable(table);
         pages.CreateActionPageTable(table);
         pages.UpdateSceneTable(new Shortpad.Models.SceneData

@@ -50,7 +50,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ActionIdentity_SurvivesEditMoveAndSwap_ButCopyGetsNewIdentity()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "原动作");
         string original = db.GetButtonDataByID(100, Table).ActionUid;
         Assert.True(Guid.TryParseExact(original, "N", out _));
@@ -69,7 +69,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_SwapsBothSlots_WhenTargetOccupied()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "源动作");
         Insert(db, 101, "目标动作");
 
@@ -82,7 +82,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_CopiesAndKeepsSource_WithCtrlDrag()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "源动作");
 
         Assert.True(db.ExchangeButtonID(100, Table, 105, Table, copy: true));
@@ -94,7 +94,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_RefusesToOverwrite_WhenCopying()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "源动作");
         Insert(db, 101, "目标动作");
 
@@ -108,7 +108,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_MovesIntoSeparateTable()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "源动作");
         Insert(db, 101, "目标动作");
 
@@ -123,7 +123,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_FillsEmptySlot()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "源动作");
 
         Assert.True(db.ExchangeButtonID(100, Table, 105, Table, copy: false));
@@ -135,7 +135,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_ReturnsFalse_WhenSourceIsEmpty()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 101, "目标动作");
 
         // 以前这里会因空引用抛异常，现在应安静返回 false 且不改动数据
@@ -146,7 +146,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void ExchangeButtonID_KeepsIdsStable_AfterSwap()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "A");
         Insert(db, 101, "B");
         Insert(db, 102, "C");
@@ -159,7 +159,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void DeleteAction_RemovesOnlyRequestedAction()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "保留");
         Insert(db, 101, "删除");
 
@@ -175,7 +175,7 @@ public sealed class ButtonDatabaseTests : IDisposable
         // 同库里还放着 SchemaVersion 这类结构管理表（数据库升级时写入），
         // 它没有 Title 列。若把它当成动作表去查，SearchWindow 搜索会直接抛
         // "no such column: Title"。
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "记事本");
 
         using (var connection = db.OpenConnection())
@@ -195,7 +195,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     [Fact]
     public void GetAllTableNames_ExcludesNonButtonTables()
     {
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
 
         using (var connection = db.OpenConnection())
         using (var command = new SQLiteCommand(
@@ -215,7 +215,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     public void GetAllButtons_IgnoresNonButtonTables()
     {
         // GetAllButtons 供 MCP 搜索使用，走的是同一套表遍历，同样会被结构表绊倒
-        using var db = CreateDatabase();
+        var db = CreateDatabase();
         Insert(db, 100, "记事本");
 
         using (var connection = db.OpenConnection())

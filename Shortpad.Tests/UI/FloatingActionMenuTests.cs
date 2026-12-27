@@ -16,7 +16,7 @@ public sealed class FloatingActionMenuTests
     public void DeleteIsRemovedOnlyForSingleFloatingAction()
     {
         Assert.StartsWith(System.IO.Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string table = "floating_menu_test_" + Guid.NewGuid().ToString("N");
         db.CreateButtonTable(table);
         try

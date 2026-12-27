@@ -557,7 +557,7 @@ namespace Shortpad.Managers
         {
             try
             {
-                using var db = new ButtonDatabase();
+                var db = new ButtonDatabase();
                 var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var style in new[] { "_global", commonStyle }.Distinct(StringComparer.OrdinalIgnoreCase))
                 {

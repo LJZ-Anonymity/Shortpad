@@ -13,6 +13,6 @@
 | McpViewModel | 取消探针并注销服务状态事件，保留清理。 |
 | OperationSubmenuController | 停止计时器并关闭弹出层，保留清理。 |
 | PluginHostHandle | 持有管道、流、取消源及进程，必须释放。 |
-| ButtonDatabase、ActionPageDatabase、ActionPageManager | 数据库包装器的 Dispose 为空，管理器仅转发空清理。连接由调用方或方法内的 using 持有。现有调用较多，本轮保留兼容接口，后续可按模块移除。 |
+| ButtonDatabase、ActionPageDatabase、ActionPageManager | 已移除空 Dispose。连接由方法内的 using 或接收连接的调用方持有。 |
 
 以上是源码所有权审查，不能代替长时间运行的内存与句柄测量。

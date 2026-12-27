@@ -48,7 +48,7 @@ internal static class FileActionFactory
         if (!File.Exists(path)) return "文件已不存在。";
         var data = Create(path, slot, iconPath ?? "");
         data.LatestEditTime = DateTime.Now;
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string result = db.TryInsertFileAction(data, table);
         if (result == "saved")
         {

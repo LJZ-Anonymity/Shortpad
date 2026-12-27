@@ -21,7 +21,7 @@ public sealed class ActionEditorLoadingTests
         WpfTestHost.Run(() =>
         {
             const int id = 987651;
-            using var db = new ButtonDatabase();
+            var db = new ButtonDatabase();
             Assert.Null(db.GetButtonDataByID(id, "common"));
             var data = new ButtonData { ButtonID = id, ActionType = type, Title = "原动作",
                 Description = "用途", Location = "test", Data1 = "0", Data2 = "False", Data3 = "0" };

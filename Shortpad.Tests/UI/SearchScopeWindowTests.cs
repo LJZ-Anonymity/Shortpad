@@ -82,7 +82,7 @@ public sealed class SearchScopeWindowTests(ITestOutputHelper output)
                 {
                     Assert.StartsWith(System.IO.Path.GetTempPath(), Shortpad.Helpers.Platform.AppPathHelper.AppDataRoot,
                         StringComparison.OrdinalIgnoreCase);
-                    using var db = new Shortpad.Database.Core.ButtonDatabase();
+                    var db = new Shortpad.Database.Core.ButtonDatabase();
                     string table = "scopeperf_" + Guid.NewGuid().ToString("N");
                     db.CreateButtonTable(table);
                     try

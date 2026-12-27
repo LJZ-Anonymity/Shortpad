@@ -18,7 +18,7 @@ public sealed class McpConsentWindowTests
     public void SettingsPage_ListsAndPersistsIndividualConsent_InTemporaryDatabase()
     {
         Assert.StartsWith(Path.GetTempPath(), AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
-        using var db = new ButtonDatabase();
+        var db = new ButtonDatabase();
         string table = "consentui_" + Guid.NewGuid().ToString("N");
         string uid = Guid.NewGuid().ToString("N");
         db.CreateButtonTable(table);

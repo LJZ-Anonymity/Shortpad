@@ -10,7 +10,7 @@ using System.IO;
 
 namespace Shortpad.Database.Core
 {
-    public class ButtonDatabase : IDisposable
+    public class ButtonDatabase
     {
         /// <summary>
         /// 打开数据库连接
@@ -789,9 +789,5 @@ namespace Shortpad.Database.Core
             return results;
         }
 
-        public void Dispose()
-        {
-            // 释放资源
-        }
     }
 }

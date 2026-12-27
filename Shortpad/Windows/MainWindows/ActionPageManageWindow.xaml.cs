@@ -1299,7 +1299,6 @@ namespace Shortpad.Windows.MainWindows
             CleanupMainListView(); // 清理主列表视图
             CleanupActionPagesButtonPanel(); // 清理场景按钮面板
             SceneImage.Source = null; // 清理场景图片
-            actionPageManager.Dispose(); // 释放动作页用例持有的数据库连接
 
             base.OnClosed(e); // 调用基类的 OnClosed 方法
         }

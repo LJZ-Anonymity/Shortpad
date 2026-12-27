@@ -113,7 +113,7 @@ public partial class RadialSettingsControl : UserControl
                 Global = config.Global.ToArray(),
                 Scenes = config.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
             };
-            using var db = new ButtonDatabase();
+            var db = new ButtonDatabase();
             var cards = db.GetAllButtons().Where(x => x.Data.ActionType != null)
                 .Select(x => new ActionChoice(new(x.TableName, x.Data.ButtonID,
                     RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title), x.Data.ImagePath))

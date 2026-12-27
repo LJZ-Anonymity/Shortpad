@@ -326,7 +326,7 @@ public sealed class ActionPasteTests
             Buttons = new ButtonDatabase();
             _pages = new ActionPageDatabase();
             _pages.CreateAndInitTable(Table, sceneName: Table);
-            using var pages = new ActionPageManager();
+            var pages = new ActionPageManager();
             for (int index = 0; index < pageCount; index++)
                 Assert.Equal(ActionPageResult.Success, pages.AddPage(Table, index));
         }
@@ -346,7 +346,6 @@ public sealed class ActionPasteTests
             Buttons.DeleteButtonTable(Table);
             _pages.DeleteActionPageTable(Table);
             _pages.DeleteScene(Table);
-            Buttons.Dispose();
         }
     }
 }

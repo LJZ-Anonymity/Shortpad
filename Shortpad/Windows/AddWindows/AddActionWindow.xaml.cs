@@ -146,7 +146,7 @@ namespace Shortpad.Windows.AddWindows
         // 编辑动作，加载动作信息
         private void LoadActionInfo()
         {
-            using var db = new ButtonDatabase();
+            var db = new ButtonDatabase();
             var buttonData = db.GetButtonDataByID(ButtonID, TableName);
             InitialActionData = buttonData;
             if (buttonData == null) return;

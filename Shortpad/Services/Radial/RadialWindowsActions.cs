@@ -22,7 +22,7 @@ internal static class RadialWindowsActions
         return new(current, action => Task.Run(() =>
         {
             if (!permitted(action)) return null;
-            using var db = new ButtonDatabase();
+            var db = new ButtonDatabase();
             return db.GetButtonDataByID(action.ButtonId, action.Table);
         }), async (data, table) =>
         {
@@ -33,7 +33,7 @@ internal static class RadialWindowsActions
                     a.ButtonId == data.ButtonID && a.Fingerprint == RadialLayoutResolver.Fingerprint(data));
                 if (!state.Allowed || state.Revision != layout.Revision || state.WindowIdentity != layout.WindowIdentity ||
                     reference == null || !permitted(reference)) return false;
-                using var db = new ButtonDatabase();
+                var db = new ButtonDatabase();
                 var fresh = db.GetButtonDataByID(data.ButtonID, table);
                 if (fresh == null || RadialLayoutResolver.Fingerprint(fresh) != reference.Fingerprint) return false;
                 var manager = new ActionManager();

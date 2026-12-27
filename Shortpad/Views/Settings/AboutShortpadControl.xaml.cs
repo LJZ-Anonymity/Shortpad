@@ -404,7 +404,7 @@ namespace Shortpad.Views.Settings
                     // 迁移数据库中路径引用
                     try
                     {
-                        using var buttonDb = new ButtonDatabase();
+                        var buttonDb = new ButtonDatabase();
                         buttonDb.MigrateImagePathRoot(oldRoot, newRoot);
                         AppearanceRepository.MigrateAppearanceBackgroundImagePathRoot(oldRoot, newRoot);
                     }

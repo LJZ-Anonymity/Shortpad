@@ -15,7 +15,6 @@ public sealed class ProcessSceneIndexTests : IDisposable
     {
         foreach (string table in _tables)
             _pages.DeleteScene(table);
-        _pages.Dispose();
     }
 
     [Fact]

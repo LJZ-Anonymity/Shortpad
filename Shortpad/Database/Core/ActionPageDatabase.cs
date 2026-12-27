@@ -150,7 +150,7 @@ namespace Shortpad.Database.Core
             }
 
             // 获取动作页数量
-            using var buttons = new ButtonDatabase();
+            var buttons = new ButtonDatabase();
             int actionPageCount = buttons.TableExists(sceneTag) ? buttons.GetTotalAntionPageIndex(sceneTag) : 0;
             var sceneData = new SceneData
             {
@@ -562,7 +562,7 @@ namespace Shortpad.Database.Core
         /// <param name="actionPageIndex"> 动作页索引 </param>
         public string GetActionPageSize(string tableName, int actionPageIndex)
         {
-            using var buttons = new ButtonDatabase();
+            var buttons = new ButtonDatabase();
             var buttonDatas = buttons.GetButtonDataByPage(tableName, actionPageIndex);
 
             int totalSize = 0;
@@ -577,12 +577,6 @@ namespace Shortpad.Database.Core
             return $"{convertedSize} {sizeString}";
         }
 
-        /// <summary>
-        /// 释放资源
-        /// </summary>
-        public void Dispose()
-        {
-            // 释放资源
-        }
+
     }
 }

@@ -32,7 +32,7 @@ internal static class McpPolicyRepository
             // Preserve the old positive-grant policy for existing enabled types.
             var types = allowed.ToHashSet();
             var grants = McpConsentRepository.Read();
-            using var buttons = new ButtonDatabase();
+            var buttons = new ButtonDatabase();
             var denied = LegacyExclusions(buttons.GetAllButtons().Select(x => x.Data), types, grants,
                 McpActionConsent.Fingerprint);
             using var tx = db.BeginTransaction();
@@ -94,7 +94,7 @@ internal static class McpPolicyRepository
     internal static void ApplyTypeDefault(IEnumerable<ActionType> types, bool includePlugin = false)
     {
         var ordinary = types.Where(t => McpActionConsent.IsSupported(t) && (includePlugin || t != ActionType.LoadPlugin)).ToHashSet();
-        using var buttons = new ButtonDatabase();
+        var buttons = new ButtonDatabase();
         var ids = buttons.GetAllButtons().Where(x => x.Data.ActionType is { } t && ordinary.Contains(t))
             .Select(x => x.Data.ActionUid).Where(uid => Guid.TryParseExact(uid, "N", out _)).Distinct().ToArray();
         using var db = Open();
