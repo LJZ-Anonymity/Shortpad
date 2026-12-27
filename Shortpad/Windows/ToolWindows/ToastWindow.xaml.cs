@@ -312,16 +312,17 @@ namespace Shortpad.Windows.ToolWindows
             animatingBorders.Add(border);
 
             // 创建一次性事件处理器，避免内存泄漏
+            var animation = _scaleOutStoryboard.Clone();
             EventHandler completedHandler = null;
             completedHandler = (s, arg) =>
             {
-                _scaleOutStoryboard.Completed -= completedHandler;
+                animation.Completed -= completedHandler;
                 animatingBorders.Remove(border);
                 RemoveToastCore(border);
                 CheckAndDisplayToast();
             };
-            _scaleOutStoryboard.Completed += completedHandler;
-            _scaleOutStoryboard.Begin(border);
+            animation.Completed += completedHandler;
+            animation.Begin(border);
         }
 
         // 关闭窗口释放资源
