@@ -12,6 +12,40 @@ namespace Shortpad.Tests;
 public sealed class McpExternalSearchTests
 {
     [Fact]
+    public void SearchFingerprintCacheNeverReplacesFreshExecutionVerification()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".exe");
+        try
+        {
+            System.IO.File.WriteAllText(path, "first");
+            var modified = System.IO.File.GetLastWriteTimeUtc(path);
+            var cache = new ApplicationFingerprintCache();
+            string initial = cache.Get(path, true);
+            System.IO.File.WriteAllText(path, "other");
+            System.IO.File.SetLastWriteTimeUtc(path, modified);
+            Assert.Equal(initial, cache.Get(path, true));
+            Assert.NotEqual(initial, cache.Get(path, false));
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ApplicationKeyIsResolvedBeforeIssuingAndRecheckedBeforeRun()
+    {
+        var listed = new McpExternalTarget(McpExternalKind.Application, "exe:editor", "exe:editor", "Editor");
+        var verified = listed with { Identity = "file-hash-v1" };
+        int dispatched = 0;
+        var session = new McpExternalSearchSession(() => true, _ => true,
+            (_, _) => [listed], (_, _) => verified, (_, _) => true,
+            (_, _) => { dispatched++; return Task.FromResult(true); });
+        var item = Assert.Single(session.Search(ScopedSearchQuery.Parse("# Editor"), 8));
+        Assert.True(item.Executable);
+        verified = verified with { Identity = "file-hash-v2" };
+        Assert.Equal("stale", (await session.Run(item.ActionId, default)).Code);
+        Assert.Equal(0, dispatched);
+    }
+
+    [Fact]
     public async Task SearchDoesNotIssueIdForReplacedTarget()
     {
         var listed = new McpExternalTarget(McpExternalKind.Window, "key", "old", "Editor");
@@ -108,6 +142,23 @@ public sealed class McpExternalSearchTests
         now += 30_000;
         Assert.Equal("expired", (await session.Run(id, default)).Code);
         Assert.Equal(1, dispatched);
+    }
+
+    [Fact]
+    public async Task WindowDiscoveryResolvesOnlyMatchesAndRejectsChangedIdentity()
+    {
+        var listed = new McpExternalTarget(McpExternalKind.Window, "42", "discovery", "Editor", "process", "discovery");
+        var current = listed with { Identity = "verified" };
+        int reads = 0;
+        var session = new McpExternalSearchSession(() => true, _ => true,
+            (_, _) => [listed, new(McpExternalKind.Window, "43", "other", "Unrelated")],
+            (_, _) => { reads++; return current; }, (_, _) => true, (_, _) => Task.FromResult(true));
+        var hit = Assert.Single(session.Search(ScopedSearchQuery.Parse("@Editor"), 8));
+        Assert.True(hit.Executable);
+        Assert.Equal(1, reads);
+        current = current with { Identity = "changed-verified", DiscoveryIdentity = "changed" };
+        Assert.False(Assert.Single(session.Search(ScopedSearchQuery.Parse("@Editor"), 8)).Executable);
+        Assert.Equal("stale", (await session.Run(hit.ActionId, default)).Code);
     }
 
     [Fact]

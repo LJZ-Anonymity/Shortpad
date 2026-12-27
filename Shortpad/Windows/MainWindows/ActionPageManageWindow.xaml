@@ -15,6 +15,8 @@
     Title="场景与动作管理"
     Height="850"
     Width="1200"
+    MinHeight="520"
+    MinWidth="760"
 >
     <Window.Resources>
         <conv:SearchHintVisibilityConverter x:Key="SearchHintVisibilityConverter"/>
@@ -89,7 +91,9 @@
             </Button.Style>
         </Button>
         <Border Margin="9,44,0,39" CornerRadius="4" HorizontalAlignment="Left" Width="221" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-            <StackPanel x:Name="ActionPagesButtonPanel"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ActionPagesButtonPanel"/>
+            </ScrollViewer>
         </Border>
         <Button x:Name="AddSceneButton" Style="{StaticResource BaseRoundedButton}" styles:ButtonHelper.CornerRadius="5,0,0,5" ToolTip="添加场景" HorizontalAlignment="Left" Margin="10,0,0,10" VerticalAlignment="Bottom" Width="50" Click="AddSceneButton_Click">
             <ui:IconImage Source="{x:Static icons:LucideIcons.Plus}" Color="{DynamicResource ImageBrush}"/>
@@ -107,14 +111,21 @@
         <Image x:Name="SceneImage" HorizontalAlignment="Left" Height="16" Margin="240,10,0,0" VerticalAlignment="Top" Width="16"/>
         <ui:IconImage x:Name="SceneIconImage" Margin="240,10,0,0" VerticalAlignment="Top" Color="{DynamicResource ImageBrush}"/>
         <StackPanel x:Name="SceneTitleStackPanel" Margin="262,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Height="18" Orientation="Horizontal"/>
-        <Label Content="提示：将窗口最大化可以方便排序动作页。" Foreground="#FFB4B4B4" Margin="0,5,-3,0" VerticalAlignment="Top" FontSize="11" HorizontalAlignment="Right" Width="229" MouseDoubleClick="ChangeActionButtonBakground">
-            <Label.ToolTip>
-                <ToolTip Content="双击这里：将按钮背景色改为灰色" Foreground="Black"/>
-            </Label.ToolTip>
-        </Label>
+        <Label Content="排序提示" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,8,0" VerticalAlignment="Top" FontSize="11" HorizontalAlignment="Right" MouseDoubleClick="ChangeActionButtonBakground"
+               ToolTip="将窗口最大化可以方便排序动作页。双击此处可切换按钮背景。"/>
 
-        <Border x:Name="MainBorder" Margin="239,31,11,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0.75" VerticalAlignment="Top" Height="224">
-            <ScrollViewer x:Name="ScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" ScrollChanged="ScrollViewer_ScrollChanged">
+        <Grid Margin="239,31,11,10">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="ActionAreaRow" Height="330"/>
+                <RowDefinition Height="*" MinHeight="120"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="14"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>        <Border x:Name="MainBorder" Grid.Row="0" Margin="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0.75" VerticalAlignment="Stretch">
+                <ScrollViewer x:Name="ScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" ScrollChanged="ScrollViewer_ScrollChanged">
                 <ListView x:Name="MainListView" Background="{DynamicResource MenuGridBrush}" AllowDrop="True" PreviewDragOver="ListView_PreviewDragOver" Drop="ListView_Drop" PreviewMouseWheel="MainListView_PreviewMouseWheel">
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -141,7 +152,21 @@
                 </ListView>
             </ScrollViewer>
         </Border>
-        <ScrollBar x:Name="ScrollBar" Margin="240,250,10,0" VerticalAlignment="Top" Orientation="Horizontal" ValueChanged="ScrollBar_ValueChanged"/>
+        <ScrollBar x:Name="ScrollBar" Grid.Row="1" Margin="0" Height="12" VerticalAlignment="Center" Orientation="Horizontal" ValueChanged="ScrollBar_ValueChanged"/>
+                <WrapPanel Grid.Row="2" VerticalAlignment="Center">
+        <Button x:Name="AddActionPageButton" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="0,6,12,0" VerticalAlignment="Center" Click="AddActionPage" Width="163" ToolTip="右键显示/隐藏动作使用次数" MouseRightButtonDown="AddActionPageButton_MouseRightButtonDown">
+            <StackPanel Orientation="Horizontal">
+                <ui:IconImage Source="{x:Static icons:LucideIcons.Plus}" Color="{DynamicResource ImageBrush}"/>
+                <TextBlock Text="添加动作页" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Button>
+        <CheckBox x:Name="AutoReturnToFirstPageCheckBox" Content="自动返回第一页" Margin="4,6,0,0" VerticalAlignment="Center" ToolTip="在后面的页执行完动作后是否自动返回到第一页" HorizontalAlignment="Left" Click="AutoReturnToFirstPageCheckBox_Click"/>
+                </WrapPanel>
+            </Grid>
+        <Grid x:Name="RadialEditorPanel" Grid.Row="1" Margin="0,8,0,0" SizeChanged="RadialEditorPanel_SizeChanged">
+            <ContentControl x:Name="InlineRadialHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        </Grid>
+        </Grid>
         <Popup x:Name="EditActionPagePopup" PopupAnimation="Fade" Height="137" Width="180" AllowsTransparency="True" StaysOpen="False">
             <Grid>
                 <Rectangle Fill="{DynamicResource SliderBrush}" Margin="3,5">
@@ -185,12 +210,5 @@
                 </Border>
             </Grid>
         </Popup>
-        <Button x:Name="AddActionPageButton" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="240,264,0,0" VerticalAlignment="Top" Click="AddActionPage" Width="163" ToolTip="右键显示/隐藏动作使用次数" MouseRightButtonDown="AddActionPageButton_MouseRightButtonDown">
-            <StackPanel Orientation="Horizontal">
-                <ui:IconImage Source="{x:Static icons:LucideIcons.Plus}" Color="{DynamicResource ImageBrush}"/>
-                <TextBlock Text="添加动作页" VerticalAlignment="Center"/>
-            </StackPanel>
-        </Button>
-        <CheckBox x:Name="AutoReturnToFirstPageCheckBox" Content="自动返回第一页" Margin="535,268,0,0" VerticalAlignment="Top" ToolTip="在后面的页执行完动作后是否自动返回到第一页" HorizontalAlignment="Left" Click="AutoReturnToFirstPageCheckBox_Click"/>
     </Grid>
 </Window>

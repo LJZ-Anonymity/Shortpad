@@ -33,12 +33,12 @@ using Shortpad.Managers.Platform;
 using Shortpad.Helpers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Upgrade;
+using Shortpad.Services.Updates;
 using System.Windows.Threading;
 using Shortpad.Models.Settings;
 using Shortpad.Services.Radial;
 using Shortpad.Platform.Files;
 using Shortpad.Services.Files;
-using Shortpad.Services.Updates;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
 using System.Windows.Interop;
@@ -77,6 +77,23 @@ namespace Shortpad
         private string _previewPausedPath; // 预览暂停图标路径
         private SimpleGlobalHook? hook; // 全局钩子
         private OrderedInputQueue? inputQueue;
+        private readonly InputInteractionGate inputGate = new();
+        private readonly AsyncLocal<long?> processingInputGeneration = new();
+
+        private long CurrentInputGeneration => processingInputGeneration.Value ?? inputGate.Capture();
+        private bool IsInputCurrent(long generation) => inputGate.IsCurrent(generation, AppStateManager.Pause);
+
+        private void PostInput(Action action)
+        {
+            long generation = inputGate.Capture();
+            inputQueue?.Post(() =>
+            {
+                if (!IsInputCurrent(generation)) return;
+                processingInputGeneration.Value = generation;
+                try { action(); }
+                finally { processingInputGeneration.Value = null; }
+            });
+        }
         private Task usageWrite = Task.CompletedTask;
         private double unsavedUsageSeconds;
         private TaskbarIcon? taskbarIcon; // 托盘图标
@@ -221,7 +238,8 @@ namespace Shortpad
                     external: new Shortpad.Services.Mcp.McpExternalSearchSession(() => McpRequestOrigin.IsLoopback,
                         Shortpad.Services.Mcp.McpWindowsTargets.IsEnabled, Shortpad.Services.Mcp.McpWindowsTargets.List,
                         Shortpad.Services.Mcp.McpWindowsTargets.Read, Shortpad.Services.Mcp.McpWindowsTargets.Authorized,
-                        Shortpad.Services.Mcp.McpWindowsTargets.Dispatch),
+                        Shortpad.Services.Mcp.McpWindowsTargets.Dispatch,
+                        searchRead: Shortpad.Services.Mcp.McpWindowsTargets.ReadForSearch),
                     onCallLogged: Shortpad.Services.Mcp.McpRuntimeState.AddLog);
 
                 McpServerManager.Instance.ConfigureActionService(service);
@@ -240,6 +258,10 @@ namespace Shortpad
                     RateLimitPerMinute: settings.RateLimitPerMinute));
 
                 AppStateManager.IsMcpServerRunning = McpServerManager.Instance.IsRunning;
+                if (AppStateManager.IsMcpServerRunning)
+                {
+                    _ = WarmMcpIndexesAsync(settings.AllowedActionTypes?.Count > 0);
+                }
             }
             catch (Exception ex)
             {
@@ -248,6 +270,16 @@ namespace Shortpad
                 // 局域网无令牌等配置问题会走到这里，需记录原因而不是静默忽略
                 AppLog.Error("MCP 服务启动失败", ex);
             }
+        }
+
+        private static async Task WarmMcpIndexesAsync(bool warmActions)
+        {
+            if (warmActions)
+            {
+                try { await Shortpad.Services.Search.WindowsSearchService.WarmActionsAsync().ConfigureAwait(false); }
+                catch (Exception ex) { AppLog.Error("MCP 动作索引预热失败", ex); }
+            }
+            await Shortpad.Services.Mcp.McpWindowsTargets.WarmApplicationsAsync().ConfigureAwait(false);
         }
 
         /// <summary>
@@ -511,7 +543,7 @@ namespace Shortpad
             if (radial?.Key(e, true) == true) return;
             DateTime time = DateTime.Now;
             KeyCode key = e.Data.KeyCode;
-            inputQueue?.Post(() => Hook_KeyPressed(key, time));
+            PostInput(() => Hook_KeyPressed(key, time));
         }
 
         private void OrderedKeyReleased(object? sender, KeyboardHookEventArgs e)
@@ -519,7 +551,7 @@ namespace Shortpad
             if (radial?.Key(e, false) == true) return;
             DateTime time = DateTime.Now;
             KeyCode key = e.Data.KeyCode;
-            inputQueue?.Post(() => Hook_KeyReleased(key, time));
+            PostInput(() => Hook_KeyReleased(key, time));
         }
 
         private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
@@ -555,7 +587,7 @@ namespace Shortpad
             }
             DateTime time = DateTime.Now;
             var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
-            inputQueue?.Post(() => Hook_MousePressed(mouse, time));
+            PostInput(() => Hook_MousePressed(mouse, time));
         }
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
@@ -573,14 +605,14 @@ namespace Shortpad
                 e.SuppressEvent = true;
                 DateTime panelTime = DateTime.Now;
                 var panelMouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
-                inputQueue?.Post(() => Hook_MouseReleased(panelMouse, panelTime));
+                PostInput(() => Hook_MouseReleased(panelMouse, panelTime));
                 return;
             }
             var route = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;
             if (route != RadialMouseRoute.Pass) return;
             DateTime time = DateTime.Now;
             var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
-            inputQueue?.Post(() => Hook_MouseReleased(mouse, time));
+            PostInput(() => Hook_MouseReleased(mouse, time));
         }
 
         // 鼠标按下事件
@@ -733,7 +765,7 @@ namespace Shortpad
         /// 判断是否可以处理钩子
         /// 如果禁用Shortpad或全屏禁用Shortpad或鼠标在测试按键区域上，返回
         /// </summary>
-        private bool CanProcessHook() => !IsBannedFromShortpad() && !FullScreenDisable() && !TestButtonHoverState.IsHovered;
+        private bool CanProcessHook() => IsInputCurrent(CurrentInputGeneration) && !IsBannedFromShortpad() && !FullScreenDisable() && !TestButtonHoverState.IsHovered;
 
         /// <summary>
         /// 判断是否是 Ctrl 键
@@ -758,6 +790,7 @@ namespace Shortpad
         /// </summary>
         private void PressTimer_Tick(object sender, EventArgs e)
         {
+            if (AppStateManager.Pause) { ResetInteractionState(); return; }
             // 只要鼠标或键盘有一个有时间记录，就继续处理
             if (!AppStateManager.KeyPressStartTime.HasValue && !AppStateManager.MousePressStartTime.HasValue)
             {
@@ -997,8 +1030,8 @@ namespace Shortpad
         // 弹出主窗口
         public async void ShowMainWindow(object sender, RoutedEventArgs e)
         {
-            var win = await PrepareMainWindowAsync(forceCondition: 2);
-            ShowMainWindowInstance(win, 2);
+            var win = await PrepareMainWindowAsync(forceCondition: 2, manual: true);
+            if (win != null) ShowMainWindowInstance(win, 2);
         }
 
         /// <summary>
@@ -1006,15 +1039,22 @@ namespace Shortpad
         /// startTimer=true 时启动长按计时器（用于长按/移动打开场景）
         /// 可在任意线程调用，返回时已回到 UI 线程。
         /// </summary>
-        private async Task<MainWindow> PrepareMainWindowAsync(bool startTimer = false, int? forceCondition = null)
+        private async Task<MainWindow?> PrepareMainWindowAsync(bool startTimer = false, int? forceCondition = null, bool manual = false)
         {
-            if (startTimer) AppStateManager.PressTimer.Start();
+            long generation = CurrentInputGeneration;
+            if (!manual && !IsInputCurrent(generation)) return null;
+            if (startTimer)
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (IsInputCurrent(generation)) AppStateManager.PressTimer.Start();
+                });
 
             string windowType = await Task.Run(() => DetermineWindowType() ?? DEFAULT_STYLE)
                 .ConfigureAwait(false);
 
             return await Dispatcher.InvokeAsync(() =>
             {
+                if (!manual && !IsInputCurrent(generation)) return null;
                 var win = AppStateManager.MainWindowInstance;
                 if (win == null)
                 {
@@ -1088,8 +1128,10 @@ namespace Shortpad
         /// </summary>
         public void HideOrShowMainWindow()
         {
-            if (Dispatcher.CheckAccess()) ToggleMainWindow();
-            else Dispatcher.BeginInvoke(new Action(ToggleMainWindow), DispatcherPriority.Normal);
+            long generation = CurrentInputGeneration;
+            void ToggleIfCurrent() { if (IsInputCurrent(generation)) ToggleMainWindow(); }
+            if (Dispatcher.CheckAccess()) ToggleIfCurrent();
+            else Dispatcher.BeginInvoke(new Action(ToggleIfCurrent), DispatcherPriority.Normal);
         }
 
         /// <summary>
@@ -1098,7 +1140,11 @@ namespace Shortpad
         private void ShowMainWindowAsyncSafe(MainWindow win)
         {
             if (win == null) return;
-            Dispatcher.BeginInvoke(new Action(() => ShowMainWindowInstance(win)), DispatcherPriority.Normal);
+            long generation = CurrentInputGeneration;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (IsInputCurrent(generation)) ShowMainWindowInstance(win);
+            }), DispatcherPriority.Normal);
         }
 
         /// <summary>
@@ -1255,15 +1301,19 @@ namespace Shortpad
         }
 
         // 暂停Shortpad
-        public async void PauseShortpad(object sender, RoutedEventArgs e)
+        public void PauseShortpad(object sender, RoutedEventArgs e)
         {
             var toast = new ToastManager(); // 消息提醒管理器
+            bool pausing = !AppStateManager.Pause;
+            AppStateManager.Pause = pausing;
+            if (pausing) inputGate.Invalidate();
             try
             {
                 radial?.Suspend();
                 DisposeHook(); // 销毁当前钩子
                 hook = null; // 清空钩子
-                if (AppStateManager.Pause) InitializeHookAsync(); // 重新初始化钩子
+                ResetInteractionState();
+                if (!pausing) _ = InitializeHookAsync(); // 恢复全局输入
             }
             catch
             {
@@ -1272,7 +1322,6 @@ namespace Shortpad
 
             var toastMessage = AppStateManager.Pause ? "Shortpad已恢复" : "Shortpad已暂停"; // 消息提醒
             var text = AppStateManager.Pause ? "暂停" : "恢复"; // 消息提醒
-            AppStateManager.Pause = !AppStateManager.Pause; // 切换暂停状态
             taskbarIcon.IconSource = AppStateManager.TrayIcon; // 切换托盘图标
             toast.Show(toastMessage, AppStateManager.Pause ? ToastType.Common : ToastType.Success); // 弹出消息提醒
         }

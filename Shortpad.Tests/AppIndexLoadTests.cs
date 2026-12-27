@@ -2,6 +2,9 @@ using Shortpad.Managers.Platform;
 using System.Diagnostics;
 using Xunit;
 using Xunit.Abstractions;
+using Shortpad.Managers;
+using Shortpad.Mcp.Tools;
+using Shortpad.Services.Mcp;
 
 namespace Shortpad.Tests;
 
@@ -42,5 +45,45 @@ public sealed class AppIndexLoadTests(ITestOutputHelper output)
 
         output.WriteLine($"apps={apps.Count} duplicates={duplicates.Count}");
         Assert.Empty(duplicates);
+    }
+
+    [Fact]
+    public async Task StartMenuExecutableShortcutsAreIndexed()
+    {
+        var shortcuts = StartMenuApplications.Enumerate().ToArray();
+        var apps = await new AppManager().LoadAllApplicationsAsync();
+        foreach (var (name, target) in shortcuts)
+            Assert.Contains(apps, app => string.Equals(app.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(app.Location, target, StringComparison.OrdinalIgnoreCase));
+        output.WriteLine($"Executable shortcuts indexed: {shortcuts.Length}");
+
+        // Optional local read-only probe of the same MCP search entry point.
+        string? query = Environment.GetEnvironmentVariable("SHORTPAD_TEST_APPLICATION_QUERY");
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var external = new McpExternalSearchSession(() => true, _ => true,
+                McpWindowsTargets.List, McpWindowsTargets.Read, (_, _) => true,
+                (_, _) => throw new InvalidOperationException("Search must not dispatch."),
+                searchRead: McpWindowsTargets.ReadForSearch);
+            var tools = new ShortpadSearchTools(new McpActionService(external: external));
+            var watch = Stopwatch.StartNew();
+            var result = tools.Search("# " + query);
+            watch.Stop();
+            double firstMs = watch.Elapsed.TotalMilliseconds;
+            Assert.Contains(result.Items, item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase));
+            Assert.True(result.Items.Single(item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase)).Executable);
+            watch.Restart();
+            for (int i = 0; i < 10; i++) tools.Search("# " + query);
+            watch.Stop();
+            double warmMs = watch.Elapsed.TotalMilliseconds / 10;
+            var listed = Assert.Single(McpWindowsTargets.List(McpExternalKind.Application, default)
+                .Where(item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase)));
+            watch.Restart();
+            var verified = McpWindowsTargets.Read(McpExternalKind.Application, listed.Key);
+            watch.Stop();
+            Assert.NotNull(verified);
+            Assert.NotEqual(listed.Identity, verified!.Identity);
+            output.WriteLine($"MCP application query found: {query}; first={firstMs:F1}ms warm mean={warmMs:F1}ms fresh verification={watch.Elapsed.TotalMilliseconds:F1}ms");
+        }
     }
 }

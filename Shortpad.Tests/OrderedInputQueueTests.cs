@@ -6,6 +6,19 @@ namespace Shortpad.Tests;
 public sealed class OrderedInputQueueTests
 {
     [Fact]
+    public void PauseInvalidatesOldWorkEvenAfterResume()
+    {
+        var gate = new InputInteractionGate();
+        long pending = gate.Capture();
+        Assert.True(gate.IsCurrent(pending, false));
+        gate.Invalidate();
+        Assert.False(gate.IsCurrent(pending, true));
+        Assert.False(gate.IsCurrent(pending, false));
+        Assert.False(gate.IsCurrent(gate.Capture(), true));
+        Assert.True(gate.IsCurrent(gate.Capture(), false));
+    }
+
+    [Fact]
     public async Task ProcessesInOrderAndContinuesAfterFailure()
     {
         var seen = new List<int>();

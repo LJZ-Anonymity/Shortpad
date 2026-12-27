@@ -67,6 +67,15 @@ public sealed class SearchEngineTests
         Assert.NotNull(SearchMatcher.Score(title, query));
     }
 
+    [Theory]
+    [InlineData("中国 VS 设置", "VS", 2)]
+    [InlineData("Visual Studio", "Visual Studio", 0)]
+    [InlineData("Text Editor Plus", "Editor Text", 3)]
+    public void Matcher_DirectMatchOutranksAliases(string title, string query, int score)
+    {
+        Assert.Equal(score, SearchMatcher.Score(title, query, [query]));
+    }
+
     [Fact]
     public void WindowsProviders_KeepActionAndApplicationIdentitySeparate()
     {

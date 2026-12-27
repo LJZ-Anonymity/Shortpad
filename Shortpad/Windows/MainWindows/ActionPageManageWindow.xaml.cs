@@ -13,6 +13,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Shortpad.Internal;
 using Shortpad.Managers;
+using Shortpad.Views.Settings;
 using Shortpad.Models;
 using System.Windows;
 using System.IO;
@@ -31,6 +32,22 @@ namespace Shortpad.Windows.MainWindows
         private readonly ButtonDatabase db2 = new(); // 按钮数据库
         private readonly ActionPageManager actionPageManager = new(); // 动作页用例编排
         private string type; // 场景类型
+
+        private RadialSettingsControl? inlineRadial;
+
+        private void InitializeInlineRadial()
+        {
+            if (inlineRadial != null || string.IsNullOrEmpty(type)) return;
+            inlineRadial = new RadialSettingsControl();
+            inlineRadial.EditScene(type);
+            InlineRadialHost.Content = inlineRadial;
+            inlineRadial.SetInlinePreviewHeight(RadialEditorPanel.ActualHeight);
+        }
+
+        private void RadialEditorPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            inlineRadial?.SetInlinePreviewHeight(e.NewSize.Height);
+        }
         private System.Windows.Threading.DispatcherTimer? _dragScrollTimer;
         private double _dragViewportX;
         private double _dragViewportWidth;
@@ -156,7 +173,9 @@ namespace Shortpad.Windows.MainWindows
             }
 
             // 页面数据变更（按钮内容）
-            foreach (var table in ConsumeDirtyByPrefix("page:"))
+            var changedPages = ConsumeDirtyByPrefix("page:");
+            if (changedPages.Count > 0) inlineRadial?.RefreshActionChoices();
+            foreach (var table in changedPages)
             {
                 if (string.Equals(table, type, StringComparison.Ordinal))
                     RefreshCurrentPageButtons();
@@ -234,6 +253,8 @@ namespace Shortpad.Windows.MainWindows
             SubscribeStateEvents();
             GenerateSceneButtons(); // 加载按钮前缀
             TypeChanged(type); // 默认加载通用场景
+            if (type is "desktop" or "taskbar") { GenerateSceneButtons(); SetButtonBackground(); }
+            Loaded += (_, _) => InitializeInlineRadial();
         }
 
         // 加载 Appearance 颜色
@@ -261,6 +282,7 @@ namespace Shortpad.Windows.MainWindows
             LoadSettings(); // 加载设置
             SetButtonBackground(); // 设置场景按钮背景色
             SetSceneTitle(); // 设置场景标题
+            inlineRadial?.EditScene(type);
         }
 
         // 加载设置
@@ -298,6 +320,7 @@ namespace Shortpad.Windows.MainWindows
                 CreateSceneButton(data, filter); // 创建场景按钮
             }
         }
+
 
         /// <summary>
         /// 根据过滤条件筛选场景数据，只保留名称或标签包含关键字的场景。
@@ -403,6 +426,7 @@ namespace Shortpad.Windows.MainWindows
             {
                 Style = (Style)FindResource("SceneTagTextBlock"),
             };
+            sceneTag.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
             string tagText = sceneData.SceneTag; // 先拼接标签文本，如果不是默认场景，则加上.exe后缀（用于区分默认场景和应用场景）
             if (!SceneIconHelper.IsDefaultScene(sceneData.SceneTag))
                 tagText += ".exe"; // 普通应用场景标签加.exe后缀，便于用户识别
@@ -539,7 +563,7 @@ namespace Shortpad.Windows.MainWindows
         private void LoadCanvas(string style)
         {
             MainListView.Items.Clear(); // 清空总列表视图
-            UpdateUI(); // 更新UI布局
+            UpdateActionAreaHeight(style);
             if (!db2.TableExists(style)) return; // 如果不存在按钮数据表，则返回
             var actionPageData = db3.GetSceneData(style); // 获取动作页数据
             var dataById = ReadButtonSnapshot(style);
@@ -549,39 +573,14 @@ namespace Shortpad.Windows.MainWindows
             }
         }
 
+        private void UpdateActionAreaHeight(string scene) =>
+            ActionAreaRow.Height = new GridLength(scene != "_global" && db2.TableExists(scene) ? 336 : 271);
+
         // One database read per refresh, including empty slots and all pages.
         private Dictionary<int, ButtonData> ReadButtonSnapshot(string table) =>
             db2.GetButtonDataByTableName(table).ToDictionary(data => data.ButtonID);
 
         // 更新UI布局
-        public void UpdateUI()
-        {
-            if (type == "_global") // 如果场景类型为全局
-            {
-                MainBorder.Height = 224; // 设置主边框高度
-                ScrollBar.Margin = new Thickness(239, 250, 10, 0); // 设置滚动条边距
-                AddActionPageButton.Margin = new Thickness(239, 264, 0, 0); // 设置添加动作页按钮边距
-                AutoReturnToFirstPageCheckBox.Margin = new Thickness(535, 268, 0, 0); // 设置自动返回到第一页复选框边距
-            }
-            else
-            {
-                if (db2.TableExists(type)) // 如果存在通用样式按钮数据表
-                {
-                    MainBorder.Height = 289; // 设置主边框高度
-                    ScrollBar.Margin = new Thickness(239, 315, 10, 0); // 设置滚动条边距
-                    AddActionPageButton.Margin = new Thickness(239, 329, 0, 0); // 设置添加动作页按钮边距
-                    AutoReturnToFirstPageCheckBox.Margin = new Thickness(535, 333, 0, 0); // 设置自动返回到第一页复选框边距
-                }
-                else
-                {
-                    MainBorder.Height = 224; // 设置主边框高度
-                    ScrollBar.Margin = new Thickness(239, 250, 10, 0); // 设置滚动条边距
-                    AddActionPageButton.Margin = new Thickness(239, 264, 0, 0); // 设置添加动作页按钮边距
-                    AutoReturnToFirstPageCheckBox.Margin = new Thickness(535, 268, 0, 0); // 设置自动返回到第一页复选框边距
-                }
-            }
-        }
-
         /// <summary>
         /// 生成动作页
         /// </summary>
@@ -827,15 +826,7 @@ namespace Shortpad.Windows.MainWindows
             }
 
             MainListView.Items.Add(GenerateCanvas(canvasCount, type));
-
-            // 从空列表增到第一页时，管理面板需要展开出滚动区
-            if (canvasCount == 0 && type != "_global")
-            {
-                MainBorder.Height = 289;
-                ScrollBar.Margin = new Thickness(239, 315, 10, 0);
-                AddActionPageButton.Margin = new Thickness(239, 337, 0, 0);
-                AutoReturnToFirstPageCheckBox.Margin = new Thickness(535, 341, 0, 0);
-            }
+            UpdateActionAreaHeight(type);
 
             NotifySceneListChanged(type);
         }
@@ -1266,6 +1257,7 @@ namespace Shortpad.Windows.MainWindows
 
         private void NotifyActionPageChanged(string table)
         {
+            inlineRadial?.RefreshActionChoices();
             _isSelfTriggered = true;
             try { AppStateManager.NotifyActionPageChanged(table); }
             finally { _isSelfTriggered = false; }

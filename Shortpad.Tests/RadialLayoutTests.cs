@@ -17,6 +17,27 @@ public sealed class RadialLayoutTests
         new RadialActionRef?[] { Ref(data), null, null, null, null, null, null, null }, null, _ => true);
 
     [Fact]
+    public void SceneInheritsCommonThenGlobalWithoutOverridingExplicitDisable()
+    {
+        var a = Ref(Data());
+        var b = a with { ButtonId = 8 };
+        var global = Enumerable.Repeat<RadialActionRef?>(a, RadialGeometry.SlotCount).ToArray();
+        var common = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), global.Length).ToArray();
+        var scene = common.ToArray();
+        common[0] = new(RadialSlotMode.Action, b);
+        common[1] = new(RadialSlotMode.Disabled);
+        scene[2] = new(RadialSlotMode.Disabled);
+        scene[3] = new(RadialSlotMode.Action, b);
+        var result = RadialLayoutResolver.Resolve(1, 2, global, scene, _ => true, common);
+        Assert.Equal(b, result.Slots[0]);
+        Assert.Null(result.Slots[1]);
+        Assert.Null(result.Slots[2]);
+        Assert.Equal(b, result.Slots[3]);
+        Assert.Equal(a, result.Slots[4]);
+        Assert.Null(RadialLayoutResolver.Resolve(1, 2, global, scene, x => x != b, common).Slots[0]);
+    }
+
+    [Fact]
     public void RemoveInvalid_ClearsOnlyMissingBindingsWithoutInheritingAnotherAction()
     {
         var good = Ref(Data());

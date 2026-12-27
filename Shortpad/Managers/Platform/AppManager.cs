@@ -92,6 +92,11 @@ namespace Shortpad.Managers.Platform
                 LoadFromRegistryAsync(allApps),
                 LoadUWPAppsAsync(allApps)
             );
+            await Task.Run(() =>
+            {
+                foreach (var (name, target) in StartMenuApplications.Enumerate())
+                    AddAppInfo(allApps, name, target, null, target, target, () => GetIconAsync(target));
+            });
 
             var result = allApps
                 .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)

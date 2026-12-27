@@ -28,14 +28,15 @@ internal static class RadialLayoutResolver
 
     // The caller selects the scene using the existing foreground scene rules.
     internal static RadialLayout Resolve(long revision, long windowIdentity, IReadOnlyList<RadialActionRef?> global,
-        IReadOnlyList<RadialSlot>? scene, Func<RadialActionRef, bool> isValid)
+        IReadOnlyList<RadialSlot>? scene, Func<RadialActionRef, bool> isValid, IReadOnlyList<RadialSlot>? common = null)
     {
         if ((global.Count != RadialGeometry.Directions && global.Count != RadialGeometry.SlotCount) ||
-            scene != null && scene.Count != global.Count) throw new ArgumentException("轮盘槽位数量无效");
+            scene != null && scene.Count != global.Count || common != null && common.Count != global.Count) throw new ArgumentException("轮盘槽位数量无效");
         var slots = new RadialActionRef?[global.Count];
         for (int i = 0; i < slots.Length; i++)
         {
             var slot = scene?[i];
+            if (slot == null || slot.Mode == RadialSlotMode.Inherit) slot = common?[i];
             var action = slot?.Mode switch
             {
                 null or RadialSlotMode.Inherit => global[i],

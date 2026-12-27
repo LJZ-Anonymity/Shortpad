@@ -38,7 +38,7 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+        <StackPanel x:Name="SectionHeader" Orientation="Horizontal" Margin="0,0,0,5">
             <RadioButton x:Name="MenuSection" Content="轮盘菜单设置" GroupName="RadialSection" Style="{StaticResource Button3}" IsChecked="True" Click="SectionClick"/>
             <RadioButton x:Name="ActionsSection" Content="轮盘动作管理" GroupName="RadialSection" Style="{StaticResource Button3}" Click="SectionClick"/>
         </StackPanel>
@@ -109,16 +109,17 @@
             </TabItem>
             <TabItem Header="轮盘动作管理">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <GroupBox Header="场景与动作" Style="{StaticResource SettingsCardGroup}">
+                    <GroupBox x:Name="SceneActionsGroup" Header="场景与动作" Style="{StaticResource SettingsCardGroup}">
                         <StackPanel Margin="4,0">
-                            <TextBlock Text="选择场景，将动作拖到扇区；也可单击扇区选择方向，方向键切换方向，PageUp / PageDown 切换环。运行时扩展圈仅在鼠标移入时显示；未设置的场景槽位继承全局动作。" Style="{StaticResource SettingsCaption}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="SceneActionsHint" Text="将动作拖到扇区，或选择扇区后绑定动作。场景未设置的槽位继承通用，通用继承全局。方向键切换方向，PageUp / PageDown 切换环。" Style="{StaticResource SettingsCaption}" Margin="0,0,0,8"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="155"/>
+                                    <ColumnDefinition x:Name="ActionPickerColumn" Width="155"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,12,0">
-                                    <DockPanel Margin="0,0,0,10">
+                                <StackPanel x:Name="SceneAndActionsPanel" Margin="0,0,12,0">
+                                    <DockPanel x:Name="ScenePicker" Margin="0,0,0,10">
                                         <TextBlock DockPanel.Dock="Top" Text="场景" Margin="0,0,0,4"/>
                                         <TextBox x:Name="SceneFilter" Style="{StaticResource RoundedTextBox}" Height="24" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="SceneFilterChanged" ToolTip="筛选场景"/>
                                         <ListBox x:Name="SceneList" ItemContainerStyle="{StaticResource RadialListItem}" Height="110" VerticalAlignment="Top" SelectionChanged="SceneChanged" Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}">
@@ -165,21 +166,31 @@
                                         </ListBox>
                                     </DockPanel>
                                 </StackPanel>
-                                <Viewbox Grid.Column="1" Stretch="Uniform" MaxWidth="480" MaxHeight="480" VerticalAlignment="Top">
-                                    <Border x:Name="PreviewHost" Width="480" Height="480" Background="Transparent" AllowDrop="True" Focusable="True" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="轮盘预览，方向键选择方向，PageUp 和 PageDown 切换环" PreviewKeyDown="PreviewKeyDown" DragOver="PreviewDragOver" DragLeave="PreviewDragLeave" Drop="PreviewDrop" MouseLeftButtonDown="PreviewClick"/>
+                                <Viewbox x:Name="PreviewViewbox" Grid.Column="1" Stretch="Uniform" MaxWidth="480" MaxHeight="480" VerticalAlignment="Top">
+                                    <Border x:Name="PreviewHost" Width="480" Height="480" Background="Transparent" AllowDrop="True" Focusable="True" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="轮盘预览，方向键选择方向，PageUp 和 PageDown 切换环" PreviewKeyDown="PreviewKeyDown" DragOver="PreviewDragOver" DragLeave="PreviewDragLeave" Drop="PreviewDrop" MouseLeftButtonDown="PreviewClick" MouseMove="PreviewMouseMove" MouseLeftButtonUp="PreviewMouseUp"/>
                                 </Viewbox>
+                                <Border x:Name="InlineSlotActions" Grid.Column="2" Visibility="Collapsed" VerticalAlignment="Center" Margin="12,0,4,0" Width="160" Padding="12" CornerRadius="8" Background="{DynamicResource PopupSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                    <TextBlock Text="当前槽位" Margin="0,0,0,6" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+                                    <Image x:Name="InlineSlotIcon" Width="28" Height="28" HorizontalAlignment="Left" Stretch="Uniform" Margin="0,0,0,8" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="InlineSlotName" Text="未绑定" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="InlineSlotSource" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <Button Content="清空" Style="{StaticResource SettingsButton}" Width="Auto" Padding="12,0" Click="ClearClick" Margin="0,0,0,6"/>
+                                    <Button x:Name="InlineInheritButton" Content="继承上级" Style="{StaticResource SettingsButton}" Width="Auto" Padding="12,0" Click="InheritClick"/>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
-                            <WrapPanel Margin="0,8,0,0">
-                                                         <Button Content="绑定选中动作" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="AssignClick" Margin="0,0,6,4"/>
+                            <WrapPanel x:Name="SlotActions" Margin="0,8,0,0">
+                                                         <Button x:Name="AssignButton" Content="绑定选中动作" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="AssignClick" Margin="0,0,6,4"/>
                                 <Button Content="清空" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="ClearClick" Margin="0,0,6,4"/>
-                                <Button x:Name="InheritButton" Content="继承全局" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="InheritClick" Margin="0,0,0,4"/>
+                                <Button x:Name="InheritButton" Content="继承上级" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="InheritClick" Margin="0,0,0,4"/>
                             </WrapPanel>
                         </StackPanel>
                     </GroupBox>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
-        <StackPanel Grid.Row="2" Margin="4,8,4,0">
+        <StackPanel x:Name="EditorFooter" Grid.Row="2" Margin="4,8,4,0">
             <WrapPanel>
                 <Button Content="重新载入已保存配置" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="ReloadClick"/>
             </WrapPanel>

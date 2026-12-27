@@ -182,7 +182,7 @@ internal sealed class RadialInputHost : IDisposable
         }
     }
 
-    private WindowContextSnapshot ReadContext()
+    private WindowContextSnapshot ReadContext(string? gestureScene = null)
     {
         long revision = config?.Revision ?? -1;
         try
@@ -194,8 +194,11 @@ internal sealed class RadialInputHost : IDisposable
             if (identity == 0 || identity != RadialDesktop.ForegroundIdentity() || !process.HasPath ||
                 AppStateManager.BlacklistRules.IsBlacklisted(process))
                 return new(identity, revision, false, null);
-            string scene = ProcessSceneIndex.TryMatch(process.Name, ProcessSceneIndex.NormalizeProcessPath(process.ExePath))
-                ? process.Name : "";
+            // Keep the scene captured at the start of a gesture while the pointer
+            // moves across the wheel. Foreground identity is still checked above.
+            string? captured = gestureScene ?? (active ? context.Scene : pendingKey != 0 ? pendingContext?.Scene : null);
+            string scene = captured ?? (ProcessSceneIndex.TryMatch(process.Name, ProcessSceneIndex.NormalizeProcessPath(process.ExePath))
+                ? process.Name : WindowHelper.IsMouseOnTaskbar() ? "taskbar" : WindowHelper.IsMouseOnDesktop() ? "desktop" : "");
             return new(identity, revision, true, scene);
         }
         catch { return new(0, revision, false, null); }
@@ -293,7 +296,7 @@ internal sealed class RadialInputHost : IDisposable
         RadialMenuHitTest.TryDistance(default, relative, out var distance) && distance > ActivationRadius(config);
 
     // Called under sync, after identifying the configured physical trigger.
-    private bool Trigger(bool down, RadialPoint? mouseEventPoint = null)
+    private bool Trigger(bool down, RadialPoint? mouseEventPoint = null, string? gestureScene = null)
     {
         if (session == null || config == null) return false;
         if (blockedUntilUp)
@@ -308,7 +311,7 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (active) return true;
             if (Conflicts(config.TriggerKey) || !RadialDesktop.TryFrame(point, topology, out frame)) return false;
-            context = ReadContext();
+            context = ReadContext(gestureScene);
             var result = session.Begin(new(InputEdge.Down, config.TriggerKey, point, Environment.TickCount64),
                 frame, context, false);
             if (result.Update.Status != RadialStatus.Tracking) return false;
@@ -318,7 +321,7 @@ internal sealed class RadialInputHost : IDisposable
             key = config.TriggerKey;
             long gesture = ++generation;
             var layout = RadialLayoutResolver.Resolve(config.Revision, context.WindowIdentity, config.Global,
-                config.Scenes.GetValueOrDefault(context.Scene ?? ""), IsValid);
+                config.Scenes.GetValueOrDefault(context.Scene ?? ""), IsValid, config.Scenes.GetValueOrDefault("common"));
             double diameter = config.Diameter, fontSize = config.FontSize;
             dispatcher.BeginInvoke(() => Show(gesture, result.Update.Token, layout, point, diameter, fontSize));
             return true;
@@ -362,8 +365,8 @@ internal sealed class RadialInputHost : IDisposable
                 var origin = pendingOrigin;
                 var expected = pendingContext;
                 ClearPending();
-                if (trigger != config.TriggerKey || expected == null || ReadContext() != expected ||
-                    !Trigger(true, origin)) return;
+                if (trigger != config.TriggerKey || expected == null || ReadContext(expected.Scene) != expected ||
+                    !Trigger(true, origin, expected.Scene)) return;
             }
             if (!active || session == null || config == null) return;
             var point = new RadialPoint(e.Data.X, e.Data.Y);

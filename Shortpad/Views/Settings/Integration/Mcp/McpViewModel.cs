@@ -71,7 +71,8 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 onCallLogged: McpRuntimeState.AddLog,
                 external: new McpExternalSearchSession(() => McpRequestOrigin.IsLoopback,
                     McpWindowsTargets.IsEnabled, McpWindowsTargets.List, McpWindowsTargets.Read,
-                    McpWindowsTargets.Authorized, McpWindowsTargets.Dispatch));
+                    McpWindowsTargets.Authorized, McpWindowsTargets.Dispatch,
+                    searchRead: McpWindowsTargets.ReadForSearch));
 
             _serverManager = McpServerManager.Instance;
             _serverManager.ConfigureActionService(actionService);

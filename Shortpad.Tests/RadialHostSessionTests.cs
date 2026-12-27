@@ -17,6 +17,49 @@ public sealed class RadialHostSessionTests
     }
 
     [Fact]
+    public async Task Host_ExecutesEveryInheritedCommonSlotAcrossAllThreeRings()
+    {
+        var data = Enumerable.Range(0, RadialGeometry.SlotCount).Select(i => new ButtonData
+        {
+            ButtonID = i + 1, Title = "Probe " + i, ActionType = ActionType.OpenFile
+        }).ToArray();
+        var config = RadialConfiguration.Default() with { Enabled = true, TriggerKey = 42, Revision = 4 };
+        var common = data.Select(d => new RadialSlot(RadialSlotMode.Action,
+            new("common", d.ButtonID, RadialLayoutResolver.Fingerprint(d), d.Title))).ToArray();
+        config.Scenes["common"] = common;
+        var scene = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
+        scene[9] = new(RadialSlotMode.Disabled);
+        config.Scenes["editor"] = scene;
+        var window = new WindowContextSnapshot(9, 4, true, "editor");
+        var frame = new RadialCoordinateFrame(default, 144, 144, 1);
+        var executed = new List<int>();
+        var host = new RadialHostSession(_ => true, layout => new RadialCommitGate(
+            () => new(layout.Revision, window.WindowIdentity, true),
+            a => Task.FromResult<ButtonData?>(data[a.ButtonId - 1]),
+            (d, _) => { executed.Add(d.ButtonID); return Task.FromResult(true); }));
+        Assert.True(host.Arm(config, false));
+        for (int slot = 0; slot < RadialGeometry.SlotCount; slot++)
+        {
+            Assert.Equal(RadialStatus.Tracking, host.Begin(new(InputEdge.Down, 42, default, 10), frame, window, false).Update.Status);
+            double radius = new[] { 45.0, 95.0, 150.0 }[slot / 8] * config.Diameter / RadialGeometry.ReferenceDiameter * 1.5;
+            double angle = slot % 8 * Math.PI / 4;
+            var point = new RadialPoint(radius * Math.Sin(angle), -radius * Math.Cos(angle));
+            var up = host.Route(new(InputEdge.Up, 42, point, 20), window, 4, 1, false).Update;
+            if (slot == 9)
+            {
+                Assert.Equal(RadialStatus.Cancelled, up.Status);
+                Assert.False(await host.CommitAsync(up));
+            }
+            else
+            {
+                Assert.Equal(slot, up.SlotIndex);
+                Assert.True(await host.CommitAsync(up));
+            }
+        }
+        Assert.Equal(Enumerable.Range(1, RadialGeometry.SlotCount).Where(id => id != 10), executed);
+    }
+
+    [Fact]
     public void Store_RoundTripsAndRejectsStaleOrInvalidWrites()
     {
         string dir = Path.Combine(Path.GetTempPath(), "shortpad-radial-test-" + Guid.NewGuid().ToString("N"));

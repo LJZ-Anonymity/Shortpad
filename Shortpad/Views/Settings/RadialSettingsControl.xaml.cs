@@ -11,6 +11,7 @@ using Shortpad.Managers;
 using System.Windows;
 using System.Text.Json;
 using Shortpad.Input;
+using Shortpad.Contracts.Models;
 
 namespace Shortpad.Views.Settings;
 
@@ -46,6 +47,7 @@ public partial class RadialSettingsControl : UserControl
         }
     }
     private int selectedSlot;
+    private RadialLayout? previewLayout;
     private Dictionary<RadialActionRef, ActionChoice> actionChoices = new();
     private RadialConfigurationSnapshot? snapshot;
     private RadialConfiguration? draft;
@@ -53,6 +55,7 @@ public partial class RadialSettingsControl : UserControl
     private RadialMenuSurface? surface;
     private string? editingScene;
     private bool updating;
+    private bool inlineScene;
     private bool loadedDraft;
     private bool appliedSinceOpen;
     private RadialConfiguration? original;
@@ -61,6 +64,9 @@ public partial class RadialSettingsControl : UserControl
     private SceneChoice[] scenes = [];
     private Point? dragStart;
     private ActionChoice? dragAction;
+    private Point? slotDragStart;
+    private int slotDragIndex = -1;
+    private sealed record SlotDrag(RadialSettingsControl Owner, int Index);
 
     public RadialSettingsControl()
     {
@@ -87,6 +93,45 @@ public partial class RadialSettingsControl : UserControl
 
     internal void SelectSection(bool actions) => Tabs.SelectedIndex = actions ? 1 : 0;
 
+    internal void EditScene(string sceneKey)
+    {
+        if (!loadedDraft) LoadDraft();
+        else if (inlineScene)
+        {
+            try { SetInlineSnapshot(RadialConfigurationStore.ForCurrentUser().Load()); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(Window.GetWindow(this), "载入轮盘失败：" + ex.Message, "场景动作轮盘",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+        }
+        SectionHeader.Visibility = Visibility.Collapsed;
+        ScenePicker.Visibility = Visibility.Collapsed;
+        EditorFooter.Visibility = Visibility.Collapsed;
+        SceneAndActionsPanel.Visibility = Visibility.Collapsed;
+        ActionPickerColumn.Width = new GridLength(0);
+        PreviewViewbox.HorizontalAlignment = HorizontalAlignment.Center;
+        AssignButton.Visibility = Visibility.Collapsed;
+        SlotActions.Visibility = Visibility.Collapsed;
+        InlineSlotActions.Visibility = Visibility.Visible;
+        SceneActionsGroup.Header = "场景动作轮盘";
+        SceneActionsHint.Text = "拖入上方动作，或拖动槽位交换位置。更改会自动保存。";
+        inlineScene = true;
+        PreviewViewbox.MaxWidth = PreviewViewbox.MaxHeight = 720;
+        SelectSection(true);
+        string? key = string.Equals(sceneKey, "_global", StringComparison.OrdinalIgnoreCase) ? null : sceneKey;
+        var choice = scenes.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (choice == null)
+        {
+            choice = new SceneChoice(key ?? "全局", key);
+            scenes = [.. scenes, choice];
+            SceneList.ItemsSource = scenes;
+        }
+        SceneList.SelectedItem = choice;
+        FilterActions();
+    }
+
     private static IEnumerable<TriggerChoice> TriggerChoices(int saved)
     {
         var panel = AppStateManager.OpenMainWindowConditions;
@@ -109,33 +154,23 @@ public partial class RadialSettingsControl : UserControl
             var store = RadialConfigurationStore.ForCurrentUser();
             snapshot = store.Load();
             var config = snapshot.Configuration;
-            var db = new ButtonDatabase();
-            var cards = db.GetAllButtons().Where(x => x.Data.ActionType != null)
-                .Select(x => new ActionChoice(new(x.TableName, x.Data.ButtonID,
-                    RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title), x.Data.ImagePath))
-                .OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
-            actions = cards.Select(x => x.Action).ToList();
-            actionChoices = cards.GroupBy(x => x.Action).ToDictionary(g => g.Key, g => g.First());
+            var cards = ReadActionChoices();
             var known = actions.ToHashSet();
             var cleaned = RadialLayoutResolver.RemoveInvalid(config, known.Contains);
-            if (!ReferenceEquals(cleaned, config))
-            {
-                snapshot = store.Save(cleaned, snapshot.ETag);
-                config = snapshot.Configuration;
-                if (Application.Current is App app) app.ReloadRadial();
-            }
+            config = cleaned; // Opening the editor must not write configuration.
             draft = config with
             {
                 Global = config.Global.ToArray(),
                 Scenes = config.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
             };
             var sceneNames = new ActionPageDatabase().GetAllSceneData()
-                .Where(s => s.SceneCount > 0 && !string.IsNullOrWhiteSpace(s.SceneTag) && !string.IsNullOrWhiteSpace(s.SceneProcess))
+                .Where(s => !string.IsNullOrWhiteSpace(s.SceneTag))
                 .Select(s => s.SceneTag.Trim()).Concat(draft.Scenes.Keys)
                 .Where(s => !string.Equals(s, "_global", StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s).ToList();
-            scenes = new[] { new SceneChoice("全局", null) }
-                .Concat(sceneNames.Select(s => new SceneChoice(s, s))).ToArray();
+            scenes = new[] { new SceneChoice("全局", null), new SceneChoice("通用", "common") }
+                .Concat(sceneNames.Where(s => !string.Equals(s, "common", StringComparison.OrdinalIgnoreCase))
+                    .Select(s => new SceneChoice(s switch { "desktop" => "桌面", "taskbar" => "任务栏", _ => s }, s))).ToArray();
             SceneFilter.Text = "";
             SceneList.ItemsSource = scenes;
             SceneList.SelectedIndex = 0;
@@ -162,17 +197,43 @@ public partial class RadialSettingsControl : UserControl
         finally { updating = false; }
     }
 
+    private ActionChoice[] ReadActionChoices()
+    {
+        var cards = new ButtonDatabase().GetAllButtons().Where(x => x.Data.ActionType != null)
+            .Select(x => new ActionChoice(new(x.TableName, x.Data.ButtonID,
+                RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title), x.Data.ImagePath))
+            .OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        actions = cards.Select(x => x.Action).ToList();
+        actionChoices = cards.GroupBy(x => x.Action).ToDictionary(g => g.Key, g => g.First());
+        return cards;
+    }
+
+    internal void RefreshActionChoices()
+    {
+        if (draft == null) return;
+        ActionList.ItemsSource = ReadActionChoices();
+        FilterActions();
+        RenderPreview();
+    }
+
     private void RenderPreview()
     {
         if (draft == null || surface == null) return;
-        RadialSlot[]? scene = editingScene == null ? null : draft.Scenes[editingScene];
+        RadialSlot[]? scene = editingScene == null ? null : draft.Scenes.GetValueOrDefault(editingScene);
         var known = actions.ToHashSet();
-        var layout = RadialLayoutResolver.Resolve(draft.Revision, 0, draft.Global, scene, known.Contains);
+        var common = editingScene == null || string.Equals(editingScene, "common", StringComparison.OrdinalIgnoreCase)
+            ? null : draft.Scenes.GetValueOrDefault("common");
+        var layout = RadialLayoutResolver.Resolve(draft.Revision, 0, draft.Global, scene, known.Contains, common);
+        previewLayout = layout;
         surface.SetLayout(layout);
         surface.IconResolver = action => actionChoices.TryGetValue(action, out var choice) ? choice.Bitmap ?? choice.Symbol : null;
         UpdateAppearance();
         HighlightDirection();
         InheritButton.IsEnabled = editingScene != null;
+        InheritButton.Content = string.Equals(editingScene, "common", StringComparison.OrdinalIgnoreCase)
+            ? "继承全局" : "继承通用";
+        InlineInheritButton.IsEnabled = editingScene != null;
+        InlineInheritButton.Content = InheritButton.Content;
     }
 
     private void HighlightDirection()
@@ -181,14 +242,40 @@ public partial class RadialSettingsControl : UserControl
         surface.Highlight = (RadialDirection)(selectedSlot % RadialGeometry.Directions);
         surface.HighlightRing = selectedSlot / RadialGeometry.Directions;
         surface.InvalidateVisual();
+        UpdateInlineSlotInfo();
+    }
+
+    internal void SetInlinePreviewHeight(double availableHeight)
+    {
+        if (!inlineScene || !double.IsFinite(availableHeight) || availableHeight <= 0) return;
+        PreviewViewbox.MaxHeight = Math.Clamp(availableHeight - 90, 280, 720);
+    }
+
+    private void UpdateInlineSlotInfo()
+    {
+        if (!inlineScene || draft == null || previewLayout == null) return;
+        var action = previewLayout.Slots[selectedSlot];
+        InlineSlotName.Text = action?.Title ?? "未绑定";
+        InlineSlotIcon.Source = action != null && actionChoices.TryGetValue(action, out var choice)
+            ? choice.Bitmap ?? choice.Symbol : null;
+        InlineSlotIcon.Visibility = InlineSlotIcon.Source == null ? Visibility.Collapsed : Visibility.Visible;
+        string source = "全局";
+        if (editingScene != null)
+        {
+            var sceneSlot = draft.Scenes.GetValueOrDefault(editingScene)?[selectedSlot];
+            if (sceneSlot is { Mode: not RadialSlotMode.Inherit })
+                source = string.Equals(editingScene, "common", StringComparison.OrdinalIgnoreCase) ? "通用" : "当前场景";
+            else if (!string.Equals(editingScene, "common", StringComparison.OrdinalIgnoreCase) &&
+                     draft.Scenes.GetValueOrDefault("common")?[selectedSlot] is { Mode: not RadialSlotMode.Inherit })
+                source = "通用";
+        }
+        InlineSlotSource.Text = "来源：" + source;
     }
 
     private void SceneChanged(object sender, SelectionChangedEventArgs e)
     {
         if (updating || draft == null || SceneList.SelectedItem is not SceneChoice scene) return;
         editingScene = scene.Key;
-        if (editingScene != null && !draft.Scenes.ContainsKey(editingScene))
-            draft.Scenes[editingScene] = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
         FilterActions();
         RenderPreview();
     }
@@ -256,11 +343,68 @@ public partial class RadialSettingsControl : UserControl
     {
         if (draft == null || index is < 0 or >= RadialGeometry.SlotCount) return;
         if (mode == RadialSlotMode.Action && (action == null || !actions.Contains(action))) return;
+        if (inlineScene)
+        {
+            SaveInlineSlots([(index, mode, action)]);
+            return;
+        }
         if (editingScene == null) draft.Global[index] = mode == RadialSlotMode.Action ? action : null;
-        else draft.Scenes[editingScene][index] = new(mode, action);
+        else
+        {
+            if (!draft.Scenes.TryGetValue(editingScene, out var slots))
+                draft.Scenes[editingScene] = slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
+            slots[index] = new(mode, action);
+        }
         selectedSlot = index;
         RenderPreview();
         NotifyDraftChanged();
+    }
+
+    private void SaveInlineSlots((int Index, RadialSlotMode Mode, RadialActionRef? Action)[] changes)
+    {
+        if (snapshot == null || draft == null) return;
+        var store = RadialConfigurationStore.ForCurrentUser();
+        try
+        {
+            var latest = store.Load();
+            if (latest.ETag != snapshot.ETag)
+                throw new InvalidOperationException("轮盘配置已在其他窗口更改，请重新操作。");
+            var config = latest.Configuration with
+            {
+                Global = latest.Configuration.Global.ToArray(),
+                Scenes = latest.Configuration.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
+            };
+            foreach (var (index, mode, action) in changes)
+            {
+                if (editingScene == null) config.Global[index] = mode == RadialSlotMode.Action ? action : null;
+                else
+                {
+                    if (!config.Scenes.TryGetValue(editingScene, out var slots))
+                        config.Scenes[editingScene] = slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
+                    slots[index] = new(mode, action);
+                }
+            }
+            var saved = store.Save(config, latest.ETag);
+            SetInlineSnapshot(saved);
+            if (Application.Current is App app) app.ReloadRadial();
+        }
+        catch (Exception ex)
+        {
+            try { SetInlineSnapshot(store.Load()); } catch { RenderPreview(); }
+            MessageBox.Show(Window.GetWindow(this), "轮盘保存失败：" + ex.Message, "场景动作轮盘",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SetInlineSnapshot(RadialConfigurationSnapshot value)
+    {
+        snapshot = value;
+        draft = value.Configuration with
+        {
+            Global = value.Configuration.Global.ToArray(),
+            Scenes = value.Configuration.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
+        };
+        RenderPreview();
     }
 
     private void FilterChanged(object sender, TextChangedEventArgs e) => FilterActions();
@@ -270,7 +414,8 @@ public partial class RadialSettingsControl : UserControl
         if (ActionList?.ItemsSource == null) return;
         var view = CollectionViewSource.GetDefaultView(ActionList.ItemsSource);
         string query = FilterBox.Text.Trim();
-        view.Filter = item => item is ActionChoice a && (query.Length == 0 ||
+        string sceneTable = editingScene ?? "_global";
+        view.Filter = item => item is ActionChoice a && (!inlineScene || string.Equals(a.Table, sceneTable, StringComparison.OrdinalIgnoreCase)) && (query.Length == 0 ||
             a.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase));
     }
 
@@ -305,14 +450,35 @@ public partial class RadialSettingsControl : UserControl
     private bool TryDrag(DragEventArgs e, out RadialActionRef? action, out int direction)
     {
         action = e.Data.GetDataPresent(typeof(RadialActionRef)) ? e.Data.GetData(typeof(RadialActionRef)) as RadialActionRef : null;
+        if (action == null && inlineScene && e.Data.GetDataPresent(typeof(ButtonData)) &&
+            e.Data.GetData(typeof(ButtonData)) is ButtonData data && data.ActionType != null)
+        {
+            string fingerprint = RadialLayoutResolver.Fingerprint(data);
+            string table = editingScene ?? "_global";
+            action = actions.FirstOrDefault(a => a.ButtonId == data.ButtonID && a.Fingerprint == fingerprint &&
+                string.Equals(a.Table, table, StringComparison.OrdinalIgnoreCase));
+        }
         direction = surface == null ? -1 : Hit(e.GetPosition(surface));
         return draft != null && action != null && actions.Contains(action) && direction >= 0;
     }
 
+    private bool TrySlotDrag(DragEventArgs e, out int from, out int to)
+    {
+        from = to = -1;
+        if (surface == null || previewLayout == null ||
+            !e.Data.GetDataPresent(typeof(SlotDrag)) || e.Data.GetData(typeof(SlotDrag)) is not SlotDrag drag ||
+            drag.Owner != this || drag.Index < 0 || drag.Index >= previewLayout.Slots.Count ||
+            previewLayout.Slots[drag.Index] == null) return false;
+        from = drag.Index;
+        to = Hit(e.GetPosition(surface));
+        return to >= 0 && to != from;
+    }
+
     private void PreviewDragOver(object sender, DragEventArgs e)
     {
-        bool valid = TryDrag(e, out _, out int direction);
-        e.Effects = valid ? DragDropEffects.Copy : DragDropEffects.None;
+        bool swap = TrySlotDrag(e, out _, out int direction);
+        bool valid = swap || TryDrag(e, out _, out direction);
+        e.Effects = swap ? DragDropEffects.Move : valid ? DragDropEffects.Copy : DragDropEffects.None;
         if (surface != null)
         {
             surface.Highlight = valid ? (RadialDirection)(direction % RadialGeometry.Directions) : null;
@@ -326,21 +492,72 @@ public partial class RadialSettingsControl : UserControl
 
     private void PreviewDrop(object sender, DragEventArgs e)
     {
-        if (TryDrag(e, out var action, out int direction)) SetSlot(direction, RadialSlotMode.Action, action);
+        if (TrySlotDrag(e, out int from, out int to)) SwapSlots(from, to);
+        else if (TryDrag(e, out var action, out int direction)) SetSlot(direction, RadialSlotMode.Action, action);
         HighlightDirection();
         e.Handled = true;
+    }
+
+    private void SwapSlots(int from, int to)
+    {
+        if (previewLayout == null) return;
+        var first = previewLayout.Slots[from];
+        var second = previewLayout.Slots[to];
+        var changes = new[]
+        {
+            (from, second == null ? RadialSlotMode.Disabled : RadialSlotMode.Action, second),
+            (to, first == null ? RadialSlotMode.Disabled : RadialSlotMode.Action, first)
+        };
+        if (inlineScene) SaveInlineSlots(changes);
+        else
+        {
+            SetSlot(changes[0].Item1, changes[0].Item2, changes[0].Item3);
+            SetSlot(changes[1].Item1, changes[1].Item2, changes[1].Item3);
+        }
     }
 
     private void PreviewClick(object sender, MouseButtonEventArgs e)
     {
         if (surface == null) return;
         int direction = Hit(e.GetPosition(surface));
+        slotDragStart = null;
+        slotDragIndex = -1;
         if (direction >= 0)
         {
             selectedSlot = direction;
+            if (previewLayout?.Slots[direction] != null)
+            {
+                slotDragStart = e.GetPosition(this);
+                slotDragIndex = direction;
+            }
             ((Border)sender).Focus();
             HighlightDirection();
         }
+    }
+
+    private void PreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        slotDragStart = null;
+        slotDragIndex = -1;
+    }
+
+    private void PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            slotDragStart = null;
+            slotDragIndex = -1;
+            return;
+        }
+        if (slotDragStart is not { } start || slotDragIndex < 0) return;
+        var point = e.GetPosition(this);
+        if (Math.Abs(point.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(point.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        var drag = new SlotDrag(this, slotDragIndex);
+        slotDragStart = null;
+        slotDragIndex = -1;
+        try { DragDrop.DoDragDrop(PreviewHost, new DataObject(typeof(SlotDrag), drag), DragDropEffects.Move); }
+        finally { HighlightDirection(); }
     }
 
     private void AssignClick(object sender, RoutedEventArgs e)

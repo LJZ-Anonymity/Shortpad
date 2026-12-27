@@ -8,7 +8,8 @@ internal enum McpExternalKind { Application, Window }
 
 // Key and Identity stay on the server. Window identity must include process creation identity,
 // not just a reusable HWND/PID. The dispatcher must recheck identity immediately before acting.
-internal sealed record McpExternalTarget(McpExternalKind Kind, string Key, string Identity, string Name, string? Alias = null);
+internal sealed record McpExternalTarget(McpExternalKind Kind, string Key, string Identity, string Name,
+    string? Alias = null, string? DiscoveryIdentity = null);
 
 // Discovery and execution are independently enabled; execution still rechecks target identity.
 internal sealed class McpExternalSearchSession(
@@ -18,7 +19,8 @@ internal sealed class McpExternalSearchSession(
     Func<McpExternalKind, string, McpExternalTarget?> read,
     Func<McpExternalTarget, bool, bool> authorized,
     Func<McpExternalTarget, CancellationToken, Task<bool>> dispatch,
-    Func<long>? clock = null)
+    Func<long>? clock = null,
+    Func<McpExternalKind, string, McpExternalTarget?>? searchRead = null)
 {
     private readonly object gate = new();
     private readonly Dictionary<string, (McpExternalTarget Target, long Expires)> handles = new();
@@ -46,9 +48,14 @@ internal sealed class McpExternalSearchSession(
         var resolved = matches.Select(x =>
         {
             bool executable = authorized(x.Target, true);
-            var target = executable ? read(x.Target.Kind, x.Target.Key) : null;
+            var target = executable ? (searchRead ?? read)(x.Target.Kind, x.Target.Key) : null;
+            // Application listings carry only the indexed key. Resolve the
+            // current verified identity before issuing an executable handle.
             bool sameTarget = target is not null && target.Kind == x.Target.Kind && target.Key == x.Target.Key &&
-                target.Identity == x.Target.Identity;
+                (target.Identity == x.Target.Identity ||
+                 x.Target.Kind == McpExternalKind.Window && x.Target.DiscoveryIdentity is not null &&
+                 target.DiscoveryIdentity == x.Target.DiscoveryIdentity ||
+                 x.Target.Kind == McpExternalKind.Application && x.Target.Identity == x.Target.Key);
             return (Target: sameTarget ? target! : x.Target, Executable: executable && sameTarget && authorized(target!, true));
         }).ToArray();
         if (token.IsCancellationRequested || !isLoopback() || !scopeEnabled(kind.Value)) return [];

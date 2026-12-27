@@ -42,6 +42,9 @@ public static class SearchMatcher
         query = query.Trim();
         if (query.Length == 0 || string.IsNullOrWhiteSpace(title)) return null;
         int? best = Match(title, query);
+        // Direct matches score 0–3. Transliterations and aliases add at least
+        // 10, so they cannot improve this result.
+        if (best is >= 0 and <= 3) return best;
         // Only transliterate Han titles for Latin queries. Keep the cache bounded.
         string latin = query.Replace(" ", string.Empty);
         if (latin.Length > 0 && latin.All(char.IsAsciiLetter) && title.Any(c => c is >= '㐀' and <= '鿿'))

@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Shortpad.Contracts.Launching;
 using Shortpad.Managers.Platform;
 using Shortpad.Services.Search;
+using Shortpad.Helpers.Common;
 using Windows.Management.Deployment;
 
 namespace Shortpad.Services.Mcp;
@@ -13,6 +15,8 @@ namespace Shortpad.Services.Mcp;
 internal static class McpWindowsTargets
 {
     private static readonly object Gate = new();
+    private static readonly ApplicationFingerprintCache SearchFingerprints = new();
+    private static readonly ConditionalWeakTable<object, Dictionary<string, ApplicationSearchTargetInfo>> AppLookup = new();
     private static readonly HashSet<(McpExternalKind, bool)> Enabled = [];
     internal static string Flag(McpExternalKind kind, bool execute) => $"external-{kind}-{(execute ? "execute" : "search")}";
     internal static void Load()
@@ -39,6 +43,27 @@ internal static class McpWindowsTargets
             if (mode >= 1) Enabled.Add((kind, false));
             if (mode == 2) Enabled.Add((kind, true));
         }
+        if (kind == McpExternalKind.Application && mode >= 1) _ = WarmApplicationsAsync();
+    }
+
+    // Index only; do not hash executables or start any applications here.
+    internal static async Task WarmApplicationsAsync()
+    {
+        if (!IsEnabled(McpExternalKind.Application)) return;
+        try { await WindowsSearchService.GetApplicationsAsync().ConfigureAwait(false); }
+        catch (Exception ex) { AppLog.Error("MCP 应用索引预热失败", ex); }
+    }
+
+    private static ApplicationSearchTargetInfo? FindApp(IReadOnlyList<ApplicationSearchTargetInfo> apps, string key)
+    {
+        var lookup = AppLookup.GetValue(apps, snapshot =>
+        {
+            var result = new Dictionary<string, ApplicationSearchTargetInfo>(StringComparer.Ordinal);
+            foreach (var app in (IReadOnlyList<ApplicationSearchTargetInfo>)snapshot)
+                if (app.IsUwp || Path.IsPathFullyQualified(app.Location)) result.TryAdd(AppKey(app), app);
+            return result;
+        });
+        return lookup.GetValueOrDefault(key);
     }
     internal static bool Authorized(McpExternalTarget target, bool execute)
     { lock (Gate) return Enabled.Contains((target.Kind, false)) && (!execute || Enabled.Contains((target.Kind, true))); }
@@ -46,9 +71,11 @@ internal static class McpWindowsTargets
     private static string AppKey(ApplicationSearchTargetInfo app) => app.IsUwp
         ? "uwp:" + app.Location : "exe:" + Path.GetFullPath(app.Location).ToUpperInvariant();
     private static string WindowKey(OpenWindowTarget window) => window.Handle.ToString();
+    private static string WindowDiscoveryIdentity(OpenWindowTarget w) =>
+        Digest($"{w.Handle}\n{w.ProcessId}\n{w.Title}");
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-    private static McpExternalTarget? AppTarget(ApplicationSearchTargetInfo app)
+    private static McpExternalTarget? AppTarget(ApplicationSearchTargetInfo app, bool forSearch = false)
     {
         try
         {
@@ -65,8 +92,7 @@ internal static class McpWindowsTargets
                 return new(McpExternalKind.Application, key, Digest(key + "\n" + package.Id.FullName), app.Name);
             }
             if (!Path.IsPathFullyQualified(app.Location) || !string.Equals(Path.GetExtension(app.Location), ".exe", StringComparison.OrdinalIgnoreCase)) return null;
-            using var stream = new FileStream(app.Location, FileMode.Open, FileAccess.Read, FileShare.Read);
-            string hash = Convert.ToHexString(SHA256.HashData(stream));
+            string hash = SearchFingerprints.Get(app.Location, forSearch);
             return new(McpExternalKind.Application, key, Digest(key + "\n" + hash), app.Name);
         }
         catch (Exception) { return null; }
@@ -77,11 +103,14 @@ internal static class McpWindowsTargets
         {
             using var process = Process.GetProcessById(checked((int)w.ProcessId));
             string identity = Digest($"{w.Handle}\n{w.ProcessId}\n{process.StartTime.ToUniversalTime().Ticks}\n{w.Title}");
-            return new(McpExternalKind.Window, WindowKey(w), identity, w.Title, w.ProcessName);
+            return new(McpExternalKind.Window, WindowKey(w), identity, w.Title, w.ProcessName, WindowDiscoveryIdentity(w));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or OverflowException) { return null; }
     }
-    internal static McpExternalTarget? Read(McpExternalKind kind, string key)
+    internal static McpExternalTarget? Read(McpExternalKind kind, string key) => Read(kind, key, false);
+    internal static McpExternalTarget? ReadForSearch(McpExternalKind kind, string key) => Read(kind, key, true);
+
+    private static McpExternalTarget? Read(McpExternalKind kind, string key, bool forSearch)
     {
         if (kind == McpExternalKind.Window)
         {
@@ -90,13 +119,17 @@ internal static class McpWindowsTargets
         }
         var task = WindowsSearchService.GetApplicationsAsync();
         if (!task.IsCompletedSuccessfully) return null;
-        var app = task.Result.FirstOrDefault(a => (a.IsUwp || Path.IsPathFullyQualified(a.Location)) && AppKey(a) == key);
-        return app is null ? null : AppTarget(app);
+        var app = FindApp(task.Result, key);
+        return app is null ? null : AppTarget(app, forSearch);
     }
     internal static IReadOnlyList<McpExternalTarget> List(McpExternalKind kind, CancellationToken token)
     {
         if (kind == McpExternalKind.Window)
-            return OpenWindowSearch.Snapshot(token).Select(WindowTarget).OfType<McpExternalTarget>().ToArray();
+            return OpenWindowSearch.Snapshot(token).Select(w =>
+            {
+                string discovery = WindowDiscoveryIdentity(w);
+                return new McpExternalTarget(kind, WindowKey(w), discovery, w.Title, w.ProcessName, discovery);
+            }).ToArray();
         var task = WindowsSearchService.GetApplicationsAsync();
         var apps = task.WaitAsync(token).GetAwaiter().GetResult();
         return apps.Where(a => a.IsUwp || (Path.IsPathFullyQualified(a.Location) &&
@@ -117,7 +150,7 @@ internal static class McpWindowsTargets
         }
         var task = WindowsSearchService.GetApplicationsAsync();
         if (!task.IsCompletedSuccessfully) return false;
-        var app = task.Result.FirstOrDefault(a => (a.IsUwp || Path.IsPathFullyQualified(a.Location)) && AppKey(a) == target.Key);
+        var app = FindApp(task.Result, target.Key);
         if (app is null) return false;
         // Keep the executable open without write/delete sharing through launch.
         using var pin = app.IsUwp ? null : new FileStream(app.Location, FileMode.Open, FileAccess.Read, FileShare.Read);
