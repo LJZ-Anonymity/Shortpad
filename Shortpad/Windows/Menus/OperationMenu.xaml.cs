@@ -866,7 +866,6 @@ namespace Shortpad.Windows.Menus
         protected override void OnClosed(EventArgs e)
         {
             _submenus?.Dispose();
-            actionManager.Dispose();
             close = false; // 设置关闭标识符，避免已关闭后的延迟失焦回调再次处理
 
             if (FatherWindow is MainWindow { IsVisible: true })

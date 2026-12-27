@@ -11,6 +11,15 @@ namespace Shortpad.Tests;
 
 public sealed class FileImportTests
 {
+    [Fact]
+    public void DisposedPipeCannotStartAndCanBeDisposedAgain()
+    {
+        var pipe = new FileImportPipe(_ => false);
+        pipe.Dispose();
+        pipe.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => pipe.Start());
+    }
+
     [Theory]
     [InlineData("--add-file")]
     [InlineData("--add-file|relative.txt")]

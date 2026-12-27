@@ -12,7 +12,7 @@ namespace Shortpad.Database.Upgrade
     /// <summary>
     /// 数据库升级管理器（基于 SchemaVersion 的结构版本控制）
     /// </summary>
-    public class DatabaseUpdateManager : IDisposable
+    public class DatabaseUpdateManager
     {
         /// <summary>升级步骤可能同时改动这些库，因此都要纳入版本记录与备份。</summary>
         private static readonly string[] TrackedDatabaseFiles = SchemaVersionLedger.TrackedFiles.ToArray();
@@ -20,7 +20,6 @@ namespace Shortpad.Database.Upgrade
         private readonly List<IDatabaseUpgradeStep> _upgradeSteps; // 升级步骤列表
         private readonly int _latestSchemaVersion; // 当前程序支持的最新结构版本
         public readonly ButtonDatabase _db2 = new(); // 按钮数据库对象
-        private bool _disposed = false; // 标记是否已释放资源
 
         public DatabaseUpdateManager()
         {
@@ -115,22 +114,6 @@ namespace Shortpad.Database.Upgrade
             {
                 loadingWindow?.Close(); // 关闭加载窗口（可能尚未创建）
             }
-        }
-
-        // 释放资源
-        public void Dispose()
-        {
-            Dispose(true); // 释放托管资源
-            GC.SuppressFinalize(this); // 调用终结器（析构器）以释放非托管资源
-        }
-
-        /// <summary>
-        /// 释放资源的受保护实现
-        /// </summary>
-        /// <param name="disposing"> 是否释放托管资源 </param>
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!_disposed) _disposed = true; // 防止重复释放
         }
 
         #region SchemaVersion 帮助方法

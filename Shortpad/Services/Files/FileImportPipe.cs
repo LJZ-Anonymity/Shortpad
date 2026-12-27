@@ -19,7 +19,9 @@ internal sealed class FileImportPipe : IDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly Func<string, bool> accept;
     private readonly string name;
+    private readonly object lifecycle = new();
     private Task? server;
+    private bool disposed;
     private readonly Action<string>? diagnostic;
 
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -82,7 +84,14 @@ internal sealed class FileImportPipe : IDisposable
         this.accept = accept;
         name = testPipeName ?? PipeName();
     }
-    public void Start() => server ??= Task.Run(ServeAsync);
+    public void Start()
+    {
+        lock (lifecycle)
+        {
+            if (disposed) throw new ObjectDisposedException(nameof(FileImportPipe));
+            server ??= Task.Run(ServeAsync);
+        }
+    }
 
     private async Task ServeAsync()
     {
@@ -145,5 +154,18 @@ internal sealed class FileImportPipe : IDisposable
         { diagnostic?.Invoke(ex.GetType().Name); return false; }
     }
 
-    public void Dispose() => stop.Cancel();
+    public void Dispose()
+    {
+        lock (lifecycle)
+        {
+            if (disposed) return;
+            disposed = true;
+            stop.Cancel();
+            if (server == null)
+                stop.Dispose();
+            else
+                _ = server.ContinueWith(_ => stop.Dispose(), CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+    }
 }

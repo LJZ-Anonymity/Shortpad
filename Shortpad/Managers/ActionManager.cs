@@ -17,10 +17,8 @@ namespace Shortpad.Managers
     /// <summary>
     /// 动作执行的编排层。负责分发任务、UI交互，不包含底层的进程启动逻辑。
     /// </summary>
-    public class ActionManager : IDisposable
+    public class ActionManager
     {
-        private bool isDisposed = false;
-
         private readonly IActionLauncher _launcher;
 
         // 将 ModuleLoader 设为全局共享单例，确保 _hosts 字典不会丢失，防止重复启动宿主进程
@@ -176,21 +174,5 @@ namespace Shortpad.Managers
             });
         }
 
-        // 实现IDisposable接口
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!isDisposed) isDisposed = true;
-        }
-
-        ~ActionManager()
-        {
-            Dispose(false);
-        }
     }
 }

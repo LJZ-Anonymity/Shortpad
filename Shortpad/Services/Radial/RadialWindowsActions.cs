@@ -36,7 +36,7 @@ internal static class RadialWindowsActions
                 using var db = new ButtonDatabase();
                 var fresh = db.GetButtonDataByID(data.ButtonID, table);
                 if (fresh == null || RadialLayoutResolver.Fingerprint(fresh) != reference.Fingerprint) return false;
-                using var manager = new ActionManager();
+                var manager = new ActionManager();
                 await manager.DoActionAsync(fresh, table);
                 return true;
             }).Task.Unwrap();

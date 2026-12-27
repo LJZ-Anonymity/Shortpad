@@ -107,10 +107,8 @@ namespace Shortpad.Windows.FloatingWindows
         {
             if (!_isDragging && viewModel.ButtonData != null)
             {
-                using (var actionManager = new ActionManager())
-                {
-                    await actionManager.DoActionAsync(viewModel.ButtonData, viewModel.TableName); // 执行动作
-                }
+                var actionManager = new ActionManager();
+                await actionManager.DoActionAsync(viewModel.ButtonData, viewModel.TableName); // 执行动作
                 viewModel.IncreaseActionUsedTimes(); // 增加动作使用次数
             }
         }
@@ -143,7 +141,6 @@ namespace Shortpad.Windows.FloatingWindows
             _normalBrush = null;
             _hoverBrush = null;
 
-            viewModel?.Dispose(); // 清理ViewModel
             this.DataContext = null; // 清理数据上下文
         }
     }

@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace Shortpad.Windows.FloatingWindows.ViewModels
 {
-    public class FloatingActionWindowViewModel : INotifyPropertyChanged, IDisposable
+    public class FloatingActionWindowViewModel : INotifyPropertyChanged
     {
         public int ButtonID { get; set; } // 当前按钮
         public string TableName { get; set; } // 表名
@@ -21,7 +21,6 @@ namespace Shortpad.Windows.FloatingWindows.ViewModels
         // 按钮数据
         private ButtonData _buttonData;
         private readonly ButtonDatabase _buttonDatabase = new();
-        private bool _disposed = false;
 
         public double ButtonSize
         {
@@ -163,24 +162,5 @@ namespace Shortpad.Windows.FloatingWindows.ViewModels
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!_disposed)
-            {
-                if (disposing)
-                {
-                    // 释放托管资源
-                    // ButtonDatabase没有实现IDisposable，不需要手动释放
-                }
-                // 释放非托管资源
-                _disposed = true;
-            }
-        }
     }
 }

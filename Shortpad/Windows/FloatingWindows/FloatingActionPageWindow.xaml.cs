@@ -82,7 +82,7 @@ namespace Shortpad.Windows.FloatingWindows
             if (sender is Button button && button.Tag is ButtonData buttonData)
             {
                 // 执行按钮动作
-                using var actionManager = new ActionManager();
+                var actionManager = new ActionManager();
                 await actionManager.DoActionAsync(buttonData, TableName);
             }
         }

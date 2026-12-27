@@ -591,10 +591,8 @@ namespace Shortpad.Windows.MainWindows
                     HideWindowSilently();
 
                 if (HandleShiftKeyAction(button, buttonType)) return; // 处理Shift键动作
-                using (var actionManager = new ActionManager())
-                {
-                    await actionManager.DoActionAsync(data, buttonType);
-                }
+                var actionManager = new ActionManager();
+                await actionManager.DoActionAsync(data, buttonType);
             }
             else
             {

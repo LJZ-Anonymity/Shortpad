@@ -301,7 +301,7 @@ namespace Shortpad
         /// </summary>
         private void CheckAndUpdateDatabase()
         {
-            using var databaseUpdater = new DatabaseUpdateManager();
+            var databaseUpdater = new DatabaseUpdateManager();
 
             if (databaseUpdater.CheckAndUpgradeDatabase()) return;
 

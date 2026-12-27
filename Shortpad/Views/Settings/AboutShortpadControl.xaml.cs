@@ -86,7 +86,7 @@ namespace Shortpad.Views.Settings
         /// <param name="url"> URL </param>
         private void OpenUrlInDefaultBrowser(string url)
         {
-            using var actionManager = new ActionManager(); // 创建 ActionManager 的实例
+            var actionManager = new ActionManager(); // 创建 ActionManager 的实例
             actionManager.OpenUrl(url); // 在默认浏览器中打开URL
         }
 
