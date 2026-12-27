@@ -107,14 +107,11 @@ public partial class RadialSettingsControl : UserControl
             }
         }
         SectionHeader.Visibility = Visibility.Collapsed;
-        ScenePicker.Visibility = Visibility.Collapsed;
         EditorFooter.Visibility = Visibility.Collapsed;
         SceneAndActionsPanel.Visibility = Visibility.Collapsed;
         ActionPickerColumn.Width = new GridLength(0);
         PreviewViewbox.HorizontalAlignment = HorizontalAlignment.Center;
         AssignButton.Visibility = Visibility.Collapsed;
-        SlotActions.Visibility = Visibility.Collapsed;
-        InlineSlotActions.Visibility = Visibility.Visible;
         SceneActionsGroup.Header = "场景动作轮盘";
         SceneActionsHint.Text = "拖入上方动作，或拖动槽位交换位置。更改会自动保存。";
         inlineScene = true;
@@ -171,7 +168,6 @@ public partial class RadialSettingsControl : UserControl
             scenes = new[] { new SceneChoice("全局", null), new SceneChoice("通用", "common") }
                 .Concat(sceneNames.Where(s => !string.Equals(s, "common", StringComparison.OrdinalIgnoreCase))
                     .Select(s => new SceneChoice(s switch { "desktop" => "桌面", "taskbar" => "任务栏", _ => s }, s))).ToArray();
-            SceneFilter.Text = "";
             SceneList.ItemsSource = scenes;
             SceneList.SelectedIndex = 0;
             var triggers = TriggerChoices(config.TriggerKey).ToArray();
@@ -229,11 +225,9 @@ public partial class RadialSettingsControl : UserControl
         surface.IconResolver = action => actionChoices.TryGetValue(action, out var choice) ? choice.Bitmap ?? choice.Symbol : null;
         UpdateAppearance();
         HighlightDirection();
-        InheritButton.IsEnabled = editingScene != null;
-        InheritButton.Content = string.Equals(editingScene, "common", StringComparison.OrdinalIgnoreCase)
-            ? "继承全局" : "继承通用";
         InlineInheritButton.IsEnabled = editingScene != null;
-        InlineInheritButton.Content = InheritButton.Content;
+        InlineInheritButton.Content = string.Equals(editingScene, "common", StringComparison.OrdinalIgnoreCase)
+            ? "继承全局" : "继承通用";
     }
 
     private void HighlightDirection()
@@ -253,7 +247,7 @@ public partial class RadialSettingsControl : UserControl
 
     private void UpdateInlineSlotInfo()
     {
-        if (!inlineScene || draft == null || previewLayout == null) return;
+        if (draft == null || previewLayout == null) return;
         var action = previewLayout.Slots[selectedSlot];
         InlineSlotName.Text = action?.Title ?? "未绑定";
         InlineSlotIcon.Source = action != null && actionChoices.TryGetValue(action, out var choice)
@@ -278,27 +272,6 @@ public partial class RadialSettingsControl : UserControl
         editingScene = scene.Key;
         FilterActions();
         RenderPreview();
-    }
-
-    private void SceneFilterChanged(object sender, TextChangedEventArgs e)
-    {
-        if (SceneList == null || scenes.Length == 0) return;
-        string query = SceneFilter.Text.Trim();
-        bool wasUpdating = updating;
-        updating = true;
-        try
-        {
-            SceneList.ItemsSource = scenes.Where(s => query.Length == 0 ||
-                s.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToArray();
-            SceneList.SelectedItem = SceneList.Items.Cast<SceneChoice>().FirstOrDefault(s =>
-                string.Equals(s.Key, editingScene, StringComparison.OrdinalIgnoreCase));
-        }
-        finally { updating = wasUpdating; }
-        if (!updating && SceneList.SelectedItem is SceneChoice selected && selected.Key != editingScene)
-        {
-            editingScene = selected.Key;
-            RenderPreview();
-        }
     }
 
     private void AppearanceChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -330,8 +303,6 @@ public partial class RadialSettingsControl : UserControl
             case Key.Right: direction = (direction + 1) % 8; break;
             case Key.Up: direction = 0; break;
             case Key.Down: direction = 4; break;
-            case Key.PageUp: ring = Math.Max(0, ring - 1); break;
-            case Key.PageDown: ring = Math.Min(RadialGeometry.RingCount - 1, ring + 1); break;
             default: return;
         }
         selectedSlot = ring * RadialGeometry.Directions + direction;

@@ -1,5 +1,6 @@
 <UserControl
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     x:Class="Shortpad.Views.Settings.RadialSettingsControl"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -111,29 +112,31 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <GroupBox x:Name="SceneActionsGroup" Header="场景与动作" Style="{StaticResource SettingsCardGroup}">
                         <StackPanel Margin="4,0">
-                            <TextBlock x:Name="SceneActionsHint" Text="将动作拖到扇区，或选择扇区后绑定动作。场景未设置的槽位继承通用，通用继承全局。方向键切换方向，PageUp / PageDown 切换环。" Style="{StaticResource SettingsCaption}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="SceneActionsHint" Text="将动作拖入轮盘，或选中槽位后绑定动作。场景未设置的槽位继承通用，通用继承全局。" Style="{StaticResource SettingsCaption}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition x:Name="ActionPickerColumn" Width="155"/>
+                                    <ColumnDefinition x:Name="ActionPickerColumn" Width="230"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel x:Name="SceneAndActionsPanel" Margin="0,0,12,0">
-                                    <DockPanel x:Name="ScenePicker" Margin="0,0,0,10">
-                                        <TextBlock DockPanel.Dock="Top" Text="场景" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="SceneFilter" Style="{StaticResource RoundedTextBox}" Height="24" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="SceneFilterChanged" ToolTip="筛选场景"/>
-                                        <ListBox x:Name="SceneList" ItemContainerStyle="{StaticResource RadialListItem}" Height="110" VerticalAlignment="Top" SelectionChanged="SceneChanged" Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </DockPanel>
+                                <StackPanel x:Name="SceneAndActionsPanel" Margin="0,0,16,0">
+                                    <TextBlock Text="场景" Margin="0,0,0,5"/>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="SceneList" Height="28" SelectionChanged="SceneChanged">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                        <Button Grid.Column="1" Style="{StaticResource SettingsButton}" Width="28" Height="28" Padding="4" Margin="5,0,0,0"
+                                                ToolTip="重新载入已保存的轮盘配置" AutomationProperties.Name="重新载入轮盘配置" Click="ReloadClick">
+                                            <ui:IconImage Source="{x:Static icons:LucideIcons.RotateCw}" Color="{DynamicResource TextSecondaryBrush}" Width="16" Height="16"/>
+                                        </Button>
+                                    </Grid>
                                     <DockPanel Margin="0,0,0,0" LastChildFill="True">
                                         <TextBlock DockPanel.Dock="Top" Text="动作列表" Margin="0,0,0,4"/>
                                         <TextBox x:Name="FilterBox" Style="{StaticResource RoundedTextBox}" Height="24" DockPanel.Dock="Top" TextChanged="FilterChanged" Margin="0,0,0,6"/>
-                                        <ListBox x:Name="ActionList" ItemContainerStyle="{StaticResource RadialListItem}" Height="230" VerticalAlignment="Top" Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" PreviewMouseLeftButtonDown="ActionMouseDown" PreviewMouseMove="ActionMouseMove">
+                                        <ListBox x:Name="ActionList" ItemContainerStyle="{StaticResource RadialListItem}" MaxHeight="520" VerticalAlignment="Top" Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling" PreviewMouseLeftButtonDown="ActionMouseDown" PreviewMouseMove="ActionMouseMove">
                                             <ListBox.ItemTemplate>
                                                 <DataTemplate>
                                                     <Grid>
@@ -166,35 +169,42 @@
                                         </ListBox>
                                     </DockPanel>
                                 </StackPanel>
-                                <Viewbox x:Name="PreviewViewbox" Grid.Column="1" Stretch="Uniform" MaxWidth="480" MaxHeight="480" VerticalAlignment="Top">
-                                    <Border x:Name="PreviewHost" Width="480" Height="480" Background="Transparent" AllowDrop="True" Focusable="True" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="轮盘预览，方向键选择方向，PageUp 和 PageDown 切换环" PreviewKeyDown="PreviewKeyDown" DragOver="PreviewDragOver" DragLeave="PreviewDragLeave" Drop="PreviewDrop" MouseLeftButtonDown="PreviewClick" MouseMove="PreviewMouseMove" MouseLeftButtonUp="PreviewMouseUp"/>
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                                <Viewbox x:Name="PreviewViewbox" Stretch="Uniform" MaxWidth="600" MaxHeight="600" VerticalAlignment="Top" HorizontalAlignment="Center">
+                                    <Border x:Name="PreviewHost" Width="480" Height="480" Background="Transparent" AllowDrop="True" Focusable="True" KeyboardNavigation.IsTabStop="True" AutomationProperties.Name="轮盘预览" PreviewKeyDown="PreviewKeyDown" DragOver="PreviewDragOver" DragLeave="PreviewDragLeave" Drop="PreviewDrop" MouseLeftButtonDown="PreviewClick" MouseMove="PreviewMouseMove" MouseLeftButtonUp="PreviewMouseUp"/>
                                 </Viewbox>
-                                <Border x:Name="InlineSlotActions" Grid.Column="2" Visibility="Collapsed" VerticalAlignment="Center" Margin="12,0,4,0" Width="160" Padding="12" CornerRadius="8" Background="{DynamicResource PopupSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                                    <StackPanel>
-                                    <TextBlock Text="当前槽位" Margin="0,0,0,6" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
-                                    <Image x:Name="InlineSlotIcon" Width="28" Height="28" HorizontalAlignment="Left" Stretch="Uniform" Margin="0,0,0,8" Visibility="Collapsed"/>
-                                    <TextBlock x:Name="InlineSlotName" Text="未绑定" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                    <TextBlock x:Name="InlineSlotSource" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                    <Button Content="清空" Style="{StaticResource SettingsButton}" Width="Auto" Padding="12,0" Click="ClearClick" Margin="0,0,0,6"/>
-                                    <Button x:Name="InlineInheritButton" Content="继承上级" Style="{StaticResource SettingsButton}" Width="Auto" Padding="12,0" Click="InheritClick"/>
-                                    </StackPanel>
+                                <Border x:Name="InlineSlotActions" HorizontalAlignment="Center" Margin="0,10,0,0" Padding="10" CornerRadius="8" Background="{DynamicResource PopupSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                                        <Image x:Name="InlineSlotIcon" Width="28" Height="28" Stretch="Uniform" Margin="0,0,8,0" Visibility="Collapsed"/>
+                                        <StackPanel VerticalAlignment="Center" MaxWidth="180">
+                                            <TextBlock x:Name="InlineSlotName" Text="未绑定" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="InlineSlotSource" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        </StackPanel>
+                                        <Button VerticalAlignment="Center" x:Name="AssignButton" Content="绑定选中动作" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="AssignClick" Margin="0,0,6,0"/>
+                                        <Button VerticalAlignment="Center" Content="清空" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="ClearClick" Margin="0,0,6,0"/>
+                                        <Button VerticalAlignment="Center" x:Name="InlineInheritButton" Content="继承上级" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="InheritClick"/>
+                                    </WrapPanel>
                                 </Border>
+                                </StackPanel>
                             </Grid>
-                            <WrapPanel x:Name="SlotActions" Margin="0,8,0,0">
-                                                         <Button x:Name="AssignButton" Content="绑定选中动作" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="AssignClick" Margin="0,0,6,4"/>
-                                <Button Content="清空" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="ClearClick" Margin="0,0,6,4"/>
-                                <Button x:Name="InheritButton" Content="继承上级" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="InheritClick" Margin="0,0,0,4"/>
-                            </WrapPanel>
                         </StackPanel>
                     </GroupBox>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
-        <StackPanel x:Name="EditorFooter" Grid.Row="2" Margin="4,8,4,0">
-            <WrapPanel>
-                <Button Content="重新载入已保存配置" Style="{StaticResource SettingsButton}" Width="Auto" Height="28" Padding="10,0" Click="ReloadClick"/>
-            </WrapPanel>
-            <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,4,0,0"/>
-        </StackPanel>
+        <Grid x:Name="EditorFooter" Grid.Row="2" Margin="4,6,4,0">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Text, ElementName=StatusText}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </Grid>
     </Grid>
 </UserControl>
