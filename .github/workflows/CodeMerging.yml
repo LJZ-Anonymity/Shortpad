@@ -40,3 +40,28 @@ jobs:
           --configuration Release
           --no-build
           --logger "console;verbosity=normal"
+      - name: Verify self-contained release package
+        shell: pwsh
+        run: |
+          $publishDir = Join-Path $env:RUNNER_TEMP 'shortpad-publish'
+          & msbuild Shortpad/Shortpad.csproj /restore /t:Publish /m:1 /p:BuildInParallel=false /p:Configuration=Release /p:PublishProfile=FolderProfile "/p:PublishDir=$publishDir/"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $required = @(
+            'Shortpad.exe', 'Shortpad.dll', 'Shortpad.deps.json', 'Shortpad.runtimeconfig.json',
+            'Shortpad.PluginHost.exe', 'Shortpad.PluginHost.dll', 'Shortpad.PluginHost.deps.json',
+            'Shortpad.PluginHost.runtimeconfig.json', 'Shortpad.Contracts.dll', 'coreclr.dll',
+            'PresentationFramework.dll', 'e_sqlite3.dll', 'uiohook.dll',
+            'LICENSE', 'THIRD_PARTY_LICENSES.md', 'ComponentLicenses.txt'
+          )
+          foreach ($file in $required) {
+            if (!(Test-Path -LiteralPath (Join-Path $publishDir $file) -PathType Leaf)) {
+              throw "Missing publish file: $file"
+            }
+          }
+          foreach ($name in @('Shortpad', 'Shortpad.PluginHost')) {
+            $config = Get-Content -Raw (Join-Path $publishDir "$name.runtimeconfig.json") | ConvertFrom-Json
+            if ('Microsoft.NETCore.App' -notin $config.runtimeOptions.includedFrameworks.name) {
+              throw "$name is not self-contained"
+            }
+          }
+          Write-Host 'Self-contained publish files verified.'
