@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Plugins;
@@ -56,15 +55,7 @@ internal static class PluginActionAdder
             var metadata = await Task.Run(() => ActionManager.SharedModuleLoader.InspectPluginFile(path));
             if (metadata.Id == expectedId && metadata.Icon is { Length: > 0 and <= 4194304 } bytes)
             {
-                using var stream = new MemoryStream(bytes);
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.DecodePixelWidth = 96;
-                bitmap.StreamSource = stream;
-                bitmap.EndInit();
-                bitmap.Freeze();
-                icon = bitmap;
+                icon = PluginIconDecoder.Decode(bytes);
             }
         }
         catch (Exception)
