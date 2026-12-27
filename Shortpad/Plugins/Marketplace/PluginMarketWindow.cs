@@ -1,0 +1,141 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.IO;
+using Microsoft.Win32;
+using Shortpad.Helpers.Platform;
+
+namespace Shortpad.Plugins.Marketplace;
+
+internal sealed class PluginMarketWindow : Window
+{
+    private readonly TextBox source = new() { MinWidth = 260 };
+    private readonly TextBox search = new() { Margin = new Thickness(0, 8, 0, 8) };
+    private readonly ListBox list = new() { DisplayMemberPath = nameof(MarketEntry.Label), MinHeight = 140 };
+    private readonly TextBlock details = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
+    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly Button refresh = new() { Content = "加载索引" };
+    private readonly Button browse = new() { Content = "选择文件", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button install = new() { Content = "安装所选版本", IsEnabled = false };
+    private readonly Button restore = new() { Content = "恢复上一备份", IsEnabled = false, Margin = new Thickness(8, 0, 0, 0) };
+    private MarketEntry[] entries = [];
+    internal bool Changed { get; private set; }
+
+    internal PluginMarketWindow()
+    {
+        Title = "插件市场";
+        Width = 650;
+        Height = 520;
+        MinWidth = 440;
+        MinHeight = 360;
+        SetResourceReference(BackgroundProperty, "PopupSurfaceBrush");
+        SetResourceReference(ForegroundProperty, "TextBrush");
+        var grid = new Grid { Margin = new Thickness(16) };
+        foreach (var height in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto,
+                     new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto })
+            grid.RowDefinitions.Add(new RowDefinition { Height = height });
+        Content = grid;
+        void Place(UIElement element, int row) { Grid.SetRow(element, row); grid.Children.Add(element); }
+        Place(new TextBlock { Text = "可信索引的 GitHub raw HTTPS 地址或本地 JSON 文件" }, 0);
+        var sourceRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0), LastChildFill = true };
+        DockPanel.SetDock(refresh, Dock.Right);
+        DockPanel.SetDock(browse, Dock.Right);
+        sourceRow.Children.Add(refresh);
+        sourceRow.Children.Add(browse);
+        sourceRow.Children.Add(source);
+        Place(sourceRow, 1);
+        search.ToolTip = "搜索插件名称、ID 或作者";
+        Place(search, 2);
+        Place(list, 3);
+        Place(details, 4);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(install);
+        actions.Children.Add(restore);
+        Place(actions, 5);
+        status.Margin = new Thickness(0, 8, 0, 0);
+        Place(status, 6);
+        status.Text = "请先确认索引来源可信。插件以当前用户权限运行。";
+        try
+        {
+            if (File.Exists(SourceFile)) source.Text = File.ReadAllText(SourceFile);
+        }
+        catch (IOException) { }
+        search.TextChanged += (_, _) => Filter();
+        source.TextChanged += (_, _) =>
+        {
+            entries = [];
+            Filter();
+        };
+        list.SelectionChanged += (_, _) => ShowSelection();
+        browse.Click += (_, _) =>
+        {
+            var dialog = new OpenFileDialog { Filter = "JSON 索引 (*.json)|*.json" };
+            if (dialog.ShowDialog(this) == true) source.Text = dialog.FileName;
+        };
+        refresh.Click += async (_, _) => await RunAsync(async () =>
+        {
+            entries = [];
+            Filter();
+            entries = await MarketCatalog.LoadAsync(source.Text.Trim(), CancellationToken.None);
+            Directory.CreateDirectory(Path.GetDirectoryName(SourceFile)!);
+            File.WriteAllText(SourceFile, source.Text.Trim());
+            Filter();
+            status.Text = $"已加载 {entries.Length} 个兼容版本。";
+        });
+        install.Click += async (_, _) =>
+        {
+            if (list.SelectedItem is not MarketEntry entry) return;
+            if (MessageBox.Show(this, $"安装 {entry.Plugin.Name} {entry.Release.Version}？\n" +
+                $"作者：{entry.Plugin.Author}\n仓库：{entry.Plugin.Repository}\nSHA-256：{entry.Release.Sha256}\n" +
+                "插件以当前用户权限运行，请确认信任索引和作者。",
+                "确认安装", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            await RunAsync(async () =>
+            {
+                await MarketInstaller.InstallAsync(entry, CancellationToken.None);
+                Changed = true;
+                status.Text = "安装完成。";
+            });
+        };
+        restore.Click += async (_, _) =>
+        {
+            if (list.SelectedItem is not MarketEntry entry ||
+                MessageBox.Show(this, "恢复此插件最近一次备份？当前版本将被替换。", "确认恢复",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            await RunAsync(async () =>
+            {
+                await MarketInstaller.RestorePreviousAsync(entry.Plugin.Id, entries, CancellationToken.None);
+                Changed = true;
+                status.Text = "备份已恢复。";
+            });
+        };
+        Closing += (_, e) => { if (!IsEnabled) e.Cancel = true; };
+    }
+
+    private static string SourceFile => Path.Combine(AppPathHelper.AppDataRoot, "PluginSettings", "market-source.txt");
+
+    private void Filter()
+    {
+        string query = search.Text.Trim();
+        list.ItemsSource = entries.Where(e => e.Plugin.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            e.Plugin.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            e.Plugin.Author.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        ShowSelection();
+    }
+
+    private void ShowSelection()
+    {
+        var entry = list.SelectedItem as MarketEntry;
+        install.IsEnabled = entry is not null;
+        restore.IsEnabled = entry is not null && MarketInstaller.HasBackup(entry.Plugin.Id);
+        details.Text = entry is null ? "" :
+            $"{entry.Plugin.Description}\n{entry.Plugin.Id} · {entry.Plugin.License}\n{entry.Plugin.Repository}";
+    }
+
+    private async Task RunAsync(Func<Task> operation)
+    {
+        IsEnabled = false;
+        status.Text = "处理中…";
+        try { await operation(); }
+        catch (Exception ex) { status.Text = "操作失败：" + ex.Message; }
+        finally { IsEnabled = true; ShowSelection(); }
+    }
+}

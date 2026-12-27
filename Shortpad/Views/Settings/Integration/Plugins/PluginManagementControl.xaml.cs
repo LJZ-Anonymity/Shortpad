@@ -146,6 +146,13 @@ public partial class PluginManagementControl : UserControl
         }
     }
 
+    private void Market_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new Shortpad.Plugins.Marketplace.PluginMarketWindow { Owner = Window.GetWindow(this) };
+        window.ShowDialog();
+        if (window.Changed) Refresh();
+    }
+
     private async void Install_Click(object sender, RoutedEventArgs e)
     {
         try
