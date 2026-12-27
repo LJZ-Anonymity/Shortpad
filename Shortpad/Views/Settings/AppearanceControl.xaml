@@ -1,14 +1,14 @@
 <UserControl
     xmlns:colorpicker="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
-    xmlns:local="clr-namespace:Shortpad.Views.Settings"
-    x:Class="Shortpad.Views.Settings.AppearanceControl"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     d:DataContext="{d:DesignInstance Type=local:AppearanceControl}"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
+    xmlns:local="clr-namespace:Shortpad.Views.Settings"
+    x:Class="Shortpad.Views.Settings.AppearanceControl"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
     mc:Ignorable="d"
@@ -133,8 +133,8 @@
                 <ScrollViewer x:Name="ScrollViewer" VerticalScrollBarVisibility="Hidden" ScrollChanged="ScrollViewer_ScrollChanged">
                     <StackPanel Margin="8,4,8,12">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <RadioButton x:Name="DefaultAppearanceSettingButton" Content="默认设置" ToolTip="浅色主题配色" Style="{StaticResource Button3}" Margin="0,0,8,0" Foreground="{DynamicResource TextBrush}" Click="DefaultAppearanceSettingButton_Click" IsChecked="True"/>
-                        <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" ToolTip="深色主题配色" Style="{StaticResource Button3}" Margin="0" Foreground="{DynamicResource TextBrush}" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
+                            <RadioButton x:Name="DefaultAppearanceSettingButton" Content="默认设置" ToolTip="浅色主题配色" Style="{StaticResource Button3}" Margin="0,0,8,0" Foreground="{DynamicResource TextBrush}" Click="DefaultAppearanceSettingButton_Click" IsChecked="True"/>
+                            <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" ToolTip="深色主题配色" Style="{StaticResource Button3}" Margin="0" Foreground="{DynamicResource TextBrush}" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
                         </StackPanel>
 
                         <!-- 尺寸 -->
@@ -574,7 +574,7 @@
                             <Button Style="{StaticResource Task}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,0">
                                 <Rectangle Width="20" Height="20" Fill="{Binding ElementName=ToolbarIconColorButton, Path=Background}">
                                     <Rectangle.OpacityMask>
-                                        <ImageBrush ImageSource="/Resources/Images/Buttons/button_unpin_from_desktop.png"/>
+                                        <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Unpin}"/>
                                     </Rectangle.OpacityMask>
                                 </Rectangle>
                             </Button>

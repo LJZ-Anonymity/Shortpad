@@ -24,9 +24,6 @@
     Loaded="FloatingActionPageWindow_Loaded"
 >
     <Window.Resources>
-        <!-- 图片资源 -->
-        <ImageSource x:Key="button_unpin_from_desktop.pngSource">pack://application:,,,/Resources/Images/Buttons/button_unpin_from_desktop.png</ImageSource>
-        <ImageSource x:Key="PinToDesktopSource">pack://application:,,,/Resources/Images/Buttons/button_pin_to_desktop.png</ImageSource>
         <!-- 转换器 -->
         <conv:SmartHoverColorConverter x:Key="SmartHoverColorConverter" DarkerFactor="0.8" LighterFactor="1.2"/>
         <conv:IntToCornerRadiusConverter x:Key="IntToCornerRadiusConverter"/>
@@ -225,14 +222,14 @@
                                 <Style TargetType="Rectangle">
                                     <Setter Property="OpacityMask">
                                         <Setter.Value>
-                                            <ImageBrush ImageSource="{StaticResource button_unpin_from_desktop.pngSource}"/>
+                                            <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Unpin}"/>
                                         </Setter.Value>
                                     </Setter>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding DataContext.IsPinned, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                             <Setter Property="OpacityMask">
                                                 <Setter.Value>
-                                                    <ImageBrush ImageSource="{StaticResource PinToDesktopSource}"/>
+                                                    <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Pin}"/>
                                                 </Setter.Value>
                                             </Setter>
                                         </DataTrigger>

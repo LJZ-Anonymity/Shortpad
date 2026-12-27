@@ -10,7 +10,7 @@
 
 ### 使用的图标与文件对应关系
 
-以下 45 个 Lucide 图标已迁移为 `Shortpad.UI/Media/LucideIcons.cs` 中的 WPF 原生矢量 `DrawingImage`（24×24 viewBox、2 单位圆角描边、透明填充，创建后冻结复用），旧 PNG 文件除 `window_settings.png`（仍被 WPF 窗口图标直接引用）外均已删除。历史数据库、配置或扩展中保存的旧 PNG 路径由 `Shortpad.UI/Media/LegacyIconMap.cs` 兼容解析到对应的矢量资源。
+以下 Lucide 图标已迁移为 `Shortpad.UI/Media/LucideIcons.cs` 中的 WPF 原生矢量 `DrawingImage`（24×24 viewBox、2 单位圆角描边、透明填充，创建后冻结复用）。历史数据库、配置或扩展中保存的旧 PNG 路径由 `Shortpad.UI/Media/LegacyIconMap.cs` 兼容解析到对应的矢量资源。
 
 | 原 PNG 文件（`Shortpad/Resources/Images/` 下） | Lucide 图标名 | WPF 矢量资源 |
 | :--- | :--- | :--- |
@@ -24,6 +24,8 @@
 | `Actions/action_open_web.png` | `link` | `LucideIcons.Link` |
 | `Actions/action_paste.png` | `clipboard-paste` | `LucideIcons.ClipboardPaste` |
 | `Actions/action_run.png` | `file-play` | `LucideIcons.FilePlay` |
+| `Actions/action_load_plugin.png` | `puzzle` | `LucideIcons.Puzzle` |
+| `Actions/action_execute_command.png` | `square-terminal` | `LucideIcons.SquareTerminal` |
 | `Actions/action_start_app.png` | `app-window` | `LucideIcons.AppWindow` |
 | `Actions/paste_text.png` | `clipboard-list` | `LucideIcons.ClipboardList` |
 | `Buttons/button_add.png` | `circle-plus` | `LucideIcons.CirclePlus` |
@@ -62,8 +64,8 @@
 
 ### 原生矢量图标
 
-- 上表 45 个图标全部来自 Lucide 官方 SVG（[lucide-icons/lucide](https://github.com/lucide-icons/lucide/tree/main/icons)），按官方路径转换为 WPF `Geometry`，不引入 SVG 运行时或新依赖。
-- 旧 PNG 文件中，`window_settings.png` 仅因 WPF `Window.Icon` 仍使用位图而保留；`app_enabled.png`、`app_disabled.png`、`button_pin_to_desktop.png`、`button_unpin_from_desktop.png` 为非 Lucide 图标（来源见下文），未替换为矢量。
+- 上表图标来自 Lucide 官方 SVG（[lucide-icons/lucide](https://github.com/lucide-icons/lucide/tree/main/icons)），按官方路径转换为 WPF `Geometry`。
+- 订住按钮保留自绘造型，SVG 位于 `Shortpad.UI/Media/Icons`，由 `PanelPinIcons` 加载。原 PNG 保留作绘制参考，不再打包；旧路径仍可通过 `LegacyIconMap` 解析。应用图标 `app_enabled.png`、`app_disabled.png` 和 WPF 窗口图标 `window_settings.png` 保留位图。
 - 保留的 Lucide 许可证与 Feather 来源 MIT 许可证如下。
 
 ### 版权声明与许可
@@ -124,13 +126,6 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 - `app_enabled.png`
 - `app_disabled.png`
-
-## 自制图标
-
-以下图标为自行绘制，无需第三方许可：
-
-- `button_pin_to_desktop.png`
-- `button_unpin_from_desktop.png`
 
 ## ToolGood.Words.Pinyin
 

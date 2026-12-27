@@ -44,9 +44,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- 图片资源 -->
-        <BitmapImage x:Key="button_unpin_from_desktop.pngSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_unpin_from_desktop.png"/>
-        <BitmapImage x:Key="PinToDesktopSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_pin_to_desktop.png"/>
         <!-- 按钮样式 -->
         <Style x:Key="SearchButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -135,11 +132,19 @@
                             <ControlTemplate TargetType="Button">
                                 <!-- 命名Border并设置初始背景 -->
                                 <Border x:Name="Border" CornerRadius="4" Background="{TemplateBinding Background}">
-                                    <Image x:Name="IconImage" Source="{StaticResource button_unpin_from_desktop.pngSource}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Rectangle x:Name="IconImage" Width="20" Height="20" Fill="{DynamicResource ImageBrush}">
+                                        <Rectangle.OpacityMask>
+                                            <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Unpin}"/>
+                                        </Rectangle.OpacityMask>
+                                    </Rectangle>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsPinned, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                        <Setter TargetName="IconImage" Property="Source" Value="{StaticResource PinToDesktopSource}"/>
+                                        <Setter TargetName="IconImage" Property="OpacityMask">
+                                            <Setter.Value>
+                                                <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Pin}"/>
+                                            </Setter.Value>
+                                        </Setter>
                                     </DataTrigger>
 
                                     <!-- 鼠标悬停效果 -->

@@ -29,9 +29,6 @@
     <Window.Resources>
         <!-- 动态页面切换按钮颜色 -->
         <SolidColorBrush x:Key="UnSelectedBrush" Color="{Binding ToolbarColor, Converter={StaticResource SmartHoverColorConverter}, Mode=OneWay}"/>
-        <!-- 图片资源 -->
-        <BitmapImage x:Key="button_unpin_from_desktop.pngSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_unpin_from_desktop.png"/>
-        <BitmapImage x:Key="PinToDesktopSource" UriSource="pack://application:,,,/Resources/Images/Buttons/button_pin_to_desktop.png"/>
         <!-- 转换器 -->
         <conv:SmartHoverColorConverter x:Key="SmartHoverColorConverter" DarkerFactor="0.8" LighterFactor="1.2"/>
         <conv:PathToImageSourceConverter x:Key="PathToImageSourceConverter"/>
@@ -325,14 +322,14 @@
                                 <Style TargetType="Rectangle">
                                     <Setter Property="OpacityMask">
                                         <Setter.Value>
-                                            <ImageBrush ImageSource="{StaticResource button_unpin_from_desktop.pngSource}"/>
+                                            <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Unpin}"/>
                                         </Setter.Value>
                                     </Setter>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding DataContext.IsPinned, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                             <Setter Property="OpacityMask">
                                                 <Setter.Value>
-                                                    <ImageBrush ImageSource="{StaticResource PinToDesktopSource}"/>
+                                                    <ImageBrush ImageSource="{x:Static icons:PanelPinIcons.Pin}"/>
                                                 </Setter.Value>
                                             </Setter>
                                         </DataTrigger>
@@ -397,14 +394,14 @@
                                 <Style TargetType="Rectangle">
                                     <Setter Property="OpacityMask">
                                         <Setter.Value>
-                                <ImageBrush ImageSource="{x:Static icons:LucideIcons.LockKeyholeOpen}"/>
+                                            <ImageBrush ImageSource="{x:Static icons:LucideIcons.LockKeyholeOpen}"/>
                                         </Setter.Value>
                                     </Setter>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding DataContext.IsLocked, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                             <Setter Property="OpacityMask">
                                                 <Setter.Value>
-                                <ImageBrush ImageSource="{x:Static icons:LucideIcons.LockKeyhole}"/>
+                                                    <ImageBrush ImageSource="{x:Static icons:LucideIcons.LockKeyhole}"/>
                                                 </Setter.Value>
                                             </Setter>
                                         </DataTrigger>

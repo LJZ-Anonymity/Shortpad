@@ -90,7 +90,8 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Resource>
 
-		<Resource Include="Resources\Images\**\*.*" />
+		<Resource Include="Resources\Images\**\*.*"
+		          Exclude="Resources\Images\Buttons\button_pin_to_desktop.png;Resources\Images\Buttons\button_unpin_from_desktop.png" />
 	</ItemGroup>
 
 	<ItemGroup>

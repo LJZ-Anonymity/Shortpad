@@ -59,7 +59,7 @@ public sealed class LucideIconsTests
     {
         WpfTestHost.Run(() =>
         {
-            Assert.Equal(47, LegacyIconMap.LegacyPaths.Count);
+            Assert.Equal(49, LegacyIconMap.LegacyPaths.Count);
             foreach (string path in LegacyIconMap.LegacyPaths)
             {
                 Assert.True(LegacyIconMap.TryResolve(path, out var icon), path);
@@ -78,6 +78,20 @@ public sealed class LucideIconsTests
             Assert.False(LegacyIconMap.TryResolve("/Resources/Images/Actions/not-an-icon.png", out _));
             Assert.False(LegacyIconMap.TryResolve(null, out _));
             Assert.False(LegacyIconMap.TryResolve("   ", out _));
+        });
+    }
+
+    [Fact]
+    public void PanelPins_ResolveToFrozenCustomVectors()
+    {
+        WpfTestHost.Run(() =>
+        {
+            Assert.True(LegacyIconMap.TryResolve("/Resources/Images/Buttons/button_pin_to_desktop.png", out var pin));
+            Assert.True(LegacyIconMap.TryResolve("/Resources/Images/Buttons/button_unpin_from_desktop.png", out var unpin));
+            Assert.Same(PanelPinIcons.Pin, pin);
+            Assert.Same(PanelPinIcons.Unpin, unpin);
+            Assert.True(PanelPinIcons.Pin.IsFrozen);
+            Assert.True(PanelPinIcons.Unpin.IsFrozen);
         });
     }
 
