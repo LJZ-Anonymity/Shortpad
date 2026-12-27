@@ -11,7 +11,7 @@ namespace Shortpad.Plugins.Marketplace;
 /// <summary>An independent, manually closed panel for the public plugin catalog.</summary>
 internal sealed class PluginMarketPreviewWindow : Window
 {
-    private const string Website = "https://ljz-anonymity.github.io/Shortpad/#plugins";
+    private const string Website = "https://ljz-anonymity.github.io/Shortpad/plugins/";
     private readonly PluginMarketPreview preview = new();
 
     internal PluginMarketPreviewWindow(FrameworkElement panel)
