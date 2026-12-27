@@ -11,7 +11,7 @@ internal static class InertNativeImport
 }
 
 // Test-only module. Activation has no external effects.
-public sealed class InertPlugin : IPluginModule
+public sealed class InertPlugin : IPluginModule, IPluginContextMenu
 {
     public string Id => "com.shortpad.tests.verified";
     public string Name => "Verified fixture";
@@ -19,8 +19,11 @@ public sealed class InertPlugin : IPluginModule
     public string Author => "Tests";
     public string Description => "Inert fixture";
     public byte[] IconData => [];
-    public bool HasContextMenu => false;
+    public bool HasContextMenu => true;
     public int MinHostApiVersion => HostProtocol.Version;
     public Task ActivateAsync(IPluginHostContext context) => Task.CompletedTask;
     public Task DeactivateAsync() => Task.CompletedTask;
+    public IReadOnlyList<PluginMenuItem> GetMenuItems() =>
+        [new("enabled", "Enabled"), new("disabled", "Disabled", false)];
+    public Task InvokeMenuItemAsync(string itemId) => Task.CompletedTask;
 }

@@ -511,6 +511,12 @@ internal static class Program
                 case "metadata":
                     return GetMetadata(ext);
 
+                case "menu-items":
+                    return GetMenuItems(ext);
+
+                case "menu-invoke":
+                    return await InvokeMenuItemAsync(ext, envelope.Payload);
+
                 case "activate":
                     await ext.ActivateAsync(context).ConfigureAwait(true);
                     return new HostResult(true);
@@ -533,6 +539,32 @@ internal static class Program
             HostLog.Write($"[命令执行异常] Type={envelope.Type}: {ex}");
             return new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
         }
+    }
+
+    private static HostResult GetMenuItems(IPluginModule ext)
+    {
+        if (!ext.HasContextMenu || ext is not IPluginContextMenu menu)
+            return new(false, "插件不支持契约菜单。", HostProtocol.ErrorMenuUnsupported);
+        var items = menu.GetMenuItems();
+        if (items is null || items.Count > 100 || items.Any(i => i is null ||
+                string.IsNullOrWhiteSpace(i.Id) || i.Id.Length > 128 ||
+                string.IsNullOrWhiteSpace(i.Label) || i.Label.Length > 256) ||
+            items.Select(i => i.Id).Distinct(StringComparer.Ordinal).Count() != items.Count)
+            return new(false, "插件菜单格式无效。", HostProtocol.ErrorInvalidMenu);
+        return new(true) { MenuItems = items.ToArray() };
+    }
+
+    private static async Task<HostResult> InvokeMenuItemAsync(IPluginModule ext, JsonElement? payload)
+    {
+        if (payload is not { ValueKind: JsonValueKind.String })
+            return new(false, "缺少菜单项标识。", HostProtocol.ErrorInvalidMenu);
+        string? id = payload.Value.GetString();
+        var result = GetMenuItems(ext);
+        if (!result.Ok) return result;
+        if (!result.MenuItems!.Any(i => i.Id == id && i.Enabled))
+            return new(false, "菜单项不存在或已禁用。", HostProtocol.ErrorInvalidMenu);
+        await ((IPluginContextMenu)ext).InvokeMenuItemAsync(id!);
+        return new(true);
     }
 
     private static HostResult HandleHandshake(JsonElement? payload)

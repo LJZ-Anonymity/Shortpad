@@ -22,6 +22,8 @@ namespace Shortpad.Contracts.Constants
         // 契约升级新增
         public const string ErrorInvalidPluginId = "ERR_INVALID_PLUGIN_ID";
         public const string ErrorHostApiTooOld = "ERR_HOST_API_TOO_OLD";
+        public const string ErrorMenuUnsupported = "ERR_MENU_UNSUPPORTED";
+        public const string ErrorInvalidMenu = "ERR_INVALID_MENU";
 
         // ── 数据目录约定 ───────────────────────────────────────────────
         // Local  : %LocalAppData%\Shortpad\ExtensionData\<Id>\   （数据库/缓存）

@@ -158,6 +158,19 @@ public class PluginHostProcessTests
             Assert.Equal(HostProtocol.ErrorVersionMismatch, (await Send("handshake", new HandshakeRequest(4))).ErrorCode);
             Assert.Equal(verified ? "com.shortpad.tests.verified" : "com.shortpad.tests.fake", (await Send("metadata")).Metadata?.Id);
             Assert.True((await Send("activate")).Ok);
+            if (verified)
+            {
+                var items = await Send("menu-items");
+                Assert.True(items.Ok);
+                Assert.Equal(2, items.MenuItems!.Count);
+                Assert.True((await Send("menu-invoke", "enabled")).Ok);
+                Assert.Equal(HostProtocol.ErrorInvalidMenu, (await Send("menu-invoke", "disabled")).ErrorCode);
+                Assert.Equal(HostProtocol.ErrorInvalidMenu, (await Send("menu-invoke", "missing")).ErrorCode);
+            }
+            else
+            {
+                Assert.Equal(HostProtocol.ErrorMenuUnsupported, (await Send("menu-items")).ErrorCode);
+            }
             Assert.True((await Send("deactivate")).Ok);
             Assert.True((await Send("shutdown")).Ok);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
