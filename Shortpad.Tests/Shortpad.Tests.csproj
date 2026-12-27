@@ -22,7 +22,21 @@
     <ProjectReference Include="..\Shortpad\Shortpad.csproj" />
     <ProjectReference Include="..\Shortpad.Mcp\Shortpad.Mcp.csproj" />
     <ProjectReference Include="..\Shortpad.Tests.PluginFixture\Shortpad.Tests.PluginFixture.csproj" />
+    <ProjectReference Include="..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <Target Name="CopyPluginHostForTests" AfterTargets="Build">
+    <MSBuild Projects="..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_PluginHostTarget" />
+    </MSBuild>
+    <Error Condition="'@(_PluginHostTarget)' == ''" Text="PluginHost target path was not resolved." />
+    <ItemGroup>
+      <_PluginHostFiles Include="@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.exe');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.dll');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.deps.json');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.runtimeconfig.json')" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_PluginHostFiles.Identity)')" Text="PluginHost file was not built: %(_PluginHostFiles.Identity)" />
+    <Copy SourceFiles="@(_PluginHostFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <Resource Include="..\Shortpad\Resources\Images\Windows\window_settings.png"

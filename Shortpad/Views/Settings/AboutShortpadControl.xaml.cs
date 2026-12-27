@@ -534,7 +534,7 @@ namespace Shortpad.Views.Settings
         // 查看开源组件与协议
         private void ViewOpenSourceButton_Click(object sender, RoutedEventArgs e)
         {
-            const string resourceName = "ComponentLicenses.txt"; // 资源文件名
+            const string resourceName = "/Shortpad;component/ComponentLicenses.txt"; // 资源文件名
             Uri resourceUri = new(resourceName, UriKind.Relative); // 资源URI
             StreamResourceInfo streamInfo = Application.GetResourceStream(resourceUri); // 通过资源URI获取资源流
             using (StreamReader reader = new(streamInfo.Stream)) // 读取资源流内容

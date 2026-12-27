@@ -32,7 +32,8 @@ public sealed class PluginManagementPageTests
                     window.UpdateLayout();
                     var list = (ListBox)page.FindName("PluginList");
                     Assert.Contains(list.Items.Cast<object>(), item =>
-                        item.ToString()!.Contains(Path.GetFileNameWithoutExtension(file), StringComparison.Ordinal));
+                        string.Equals(item.GetType().GetProperty("Path")?.GetValue(item) as string,
+                            file, StringComparison.OrdinalIgnoreCase));
                     Assert.DoesNotContain(ActionManager.SharedModuleLoader.GetAllCachedMetadata(),
                         item => string.Equals(item.ModulePath, file, StringComparison.OrdinalIgnoreCase));
                 }

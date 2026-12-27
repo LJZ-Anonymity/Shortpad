@@ -86,6 +86,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Resource Include="..\ComponentLicenses.txt" Link="ComponentLicenses.txt" />
 		<Resource Include="VersionInfo.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Resource>

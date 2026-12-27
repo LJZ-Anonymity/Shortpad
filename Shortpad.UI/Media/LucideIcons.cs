@@ -287,7 +287,7 @@ public static class LucideIcons
         };
         pen.Freeze();
 
-        var drawing = new DrawingGroup();
+        var drawing = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 24, 24)) };
         // A transparent drawing retains the original SVG viewport and padding.
         drawing.Children.Add(new GeometryDrawing(
             Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 24, 24))));

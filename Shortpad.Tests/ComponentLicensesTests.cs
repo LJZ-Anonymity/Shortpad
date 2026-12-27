@@ -13,7 +13,7 @@ public sealed class ComponentLicensesTests
         WpfTestHost.Run(() =>
         {
             var resource = Application.GetResourceStream(
-                new Uri("ComponentLicenses.txt", UriKind.Relative));
+                new Uri("/Shortpad;component/ComponentLicenses.txt", UriKind.Relative));
             Assert.NotNull(resource);
 
             using var reader = new StreamReader(resource!.Stream);
