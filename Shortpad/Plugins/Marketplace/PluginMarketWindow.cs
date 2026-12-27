@@ -24,7 +24,7 @@ internal sealed class PluginMarketWindow : Window
 
     internal PluginMarketWindow()
     {
-        Title = "插件市场";
+        Title = "插件索引安装与恢复";
         Width = 650;
         Height = 520;
         MinWidth = 440;

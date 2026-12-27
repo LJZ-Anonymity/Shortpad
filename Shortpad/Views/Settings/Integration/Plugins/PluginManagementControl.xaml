@@ -36,7 +36,7 @@
             <GroupBox Header="插件管理" Style="{StaticResource SettingsCardGroup}">
                 <StackPanel>
                     <WrapPanel>
-                        <Button Content="插件市场" Style="{StaticResource PluginManagementButton}" Click="Market_Click"/>
+                        <Button Content="索引安装与恢复" Style="{StaticResource PluginManagementButton}" Click="Market_Click"/>
                         <Button Content="从文件安装" Style="{StaticResource PluginManagementButton}" Click="Install_Click"/>
                         <Button Content="打开插件目录" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="OpenFolder_Click"/>
                         <Button Content="刷新" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Refresh_Click"/>

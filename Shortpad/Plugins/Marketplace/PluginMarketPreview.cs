@@ -58,6 +58,11 @@ public sealed class PluginMarketPreview : UserControl
         DockPanel.SetDock(close, Dock.Right);
         heading.Children.Add(close);
         var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        title.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+                Window.GetWindow(this)?.DragMove();
+        };
         var icon = new Rectangle { Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0),
             OpacityMask = new ImageBrush(LucideIcons.Puzzle) };
         icon.SetResourceReference(Shape.FillProperty, "ImageBrush");
@@ -84,7 +89,7 @@ public sealed class PluginMarketPreview : UserControl
         body.Children.Add(scroll);
         Place(body, 2);
 
-        var open = CreateButton("打开完整插件市场", primary: true);
+        var open = CreateButton("在官网浏览完整市场 ↗", primary: true);
         open.HorizontalAlignment = HorizontalAlignment.Stretch;
         open.Margin = new Thickness(0, 10, 0, 0);
         open.Click += (_, _) => MarketRequested?.Invoke(this, EventArgs.Empty);

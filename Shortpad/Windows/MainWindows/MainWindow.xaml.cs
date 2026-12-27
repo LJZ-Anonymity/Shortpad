@@ -21,6 +21,7 @@ using System.Windows.Forms;
 using Shortpad.Helpers.UI;
 using Shortpad.Managers;
 using Shortpad.UI.Media;
+using Shortpad.Plugins.Marketplace;
 using System.ComponentModel;
 using System.Windows;
 using System.IO;
@@ -56,18 +57,12 @@ namespace Shortpad.Windows.MainWindows
         private bool _isSilentlyHidden;
         private bool _refreshScheduled; // 刷新调度中
         private bool _isSelfTriggered; // 自身触发标志
+        private PluginMarketPreviewWindow? _pluginMarketPreview;
         private string CommonStyle => ViewModel?.Common.Table ?? DEFAULT_STYLE;
 
         public MainWindow()
         {
             InitializeComponent();
-            LocationChanged += (_, _) =>
-            {
-                if (!PluginMarketPopup.IsOpen) return;
-                // Refresh the popup placement when the panel moves.
-                PluginMarketPopup.HorizontalOffset = 6.01;
-                PluginMarketPopup.HorizontalOffset = 6;
-            };
             LayoutUpdated += PanelLayoutUpdated;
             _imageSourceDescriptor = DependencyPropertyDescriptor.FromProperty(
                 System.Windows.Controls.Image.SourceProperty, typeof(System.Windows.Controls.Image));
@@ -863,20 +858,18 @@ namespace Shortpad.Windows.MainWindows
             RenderRegion(isGlobal ? vm.Global : vm.Common);
         }
 
-        private void PluginMarketButton_Click(object sender, RoutedEventArgs e) =>
-            PluginMarketPopup.IsOpen = !PluginMarketPopup.IsOpen;
-
-        private async void PluginMarketPopup_Opened(object? sender, EventArgs e) =>
-            await MarketPreview.LoadAsync();
-
-        private void PluginMarketPopup_Closed(object? sender, EventArgs e) => MarketPreview.CancelLoading();
-
-        private void PluginMarketPreview_CloseRequested(object? sender, EventArgs e) => PluginMarketPopup.IsOpen = false;
-
-        private void PluginMarketPreview_MarketRequested(object? sender, EventArgs e)
+        private void PluginMarketButton_Click(object sender, RoutedEventArgs e)
         {
-            var window = new Shortpad.Plugins.Marketplace.PluginMarketWindow { Owner = this };
-            window.ShowDialog();
+            if (_pluginMarketPreview is { } existing)
+            {
+                if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+                existing.Activate();
+                return;
+            }
+            var window = new PluginMarketPreviewWindow(ViewBorder);
+            _pluginMarketPreview = window;
+            window.Closed += (_, _) => _pluginMarketPreview = null;
+            window.Show();
         }
 
         // 点击按钮打开搜索窗口
