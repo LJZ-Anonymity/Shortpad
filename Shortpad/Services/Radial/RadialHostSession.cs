@@ -52,7 +52,7 @@ internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
         config.Scenes.TryGetValue(window.Scene ?? "", out var scene);
         var layout = RadialLayoutResolver.Resolve(config.Revision, window.WindowIdentity, config.Global, scene, valid);
         var result = router.Route(down with { Point = origin },
-            new(true, true, false, config.TriggerKey, config.Revision, layout.EnabledMask));
+            new(true, true, false, config.TriggerKey, config.Revision, layout.EnabledMask, AllowEmpty: true));
         if (result.Update.Status != RadialStatus.Tracking) return result;
         frame = coordinates;
         context = window;

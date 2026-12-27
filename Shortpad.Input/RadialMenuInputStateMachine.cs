@@ -52,9 +52,9 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal RadialUpdate Begin(RadialPoint point, long timestampMs, long layoutRevision, uint enabledMask)
+    internal RadialUpdate Begin(RadialPoint point, long timestampMs, long layoutRevision, uint enabledMask, bool allowEmpty = false)
     {
-        if (phase != Phase.Idle || timestampMs < 0 || enabledMask == 0 ||
+        if (phase != Phase.Idle || timestampMs < 0 || enabledMask == 0 && !allowEmpty ||
             !double.IsFinite(point.X) || !double.IsFinite(point.Y) || sequence == long.MaxValue)
             return Ignore(0);
         token = ++sequence;

@@ -22,6 +22,16 @@ public class RadialMenuInputStateMachineTests
     }
 
     [Fact]
+    public void EmptyLayoutCanOpenWhenExplicitlyAllowedButCannotCommit()
+    {
+        var machine = Create();
+        var begin = machine.Begin(default, 0, 1, 0, allowEmpty: true);
+        Assert.Equal(RadialStatus.Tracking, begin.Status);
+        Assert.Null(machine.Move(begin.Token, new(30, 0), 1, 1).Direction);
+        Assert.Equal(RadialStatus.Cancelled, machine.Release(begin.Token, new(30, 0), 2, 1).Status);
+    }
+
+    [Fact]
     public void ActivationAndReleasePosition()
     {
         var m = Create();

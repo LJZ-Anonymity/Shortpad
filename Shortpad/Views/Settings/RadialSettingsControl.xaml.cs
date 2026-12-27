@@ -106,13 +106,9 @@ public partial class RadialSettingsControl : UserControl
         updating = true;
         try
         {
-            snapshot = RadialConfigurationStore.ForCurrentUser().Load();
+            var store = RadialConfigurationStore.ForCurrentUser();
+            snapshot = store.Load();
             var config = snapshot.Configuration;
-            draft = config with
-            {
-                Global = config.Global.ToArray(),
-                Scenes = config.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
-            };
             var db = new ButtonDatabase();
             var cards = db.GetAllButtons().Where(x => x.Data.ActionType != null)
                 .Select(x => new ActionChoice(new(x.TableName, x.Data.ButtonID,
@@ -120,6 +116,19 @@ public partial class RadialSettingsControl : UserControl
                 .OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
             actions = cards.Select(x => x.Action).ToList();
             actionChoices = cards.GroupBy(x => x.Action).ToDictionary(g => g.Key, g => g.First());
+            var known = actions.ToHashSet();
+            var cleaned = RadialLayoutResolver.RemoveInvalid(config, known.Contains);
+            if (!ReferenceEquals(cleaned, config))
+            {
+                snapshot = store.Save(cleaned, snapshot.ETag);
+                config = snapshot.Configuration;
+                if (Application.Current is App app) app.ReloadRadial();
+            }
+            draft = config with
+            {
+                Global = config.Global.ToArray(),
+                Scenes = config.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
+            };
             var sceneNames = new ActionPageDatabase().GetAllSceneData()
                 .Where(s => s.SceneCount > 0 && !string.IsNullOrWhiteSpace(s.SceneTag) && !string.IsNullOrWhiteSpace(s.SceneProcess))
                 .Select(s => s.SceneTag.Trim()).Concat(draft.Scenes.Keys)
@@ -384,20 +393,10 @@ public partial class RadialSettingsControl : UserControl
             StatusText.Text = error = "请选择未被面板占用的触发按键。";
             return false;
         }
-        if (enabled && !draft.Global.Any(a => a != null) && !draft.Scenes.Values.Any(s => s.Any(x => x.Mode == RadialSlotMode.Action)))
-        {
-            StatusText.Text = error = "请先绑定至少一个动作。";
-            return false;
-        }
         try
         {
             var known = actions.ToHashSet();
-            if (enabled && draft.Global.Concat(draft.Scenes.Values.SelectMany(s => s).Select(s => s.Action))
-                .Any(a => a != null && !known.Contains(a)))
-            {
-                StatusText.Text = error = "存在已失效的动作，请重新绑定或清空。";
-                return false;
-            }
+            draft = RadialLayoutResolver.RemoveInvalid(draft, known.Contains);
             var saved = RadialConfigurationStore.ForCurrentUser().Save(draft with
             {
                 Enabled = enabled, TriggerKey = trigger,

@@ -99,7 +99,9 @@ internal sealed class RadialInputHost : IDisposable
 
     private void LoadGeneration(long request)
     {
-        var loaded = RadialConfigurationStore.ForCurrentUser().Load().Configuration;
+        var store = RadialConfigurationStore.ForCurrentUser();
+        var snapshot = store.Load();
+        var loaded = snapshot.Configuration;
         var next = loaded with { Scenes = new(loaded.Scenes, StringComparer.OrdinalIgnoreCase) };
         if (!next.Enabled || !IsTrigger(next.TriggerKey) || !IsReloadCurrent(request)) return;
         var db = new ButtonDatabase();
@@ -114,6 +116,22 @@ internal sealed class RadialInputHost : IDisposable
                 RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title);
             refs.Add(reference);
             if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
+        }
+        var cleaned = RadialLayoutResolver.RemoveInvalid(next, refs.Contains);
+        if (!ReferenceEquals(cleaned, next))
+        {
+            try { next = store.Save(cleaned, snapshot.ETag).Configuration; }
+            catch (InvalidOperationException)
+            {
+                Reload();
+                return;
+            }
+            catch (Exception ex)
+            {
+                // Continue with safe empty slots even if the cleanup cannot be saved.
+                AppLog.Error("保存轮盘失效动作清理结果失败", ex);
+                next = cleaned;
+            }
         }
         lock (sync)
         {

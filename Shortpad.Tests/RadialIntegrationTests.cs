@@ -95,12 +95,15 @@ public sealed class RadialIntegrationTests
             () => new(1, 10, true), _ => Task.FromResult<ButtonData?>(data),
             (_, _) => { dispatched++; return Task.FromResult(true); }));
         Assert.True(host.Arm(config, false));
-        Assert.NotEqual(RadialStatus.Tracking, host.Begin(new(InputEdge.Down, 0x7C, default, 1), frame, window, false).Update.Status);
+        Assert.Equal(RadialStatus.Tracking, host.Begin(new(InputEdge.Down, 0x7C, default, 1), frame, window, false).Update.Status);
+        var emptyRelease = host.Route(new(InputEdge.Up, 0x7C, new(0, -50), 2), window, 1, 1, false);
+        Assert.Equal(RadialStatus.Cancelled, emptyRelease.Update.Status);
+        Assert.False(await host.CommitAsync(emptyRelease.Update));
 
         window = window with { Scene = "other" };
-        Assert.Equal(RadialStatus.Tracking, host.Begin(new(InputEdge.Down, 0x7C, default, 2), frame, window, false).Update.Status);
-        Assert.Equal(RadialStatus.Cancelled, host.Route(new(InputEdge.Cancel, 0, default, 3), window, 1, 1, false).Update.Status);
-        var release = host.Route(new(InputEdge.Up, 0x7C, new(0, -50), 4), window, 1, 1, false);
+        Assert.Equal(RadialStatus.Tracking, host.Begin(new(InputEdge.Down, 0x7C, default, 3), frame, window, false).Update.Status);
+        Assert.Equal(RadialStatus.Cancelled, host.Route(new(InputEdge.Cancel, 0, default, 4), window, 1, 1, false).Update.Status);
+        var release = host.Route(new(InputEdge.Up, 0x7C, new(0, -50), 5), window, 1, 1, false);
         Assert.False(await host.CommitAsync(release.Update));
         Assert.Equal(0, dispatched);
     }

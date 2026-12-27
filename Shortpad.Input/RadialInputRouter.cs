@@ -4,7 +4,7 @@ namespace Shortpad.Input
     internal readonly record struct RoutedInput(InputEdge Edge, int PhysicalKey, RadialPoint Point,
         long Time, bool Injected = false);
     internal readonly record struct RadialRouteContext(bool Enabled, bool Allowed, bool ConflictsWithLegacy,
-        int TriggerKey, long Revision, uint EnabledMask);
+        int TriggerKey, long Revision, uint EnabledMask, bool AllowEmpty = false);
     internal readonly record struct InputRouteResult(bool ForwardToLegacy, bool SuppressPhysical,
         RadialUpdate Update = default);
 
@@ -29,7 +29,7 @@ namespace Shortpad.Input
                 if (input.Edge != InputEdge.Down || !context.Enabled || !context.Allowed ||
                     context.ConflictsWithLegacy || context.TriggerKey == 0 || input.PhysicalKey != context.TriggerKey)
                     return new(true, false);
-                var begin = machine.Begin(input.Point, input.Time, context.Revision, context.EnabledMask);
+                var begin = machine.Begin(input.Point, input.Time, context.Revision, context.EnabledMask, context.AllowEmpty);
                 if (begin.Status != RadialStatus.Tracking) return new(true, false);
                 ownedKey = input.PhysicalKey;
                 token = begin.Token;

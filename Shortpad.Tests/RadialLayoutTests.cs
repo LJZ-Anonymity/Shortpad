@@ -17,6 +17,26 @@ public sealed class RadialLayoutTests
         new RadialActionRef?[] { Ref(data), null, null, null, null, null, null, null }, null, _ => true);
 
     [Fact]
+    public void RemoveInvalid_ClearsOnlyMissingBindingsWithoutInheritingAnotherAction()
+    {
+        var good = Ref(Data());
+        var missing = good with { ButtonId = 99 };
+        var config = RadialConfiguration.Default();
+        config.Global[0] = good;
+        config.Global[1] = missing;
+        var scene = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), config.Global.Length).ToArray();
+        scene[0] = new(RadialSlotMode.Action, missing);
+        config.Scenes["scene"] = scene;
+        var cleaned = RadialLayoutResolver.RemoveInvalid(config, a => a == good);
+        Assert.Equal(good, cleaned.Global[0]);
+        Assert.Null(cleaned.Global[1]);
+        Assert.Equal(RadialSlotMode.Disabled, cleaned.Scenes["scene"][0].Mode);
+        Assert.Null(RadialLayoutResolver.Resolve(1, 2, cleaned.Global, cleaned.Scenes["scene"], _ => true).Slots[0]);
+        Assert.Equal(missing, config.Global[1]);
+        Assert.Same(cleaned, RadialLayoutResolver.RemoveInvalid(cleaned, a => a == good));
+    }
+
+    [Fact]
     public void Slots_UseExplicitOverridesAndNeverFallBackForInvalidReferences()
     {
         var a = Ref(Data());
