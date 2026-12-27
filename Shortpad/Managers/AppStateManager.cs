@@ -1,5 +1,4 @@
 using Shortpad.Database.SettingRepositories;
-using System.Collections.Concurrent;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.MainWindows;
 using System.Windows.Threading;
@@ -14,18 +13,11 @@ namespace Shortpad.Managers
 {
     public static class AppStateManager
     {
-        #region 内部缓存
-
-        private static readonly ConcurrentDictionary<string, object> _cache = new(); // 缓存
-        private static readonly object _cacheLock = new(); // 缓存锁
-
-        #endregion
-
         #region 设置缓存与访问器
 
         private static OpenMainWindow _openMainWindowConditions; // 打开主窗口条件
         private static BlacklistSetting _blacklistSettings; // 黑名单设置
-        private static BlacklistRuleSet _blacklistRules; // 黑名单/白名单规则集（只读，重建时整体替换）
+        private static volatile BlacklistRuleSet _blacklistRules; // 黑名单/白名单规则集（只读，重建时整体替换）
         private static Convention _conventions; // 基础设置
 
         /// <summary>
@@ -189,10 +181,16 @@ namespace Shortpad.Managers
 
         public static void LoadSettings()
         {
-            Conventions = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取基础设置
-            OpenMainWindowConditions = SettingDatabase.GetAllOpenMainWindowConditions().FirstOrDefault(); // 获取打开主窗口条件
-            _blacklistSettings = BlacklistRepository.GetSetting(); // 获取黑名单设置
-            _blacklistRules = new BlacklistRuleSet(BlacklistRepository.GetAllRules()); // 重建黑白名单规则集
+            var conventions = SettingDatabase.GetAllConventions().FirstOrDefault();
+            var triggers = SettingDatabase.GetAllOpenMainWindowConditions().FirstOrDefault();
+            var blacklist = BlacklistRepository.GetSetting();
+            var rules = new BlacklistRuleSet(BlacklistRepository.GetAllRules());
+
+            Conventions = conventions;
+            OpenMainWindowConditions = triggers;
+            _blacklistSettings = blacklist;
+            // Keep the small, read-only rules available to the input hook.
+            _blacklistRules = rules;
             EnableMemoryOptimization = Conventions?.EnableMemoryOptimization ?? false; // 启用内存优化
             if (EnableMemoryOptimization) // 如果启用内存优化
             {
@@ -206,8 +204,6 @@ namespace Shortpad.Managers
             _conventions = null; // 基础设置
             _openMainWindowConditions = null; // 打开主窗口条件
             _blacklistSettings = null; // 黑名单设置
-            _blacklistRules = null; // 黑白名单规则集
-            _cache.Clear();
         }
 
         // 释放资源
@@ -223,7 +219,7 @@ namespace Shortpad.Managers
 
             // 清除缓存数据
             ClearCachedData();
-            _cache.Clear();
+            _blacklistRules = null;
         }
 
         #endregion
