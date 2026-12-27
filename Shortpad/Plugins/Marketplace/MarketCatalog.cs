@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Shortpad.Contracts.Constants;
@@ -36,6 +37,14 @@ internal static partial class MarketCatalog
     private static partial Regex VersionPattern();
     [GeneratedRegex(@"^[A-Za-z0-9_.-]+\.dll$", RegexOptions.IgnoreCase)]
     private static partial Regex DllPattern();
+    [GeneratedRegex(@"^/repos/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/contents/index\.json$")]
+    private static partial Regex ContentsPattern();
+
+    private static bool IsIndexUri(Uri uri) =>
+        uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 &&
+        ((uri.Host == "raw.githubusercontent.com" && uri.Query.Length == 0) ||
+         (uri.Host == "api.github.com" && ContentsPattern().IsMatch(uri.AbsolutePath) &&
+          (uri.Query.Length == 0 || Regex.IsMatch(uri.Query, @"^\?ref=[A-Za-z0-9_.-]+$"))));
 
     internal static async Task<MarketEntry[]> LoadAsync(string source, CancellationToken token)
     {
@@ -47,10 +56,8 @@ internal static partial class MarketCatalog
         }
         else
         {
-            if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-                uri.Host != "raw.githubusercontent.com" || !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
-                uri.Query.Length != 0 || uri.Fragment.Length != 0)
-                throw new InvalidDataException("索引地址须为 GitHub raw HTTPS 地址或本地文件。");
+            if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || !IsIndexUri(uri))
+                throw new InvalidDataException("索引地址须为 GitHub raw、Contents API 地址或本地文件。");
             bytes = await DownloadAsync(uri, MaxIndexBytes, false, token);
         }
         var index = JsonSerializer.Deserialize<MarketIndex>(bytes, Json);
@@ -125,9 +132,13 @@ internal static partial class MarketCatalog
             bool allowed = uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
                 (asset ? uri.Host is "github.com" or "release-assets.githubusercontent.com" or
                     "objects.githubusercontent.com" or "github-releases.githubusercontent.com"
-                    : uri.Host == "raw.githubusercontent.com");
+                    : IsIndexUri(uri));
             if (!allowed) throw new InvalidDataException("下载地址不受支持。");
-            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.UserAgent.ParseAdd("Shortpad-Market/1.0");
+            if (!asset && uri.Host == "api.github.com")
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.raw+json"));
+            using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if ((int)response.StatusCode is >= 300 and < 400)
             {
                 if (!asset || response.Headers.Location is not { } location)

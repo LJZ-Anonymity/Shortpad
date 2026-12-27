@@ -8,6 +8,8 @@ namespace Shortpad.Plugins.Marketplace;
 
 internal sealed class PluginMarketWindow : Window
 {
+    private const string DefaultIndex =
+        "https://api.github.com/repos/LJZ-Anonymity/Shortpad.PluginRegistry/contents/index.json?ref=main";
     private readonly TextBox source = new() { MinWidth = 260 };
     private readonly TextBox search = new() { Margin = new Thickness(0, 8, 0, 8) };
     private readonly ListBox list = new() { DisplayMemberPath = nameof(MarketEntry.Label), MinHeight = 140 };
@@ -35,7 +37,7 @@ internal sealed class PluginMarketWindow : Window
             grid.RowDefinitions.Add(new RowDefinition { Height = height });
         Content = grid;
         void Place(UIElement element, int row) { Grid.SetRow(element, row); grid.Children.Add(element); }
-        Place(new TextBlock { Text = "可信索引的 GitHub raw HTTPS 地址或本地 JSON 文件" }, 0);
+        Place(new TextBlock { Text = "可信 GitHub 索引地址或本地 JSON 文件" }, 0);
         var sourceRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0), LastChildFill = true };
         DockPanel.SetDock(refresh, Dock.Right);
         DockPanel.SetDock(browse, Dock.Right);
@@ -54,9 +56,11 @@ internal sealed class PluginMarketWindow : Window
         status.Margin = new Thickness(0, 8, 0, 0);
         Place(status, 6);
         status.Text = "请先确认索引来源可信。插件以当前用户权限运行。";
+        source.Text = DefaultIndex;
         try
         {
-            if (File.Exists(SourceFile)) source.Text = File.ReadAllText(SourceFile);
+            if (File.Exists(SourceFile) && File.ReadAllText(SourceFile).Trim() is { Length: > 0 } saved)
+                source.Text = saved;
         }
         catch (IOException) { }
         search.TextChanged += (_, _) => Filter();
@@ -108,6 +112,7 @@ internal sealed class PluginMarketWindow : Window
             });
         };
         Closing += (_, e) => { if (!IsEnabled) e.Cancel = true; };
+        Loaded += (_, _) => refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private static string SourceFile => Path.Combine(AppPathHelper.AppDataRoot, "PluginSettings", "market-source.txt");

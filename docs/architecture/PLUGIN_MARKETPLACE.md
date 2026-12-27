@@ -1,6 +1,6 @@
 # 插件市场
 
-插件管理中的市场入口读取用户指定的可信索引。支持本地 JSON 和 GitHub raw HTTPS 地址。当前没有配置公共默认索引。
+插件管理中的市场入口默认读取 Shortpad.PluginRegistry 的公开索引。支持自定义本地 JSON、GitHub raw 和 Contents API 地址。
 
 索引格式由 Shortpad.PluginRegistry 仓库维护。加载后可搜索兼容版本，查看作者和仓库，确认后安装。客户端只接受指向索引声明仓库的固定 GitHub Release DLL，限制下载大小并校验 SHA-256、程序集身份、清单版本和最低宿主 API。
 
