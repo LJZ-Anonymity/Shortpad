@@ -430,9 +430,9 @@
                     <Popup x:Name="PluginMarketPopup" PlacementTarget="{Binding ElementName=ViewBorder}"
                            Placement="Right" HorizontalOffset="6" AllowsTransparency="True" StaysOpen="True"
                            PopupAnimation="Fade" Opened="PluginMarketPopup_Opened" Closed="PluginMarketPopup_Closed">
-                        <market:PluginMarketPreview x:Name="MarketPreview" CloseRequested="PluginMarketPreview_CloseRequested"
-                                                    MarketRequested="PluginMarketPreview_MarketRequested"
-                                                    PreviewKeyDown="PluginMarketPreview_PreviewKeyDown"/>
+                        <market:PluginMarketPreview x:Name="MarketPreview" MaxHeight="{Binding ActualHeight, ElementName=ViewBorder}"
+                                                    CloseRequested="PluginMarketPreview_CloseRequested"
+                                                    MarketRequested="PluginMarketPreview_MarketRequested"/>
                     </Popup>
                 </Grid>
                 <!-- 通用动作 -->

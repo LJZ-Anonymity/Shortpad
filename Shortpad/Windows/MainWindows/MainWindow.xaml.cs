@@ -61,15 +61,13 @@ namespace Shortpad.Windows.MainWindows
         public MainWindow()
         {
             InitializeComponent();
-            IsVisibleChanged += (_, _) => { if (!IsVisible) PluginMarketPopup.IsOpen = false; };
-            LocationChanged += (_, _) => PluginMarketPopup.IsOpen = false;
-            Deactivated += (_, _) => PluginMarketPopup.IsOpen = false;
-            PreviewMouseDown += (_, _) =>
+            LocationChanged += (_, _) =>
             {
-                if (PluginMarketPopup.IsOpen && !PluginMarketButton.IsMouseOver)
-                    PluginMarketPopup.IsOpen = false;
+                if (!PluginMarketPopup.IsOpen) return;
+                // Refresh the popup placement when the panel moves.
+                PluginMarketPopup.HorizontalOffset = 6.01;
+                PluginMarketPopup.HorizontalOffset = 6;
             };
-            PreviewKeyDown += PluginMarketPreview_PreviewKeyDown;
             LayoutUpdated += PanelLayoutUpdated;
             _imageSourceDescriptor = DependencyPropertyDescriptor.FromProperty(
                 System.Windows.Controls.Image.SourceProperty, typeof(System.Windows.Controls.Image));
@@ -875,16 +873,8 @@ namespace Shortpad.Windows.MainWindows
 
         private void PluginMarketPreview_CloseRequested(object? sender, EventArgs e) => PluginMarketPopup.IsOpen = false;
 
-        private void PluginMarketPreview_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (e.Key != Key.Escape || !PluginMarketPopup.IsOpen) return;
-            PluginMarketPopup.IsOpen = false;
-            e.Handled = true;
-        }
-
         private void PluginMarketPreview_MarketRequested(object? sender, EventArgs e)
         {
-            PluginMarketPopup.IsOpen = false;
             var window = new Shortpad.Plugins.Marketplace.PluginMarketWindow { Owner = this };
             window.ShowDialog();
         }

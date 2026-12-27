@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using Shortpad.UI.Media;
 
 namespace Shortpad.Plugins.Marketplace;
 
@@ -8,12 +11,21 @@ namespace Shortpad.Plugins.Marketplace;
 public sealed class PluginMarketPreview : UserControl
 {
     private readonly StackPanel cards = new();
-    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-    private readonly Button refresh = new() { Content = "刷新", Padding = new Thickness(10, 4, 10, 4) };
+    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8),
+        FontSize = 12, Opacity = .75 };
+    private readonly Button refresh = CreateButton("刷新");
     private CancellationTokenSource? loading;
 
     public event EventHandler? CloseRequested;
     public event EventHandler? MarketRequested;
+
+    private static Button CreateButton(string label, bool primary = false)
+    {
+        var button = new Button { Content = label, Width = double.NaN, Height = 28,
+            Padding = new Thickness(10, 3, 10, 3) };
+        button.SetResourceReference(StyleProperty, primary ? "BlueButton" : "BaseRoundedButton");
+        return button;
+    }
 
     public PluginMarketPreview()
     {
@@ -21,16 +33,16 @@ public sealed class PluginMarketPreview : UserControl
         {
             Width = 330,
             Padding = new Thickness(14),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1)
         };
         surface.SetResourceReference(Border.BackgroundProperty, "PopupSurfaceBrush");
         surface.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-        surface.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        surface.SetResourceReference(TextElement.ForegroundProperty, "TextBrush");
         Content = surface;
 
         var layout = new Grid();
-        foreach (var height in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto })
+        foreach (var height in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
             layout.RowDefinitions.Add(new RowDefinition { Height = height });
         surface.Child = layout;
         void Place(UIElement element, int row)
@@ -40,28 +52,41 @@ public sealed class PluginMarketPreview : UserControl
         }
 
         var heading = new DockPanel { LastChildFill = true };
-        var close = new Button { Content = "×", ToolTip = "关闭预览", Padding = new Thickness(8, 2, 8, 2) };
+        var close = CreateButton("×");
+        close.ToolTip = "关闭插件市场预览";
         close.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
         DockPanel.SetDock(close, Dock.Right);
         heading.Children.Add(close);
-        heading.Children.Add(new TextBlock { Text = "插件市场", FontSize = 19, FontWeight = FontWeights.SemiBold,
+        var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Rectangle { Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0),
+            OpacityMask = new ImageBrush(LucideIcons.Puzzle) };
+        icon.SetResourceReference(Shape.FillProperty, "ImageBrush");
+        title.Children.Add(icon);
+        title.Children.Add(new TextBlock { Text = "插件市场", FontSize = 18, FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center });
+        heading.Children.Add(title);
         Place(heading, 0);
 
-        var summary = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
+        var summary = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         DockPanel.SetDock(refresh, Dock.Right);
         summary.Children.Add(refresh);
-        summary.Children.Add(new TextBlock { Text = "公开索引 · 插件预览", VerticalAlignment = VerticalAlignment.Center });
+        summary.Children.Add(new TextBlock { Text = "公开索引 · 插件预览", FontSize = 12, Opacity = .75,
+            VerticalAlignment = VerticalAlignment.Center });
         Place(summary, 1);
 
-        var body = new StackPanel();
+        var body = new Grid();
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         body.Children.Add(status);
-        body.Children.Add(new ScrollViewer { Content = cards, MaxHeight = 330,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        var scroll = new ScrollViewer { Content = cards, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Grid.SetRow(scroll, 1);
+        body.Children.Add(scroll);
         Place(body, 2);
 
-        var open = new Button { Content = "打开完整插件市场", Padding = new Thickness(10, 6, 10, 6),
-            Margin = new Thickness(0, 10, 0, 0) };
+        var open = CreateButton("打开完整插件市场", primary: true);
+        open.HorizontalAlignment = HorizontalAlignment.Stretch;
+        open.Margin = new Thickness(0, 10, 0, 0);
         open.Click += (_, _) => MarketRequested?.Invoke(this, EventArgs.Empty);
         Place(open, 3);
         refresh.Click += async (_, _) => await LoadAsync();
@@ -92,6 +117,7 @@ public sealed class PluginMarketPreview : UserControl
                 var card = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
                     Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 6) };
                 card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                card.SetResourceReference(Border.BackgroundProperty, "WindowBackgroundBrush");
                 var content = new StackPanel();
                 content.Children.Add(new TextBlock { Text = entry.Plugin.Name, FontSize = 15, FontWeight = FontWeights.SemiBold });
                 content.Children.Add(new TextBlock { Text = $"{entry.Release.Version} · {entry.Plugin.Author}",
