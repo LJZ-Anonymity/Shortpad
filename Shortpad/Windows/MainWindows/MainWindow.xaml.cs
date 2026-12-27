@@ -1,4 +1,6 @@
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using MessageBox = System.Windows.MessageBox;
+using DragDropEffects = System.Windows.DragDropEffects;
 using DragEventArgs = System.Windows.DragEventArgs;
 using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
@@ -60,6 +62,7 @@ namespace Shortpad.Windows.MainWindows
         private bool _refreshScheduled; // 刷新调度中
         private bool _isSelfTriggered; // 自身触发标志
         private PluginMarketPreviewWindow? _pluginMarketPreview;
+        private bool _addingMarketPlugin;
         private string CommonStyle => ViewModel?.Common.Table ?? DEFAULT_STYLE;
 
         public MainWindow()
@@ -691,7 +694,17 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 允许拖拽
-        private void Button_PreviewDragOver(object sender, DragEventArgs e) => buttonManager.Button_PreviewDragOver(sender, e);
+        private void Button_PreviewDragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(typeof(MarketEntry)))
+            {
+                e.Effects = sender is Button button && SlotByButton.TryGetValue(button, out var slot) && slot.Data is null
+                    ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
+            buttonManager.Button_PreviewDragOver(sender, e);
+        }
 
         /// <summary>
         /// 处理文件拖拽到按钮上
@@ -700,6 +713,13 @@ namespace Shortpad.Windows.MainWindows
         {
             if (sender is Button button && ViewModel is { } vm && SlotByButton.TryGetValue(button, out var slot))
             {
+                if (e.Data.GetDataPresent(typeof(MarketEntry)))
+                {
+                    e.Handled = true;
+                    if (slot.Data is null && e.Data.GetData(typeof(MarketEntry)) is MarketEntry entry)
+                        _ = AddMarketPluginAsync(entry, slot.Table, slot.ButtonId);
+                    return;
+                }
                 double buttonSize = vm.ButtonSize;
                 double titleMaxWidth = buttonManager.GetTitleMaxWidthForButtonSize(buttonSize);
                 buttonManager.Button_Drop(button, e, buttonSize, titleMaxWidth, slot.Table);
@@ -895,8 +915,49 @@ namespace Shortpad.Windows.MainWindows
             }
             var window = new PluginMarketPreviewWindow(ViewBorder);
             _pluginMarketPreview = window;
+            window.AddRequested += entry =>
+            {
+                var slot = ViewModel?.Common.Slots.FirstOrDefault(s => s.Data is null);
+                if (slot is null)
+                {
+                    MessageBox.Show(window, "当前通用面板没有空位。", "添加插件动作");
+                    return;
+                }
+                _ = AddMarketPluginAsync(entry, slot.Table, slot.ButtonId);
+            };
             window.Closed += (_, _) => _pluginMarketPreview = null;
             window.Show();
+        }
+
+        private async Task AddMarketPluginAsync(MarketEntry entry, string table, int slot)
+        {
+            if (_addingMarketPlugin) return;
+            _addingMarketPlugin = true;
+            Window owner = (Window?)_pluginMarketPreview ?? this;
+            void Notice(string message, MessageBoxImage image)
+            {
+                if (owner.IsVisible) MessageBox.Show(owner, message, "添加插件动作", MessageBoxButton.OK, image);
+                else MessageBox.Show(message, "添加插件动作", MessageBoxButton.OK, image);
+            }
+            try
+            {
+                bool install = MarketInstaller.FindInstalled(entry.Plugin.Id) is null;
+                if (install && MessageBox.Show(owner,
+                    $"添加 {entry.Plugin.Name} 需要先安装版本 {entry.Release.Version}。\n" +
+                    $"作者：{entry.Plugin.Author}\n来源：{entry.Plugin.Repository}\nSHA-256：{entry.Release.Sha256}\n" +
+                    "插件以当前用户权限运行。确认信任并安装？",
+                    "确认安装插件", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                string result = await PluginActionAdder.AddAsync(entry, table, slot, install);
+                if (result == "已添加插件动作。")
+                    UpdateButtonContent(slot, table, notifyChange: false);
+                else
+                    Notice(result, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Notice("添加失败。\n" + ex.Message, MessageBoxImage.Warning);
+            }
+            finally { _addingMarketPlugin = false; }
         }
 
         // 点击按钮打开搜索窗口

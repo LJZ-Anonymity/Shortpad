@@ -13,6 +13,7 @@ internal sealed class PluginMarketPreviewWindow : Window
 {
     private const string Website = "https://ljz-anonymity.github.io/Shortpad/plugins/";
     private readonly PluginMarketPreview preview = new();
+    internal event Action<MarketEntry>? AddRequested;
 
     internal PluginMarketPreviewWindow(FrameworkElement panel)
     {
@@ -29,6 +30,7 @@ internal sealed class PluginMarketPreviewWindow : Window
         SetBinding(MaxHeightProperty, new Binding(nameof(ActualHeight)) { Source = panel });
 
         preview.CloseRequested += (_, _) => Close();
+        preview.AddRequested += entry => AddRequested?.Invoke(entry);
         preview.MarketRequested += (_, _) =>
         {
             try { Process.Start(new ProcessStartInfo(Website) { UseShellExecute = true }); }

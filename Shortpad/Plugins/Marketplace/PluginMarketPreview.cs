@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Input;
 using Shortpad.UI.Media;
 
 namespace Shortpad.Plugins.Marketplace;
@@ -18,6 +19,7 @@ public sealed class PluginMarketPreview : UserControl
 
     public event EventHandler? CloseRequested;
     public event EventHandler? MarketRequested;
+    internal event Action<MarketEntry>? AddRequested;
 
     private static Button CreateButton(string label, bool primary = false)
     {
@@ -75,7 +77,7 @@ public sealed class PluginMarketPreview : UserControl
         var summary = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         DockPanel.SetDock(refresh, Dock.Right);
         summary.Children.Add(refresh);
-        summary.Children.Add(new TextBlock { Text = "公开索引 · 插件预览", FontSize = 12, Opacity = .75,
+        summary.Children.Add(new TextBlock { Text = "拖拽或右键添加动作", FontSize = 12, Opacity = .75,
             VerticalAlignment = VerticalAlignment.Center });
         Place(summary, 1);
 
@@ -129,6 +131,25 @@ public sealed class PluginMarketPreview : UserControl
                     FontSize = 12, Margin = new Thickness(0, 2, 0, 4), Opacity = .75 });
                 content.Children.Add(new TextBlock { Text = entry.Plugin.Description, TextWrapping = TextWrapping.Wrap });
                 card.Child = content;
+                card.Cursor = Cursors.Hand;
+                card.ToolTip = "拖到空白动作格，或右键添加";
+                var menu = new ContextMenu();
+                var add = new MenuItem { Header = "添加到当前通用面板的首个空位" };
+                add.Click += (_, _) => AddRequested?.Invoke(entry);
+                menu.Items.Add(add);
+                card.ContextMenu = menu;
+                Point? start = null;
+                card.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(card);
+                card.PreviewMouseLeftButtonUp += (_, _) => start = null;
+                card.PreviewMouseMove += (_, e) =>
+                {
+                    if (start is not { } origin || e.LeftButton != MouseButtonState.Pressed) return;
+                    var position = e.GetPosition(card);
+                    if (Math.Abs(position.X - origin.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                        Math.Abs(position.Y - origin.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                    start = null;
+                    DragDrop.DoDragDrop(card, new DataObject(typeof(MarketEntry), entry), DragDropEffects.Copy);
+                };
                 cards.Children.Add(card);
             }
             status.Text = plugins.Length == 0 ? "暂无兼容的插件。" : $"发现 {plugins.Length} 个兼容插件";

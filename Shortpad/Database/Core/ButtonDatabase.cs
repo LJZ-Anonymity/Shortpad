@@ -161,6 +161,16 @@ namespace Shortpad.Database.Core
             db3.UpdateActionPageLastEditTime(tableName, buttonData.ButtonID / 100);
         }
 
+        internal bool TryInsertActionIntoEmptySlot(ButtonData data, string table)
+        {
+            using var connection = OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            if (UtilityInsertOrReplace(connection, transaction, data, table, overwrite: false) != 1) return false;
+            transaction.Commit();
+            Services.Search.WindowsSearchService.InvalidateActions();
+            return true;
+        }
+
         // The write transaction and INSERT OR IGNORE prevent overwriting a slot
         // changed after the picker displayed it.
         internal string TryInsertFileAction(ButtonData data, string table)
