@@ -1,0 +1,46 @@
+{
+  "revocations": [],
+  "plugins": [
+    {
+      "license": "MIT",
+      "versions": [
+        {
+          "minHostApi": 5,
+          "size": 51712,
+          "version": "1.0.0",
+          "platforms": [
+            "windows"
+          ],
+          "sha256": "da216af05859c4243d001f9ecb0e93105d55747d6881f31660b08a3ab856c4d6",
+          "url": "https://github.com/LJZ-Anonymity/Shortpad.Plugins/releases/download/recyclebin-v1.0.0/EmptytheRecycleBin.dll"
+        }
+      ],
+      "id": "com.anonymity.ext.emptyrecyclebin",
+      "name": "EmptyRecycleBin",
+      "author": "Anonymity",
+      "repository": "https://github.com/LJZ-Anonymity/Shortpad.Plugins",
+      "description": "提供清空回收站功能"
+    },
+    {
+      "license": "MIT",
+      "versions": [
+        {
+          "minHostApi": 5,
+          "size": 64512,
+          "version": "1.0.0",
+          "platforms": [
+            "windows"
+          ],
+          "sha256": "9c38c76f906153db38e8b711756275e2b13d5e6e8ca69abdd4defabb378e9106",
+          "url": "https://github.com/LJZ-Anonymity/Shortpad.Plugins/releases/download/memorycleaner-v1.0.0/MemoryCleaner.dll"
+        }
+      ],
+      "id": "com.anonymity.ext.memorycleaner",
+      "name": "MemoryCleaner",
+      "author": "Anonymity",
+      "repository": "https://github.com/LJZ-Anonymity/Shortpad.Plugins",
+      "description": "提供一键清理内存功能"
+    }
+  ],
+  "schemaVersion": 1
+}
