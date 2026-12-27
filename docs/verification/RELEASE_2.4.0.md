@@ -4,7 +4,7 @@
 
 使用 Visual Studio 的 FolderProfile，Release、win-x64、自包含文件夹。保留完整目录，包括 Shortpad.PluginHost.exe、运行时 DLL 和许可文件。程序集需保留在磁盘上，插件验证依赖程序集路径。
 
-发布前在 GitHub 创建 v2.4.0 正式 Release，上传完整目录压缩包。发布后检查应用内更新检查能识别版本。VersionInfo.json 的发布日期在正式发布时填写。
+正式发布时在 GitHub 创建 v2.4.0 Release，上传完整目录压缩包与 SHA-256 文件。发布说明草稿见 [2.4.0](../releases/2.4.0.md)。发布后检查应用内更新检查能识别版本。候选包名称含 `-rc`，通过人工验收后改为 `Shortpad-2.4.0-win-x64.zip`，并同步校验文件中的文件名。VersionInfo.json 的发布日期在正式发布时填写。
 
 ## 自动验证
 
