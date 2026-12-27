@@ -525,6 +525,7 @@ namespace Shortpad
         private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
 
         private readonly HashSet<MouseButton> panelOwnedButtons = new();
+        private readonly HashSet<MouseButton> radialOwnedButtons = new();
 
         private static bool IsRadialSuppressible(MouseButton button) =>
             button is MouseButton.Button2 or MouseButton.Button4 or MouseButton.Button5;
@@ -540,6 +541,11 @@ namespace Shortpad
         private void OrderedMousePressed(object? sender, MouseHookEventArgs e)
         {
             var route = radial?.MouseButton(e, true) ?? RadialMouseRoute.Pass;
+            if (route == RadialMouseRoute.Observed && IsRadialSuppressible(e.Data.Button))
+            {
+                radialOwnedButtons.Add(e.Data.Button);
+                e.SuppressEvent = true;
+            }
             if (route != RadialMouseRoute.Pass) return;
             if (!e.IsEventSimulated &&
                 e.Data.Button is MouseButton.Button4 or MouseButton.Button5 && OwnsPanelSideButton(e.Data.Button))
@@ -554,6 +560,14 @@ namespace Shortpad
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
         {
+            if (!e.IsEventSimulated && radialOwnedButtons.Remove(e.Data.Button))
+            {
+                var ownedRoute = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;
+                e.SuppressEvent = true;
+                if (ownedRoute == RadialMouseRoute.Click)
+                    RadialDesktop.ReplayClick(e.Data.Button);
+                return;
+            }
             if (!e.IsEventSimulated && panelOwnedButtons.Remove(e.Data.Button))
             {
                 e.SuppressEvent = true;
@@ -563,8 +577,6 @@ namespace Shortpad
                 return;
             }
             var route = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;
-            if (route == RadialMouseRoute.Activated && IsRadialSuppressible(e.Data.Button))
-                e.SuppressEvent = true;
             if (route != RadialMouseRoute.Pass) return;
             DateTime time = DateTime.Now;
             var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
@@ -1364,6 +1376,7 @@ namespace Shortpad
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
                 lock (_downKeysGate) _downKeys.Clear();
+                radialOwnedButtons.Clear();
                 panelOwnedButtons.Clear();
             }
         }

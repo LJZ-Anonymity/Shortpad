@@ -1,11 +1,53 @@
 using System.Runtime.InteropServices;
 using Shortpad.Helpers.Platform;
 using Shortpad.Input;
+using SharpHook.Data;
 
 namespace Shortpad.Services.Radial;
 
 internal static class RadialDesktop
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeMouseInput
+    {
+        public int X, Y;
+        public uint Data, Flags, Time;
+        public nuint ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeInput
+    {
+        public uint Type;
+        public NativeMouseInput Mouse;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, NativeInput[] inputs, int size);
+
+    // Replay only a click whose original down and up were both suppressed.
+    // Run outside the hook callback so injected events cannot block that callback.
+    internal static void ReplayClick(MouseButton button)
+    {
+        var (down, up, data) = button switch
+        {
+            MouseButton.Button2 => (0x0008u, 0x0010u, 0u),
+            MouseButton.Button4 => (0x0080u, 0x0100u, 1u),
+            MouseButton.Button5 => (0x0080u, 0x0100u, 2u),
+            _ => (0u, 0u, 0u)
+        };
+        if (down == 0) return;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            NativeInput[] inputs = [
+                new() { Mouse = new() { Flags = down, Data = data } },
+                new() { Mouse = new() { Flags = up, Data = data } }
+            ];
+            if (SendInput(2, inputs, Marshal.SizeOf<NativeInput>()) != 2)
+                Shortpad.Helpers.Common.AppLog.Warn("无法恢复鼠标单击，目标程序可能具有更高权限。");
+        });
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct Point { public int X, Y; }
     [DllImport("user32.dll")] private static extern bool GetPhysicalCursorPos(out Point point);

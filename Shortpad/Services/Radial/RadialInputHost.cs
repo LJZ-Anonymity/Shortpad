@@ -15,7 +15,7 @@ using SharpHook;
 
 namespace Shortpad.Services.Radial;
 
-internal enum RadialMouseRoute { Pass, Observed, Activated }
+internal enum RadialMouseRoute { Pass, Observed, Activated, Click }
 
 // Receives ordered events from the application's existing hook.
 internal sealed class RadialInputHost : IDisposable
@@ -257,10 +257,11 @@ internal sealed class RadialInputHost : IDisposable
             {
                 if (active) return RadialMouseRoute.Observed;
                 Prepare(button, point);
-                // Ordinary clicks must reach the application before activation.
+                // The adapter owns suppressible buttons until release. A short
+                // click is replayed as a complete native down/up pair.
                 return pendingKey == button ? RadialMouseRoute.Observed : RadialMouseRoute.Pass;
             }
-            if (pendingKey == button) { ClearPending(); return RadialMouseRoute.Observed; }
+            if (pendingKey == button) { ClearPending(); return RadialMouseRoute.Click; }
             return Trigger(false, point) ? RadialMouseRoute.Activated : RadialMouseRoute.Pass;
         }
     }
@@ -430,9 +431,9 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (!active || session == null || config == null) { CloseVisual(); return; }
             if (!RadialDesktop.TryCursor(out var point)) { StopLocked(); return; }
-            // The initial down is passed through, so the physical state can
-            // also detect a release lost by the hook.
-            bool isDown = RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
+            // Suppressed mouse downs need not appear in GetAsyncKeyState.
+            bool isDown = key is RadialTriggers.Right or RadialTriggers.X1 or RadialTriggers.X2 ||
+                RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
             if (releaseWatchdog.Observe(isDown, Environment.TickCount64))
             {
                 // Lost release after a grace period: cancel only, never synthesize execution.
