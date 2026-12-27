@@ -37,7 +37,7 @@ public sealed class SettingsControlLayoutTests
                     navigate.Invoke(window, [SettingsPageId.About, false, true]);
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                     var about = Assert.IsType<AboutShortpadControl>(host.Content);
-                    Assert.NotEmpty(((Label)about.FindName("VersionLabel")).Content.ToString()!);
+                    Assert.NotEmpty(((TextBlock)about.FindName("VersionLabel")).Text);
                     Assert.NotEqual("加载中……", ((TextBlock)about.FindName("TotalUsageTimeTextBlock")).Text);
                     Assert.NotEqual("加载中……", ((TextBlock)about.FindName("CurrentUsingTimeTextBlock")).Text);
                     var timer = (DispatcherTimer)typeof(AboutShortpadControl)
