@@ -118,8 +118,8 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="15*"/>
-            <ColumnDefinition Width="952*"/>
+            <ColumnDefinition Width="9"/>
+            <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <!-- 基础设置-外观-面板窗口 -->
         <RadioButton IsChecked="True" Content="面板窗口" ToolTip="外观设置" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>

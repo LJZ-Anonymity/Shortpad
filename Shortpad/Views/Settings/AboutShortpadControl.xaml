@@ -15,8 +15,8 @@
 >
     <Grid x:Name="MainGrid">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="15*"/>
-            <ColumnDefinition Width="952*"/>
+            <ColumnDefinition Width="9"/>
+            <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <!-- 基础设置-关于Shortpad-关于Shortpad -->
         <RadioButton Content="关于Shortpad" IsChecked="True" ToolTip="基本信息" Style="{StaticResource Button3}" Margin="1,14,0,0" Click="AboutShortpadButton_Click" Grid.Column="1"/>

@@ -13,8 +13,8 @@
 >
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="15*"/>
-            <ColumnDefinition Width="953*"/>
+            <ColumnDefinition Width="9"/>
+            <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <RadioButton Content="常规" ToolTip="常规选项设置" Style="{StaticResource Button3}" IsChecked="True" Margin="1,14,0,0" Grid.Column="1"/>
         <Grid Margin="10,43,0,0" Grid.ColumnSpan="2">

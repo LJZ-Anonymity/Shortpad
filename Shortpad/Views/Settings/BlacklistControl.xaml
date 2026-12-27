@@ -91,8 +91,8 @@
     
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="15*"/>
-            <ColumnDefinition Width="952*"/>
+            <ColumnDefinition Width="9"/>
+            <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <RadioButton IsChecked="True" Content="黑名单应用" ToolTip="设定需要禁用Shortpad的软件" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
         <ScrollViewer Grid.ColumnSpan="2" Margin="10,43,8,0" VerticalScrollBarVisibility="Auto">

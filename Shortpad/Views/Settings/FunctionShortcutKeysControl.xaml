@@ -12,8 +12,8 @@
 >
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="15*"/>
-            <ColumnDefinition Width="953*"/>
+            <ColumnDefinition Width="9"/>
+            <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <!-- 功能快捷键 -->
         <RadioButton Content="功能快捷键" ToolTip="设置用于控制Shortpad功能的快捷键" IsChecked="True" Style="{StaticResource Button3}" Margin="1,14,0,0" Grid.Column="1"/>
