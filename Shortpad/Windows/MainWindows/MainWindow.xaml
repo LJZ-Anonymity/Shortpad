@@ -276,13 +276,17 @@
                             </Rectangle>
                         </Button>
                         <Button x:Name="ActionPageManager" Style="{StaticResource Task}" Click="OpenTitleMenu" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Grid>
                             <Rectangle Width="20" Height="20" Fill="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}">
                                 <Rectangle.OpacityMask>
                                     <ImageBrush ImageSource="{x:Static icons:LucideIcons.Ellipsis}"/>
                                 </Rectangle.OpacityMask>
                             </Rectangle>
+                            <Border x:Name="UpdateTip" Width="8" Height="8" Background="#11AD45" CornerRadius="4"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                            </Grid>
                         </Button>
-                        <Popup x:Name="TitlePop" PopupAnimation="Fade" Width="180" Height="70" PlacementTarget="{Binding ElementName=ActionPageManager}" AllowsTransparency="True" StaysOpen="False">
+                        <Popup x:Name="TitlePop" PopupAnimation="Fade" Width="180" PlacementTarget="{Binding ElementName=ActionPageManager}" AllowsTransparency="True" StaysOpen="False">
                             <Grid>
                                 <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
                                     <Border.Effect>
@@ -295,6 +299,12 @@
                                             <Grid>
                                                 <ui:IconImage Source="{x:Static icons:LucideIcons.Grip}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                                 <TextBlock Text="场景与动作" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
+                                            </Grid>
+                                        </Button>
+                                        <Button x:Name="UpdateMenuItem" Style="{StaticResource MenuButton}" Visibility="Collapsed" Click="ShowUpdateHistory">
+                                            <Grid>
+                                                <Border Width="8" Height="8" Background="#11AD45" CornerRadius="4" HorizontalAlignment="Left" Margin="12,0,0,0"/>
+                                                <TextBlock Text="更新 Shortpad" Margin="26,0,0,0" FontSize="13" VerticalAlignment="Center"/>
                                             </Grid>
                                         </Button>
                                         <Rectangle Height="1" Width="176" Fill="{DynamicResource BorderBrush}" Margin="0,3"/>

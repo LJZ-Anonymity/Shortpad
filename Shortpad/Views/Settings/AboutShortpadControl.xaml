@@ -23,16 +23,20 @@
         <Grid x:Name="AboutShortpadButtonGrid" Margin="10,43,8,0" Grid.ColumnSpan="2">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <Grid Height="96">
-            <Image HorizontalAlignment="Left" Height="48" Margin="4,12,0,0" VerticalAlignment="Top" Width="48" Source="/Resources/Images/States/app_enabled.png"/>
-            <Label Content="Shortpad" HorizontalAlignment="Left" Margin="57,16,0,0" VerticalAlignment="Top" FontSize="24" FontWeight="Bold"/>
-            <Label x:Name="VersionLabel" Content="版本：" HorizontalAlignment="Left" Margin="4,65,0,0" VerticalAlignment="Top" FontSize="16"/>
-            <TextBlock x:Name="UpdateHistory" Style="{StaticResource HoverTextBlock}" Text="更新历史" Margin="109,70,0,0" FontSize="16" MouseLeftButtonDown="OpenUpdateHistory">
-                <TextBlock.ToolTip>
-                    <ToolTip Content="点击查看" FontSize="12" Foreground="Black"/>
-                </TextBlock.ToolTip>
-            </TextBlock>
-                </Grid>
+                <GroupBox Header="Shortpad" Style="{StaticResource SettingsCardGroup}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Image Width="48" Height="48" Source="/Resources/Images/States/app_enabled.png"/>
+                            <Label x:Name="VersionLabel" Content="版本：" FontSize="16" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button x:Name="CheckUpdateButton" Content="检查更新" Style="{StaticResource SettingsButton}" Click="CheckUpdate" Margin="0,0,8,0"/>
+                            <Button Content="更新历史" Style="{StaticResource SettingsButton}" Click="OpenUpdateHistory" Margin="0,0,8,0"/>
+                            <CheckBox x:Name="AutomaticUpdate" Content="自动检查更新" VerticalAlignment="Center" Click="AutomaticUpdate_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="UpdateStatus" Style="{StaticResource SettingsCaption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </GroupBox>
             <GroupBox Header="使用情况" Style="{StaticResource SettingsCardGroup}">
                 <StackPanel>
                     <TextBlock Text="总使用时长" Style="{StaticResource SettingsCaption}"/>

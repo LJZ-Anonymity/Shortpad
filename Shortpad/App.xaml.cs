@@ -38,6 +38,7 @@ using Shortpad.Models.Settings;
 using Shortpad.Services.Radial;
 using Shortpad.Platform.Files;
 using Shortpad.Services.Files;
+using Shortpad.Services.Updates;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
 using System.Windows.Interop;
@@ -164,6 +165,7 @@ namespace Shortpad
                 _fileImportPipe = new FileImportPipe(QueueFileImport);
                 _fileImportPipe.Start();
                 if (importPath != null) QueueFileImport(importPath);
+                _ = UpdateService.Current.CheckAsync(automaticCheck: true);
                 AppLog.Info("启动初始化完成");
             }
             catch (Exception ex)

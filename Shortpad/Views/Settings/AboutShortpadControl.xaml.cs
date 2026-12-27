@@ -16,6 +16,8 @@ using System.Windows;
 using System.Windows.Threading;
 using System.Text;
 using System.IO;
+using Shortpad.Services.Updates;
+using Shortpad.Windows.ToolWindows;
 
 namespace Shortpad.Views.Settings
 {
@@ -50,34 +52,38 @@ namespace Shortpad.Views.Settings
             if (weakSettingWindow.TryGetTarget(out var window)) window.NotifyAboutSection(false);
         }
 
-        // 打开更新历史文件（从资源型JSON反序列化）
-        private void OpenUpdateHistory(object sender, MouseButtonEventArgs e)
+        private void OpenUpdateHistory(object sender, RoutedEventArgs e)
         {
-            const string resourceName = "VersionInfo.json"; // 资源文件名
-            Uri resourceUri = new(resourceName, UriKind.Relative); // 资源URI
-            StreamResourceInfo streamInfo = Application.GetResourceStream(resourceUri); // 通过资源URI获取资源流
-            using (StreamReader reader = new(streamInfo.Stream)) // 读取资源流内容
-            {
-                string json = reader.ReadToEnd(); // 读取JSON字符串
-                var versionInfo = JsonSerializer.Deserialize<VersionInfoRoot>(json); // 反序列化为对象
-                StringBuilder sb = new();
-                foreach (var v in versionInfo.Versions) // 遍历所有版本信息，拼接为文本
-                {
-                    sb.AppendLine($"{v.Version}\t{v.ReleaseDate}"); // 版本号和发布日期
-                    var changelogs = v.Changelog.Split('\n'); // 按行分割变更日志
-                    foreach (var log in changelogs)
-                    {
-                        sb.AppendLine(log.Trim('~', '.', '\r')); // 去除前缀符号后写入
-                    }
-                    sb.AppendLine(); // 每个版本之间空一行
-                }
+            var window = new UpdateHistoryWindow { Owner = Window.GetWindow(this) };
+            window.ShowDialog();
+        }
 
-                // 写入临时文件并用记事本打开
-                string tempPath = Path.GetTempPath(); // 获取临时文件夹路径
-                string tempFilePath = Path.Combine(tempPath, "更新历史.txt"); // 构造临时文件路径
-                File.WriteAllText(tempFilePath, sb.ToString()); // 写入临时文件
-                System.Diagnostics.Process.Start("notepad.exe", tempFilePath); // 用记事本打开临时文件
+        private async void CheckUpdate(object sender, RoutedEventArgs e)
+        {
+            CheckUpdateButton.IsEnabled = false;
+            UpdateStatus.Text = "正在检查更新…";
+            try { UpdateStatus.Text = (await UpdateService.Current.CheckAsync()).Message; }
+            finally { CheckUpdateButton.IsEnabled = true; }
+        }
+
+        private void AutomaticUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            if (!UpdateService.Current.SetAutomatic(AutomaticUpdate.IsChecked == true))
+            {
+                AutomaticUpdate.IsChecked = UpdateService.Current.Automatic;
+                UpdateStatus.Text = "无法保存自动检查设置。";
             }
+        }
+
+        private void UpdateStatusChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(() => UpdateStatusChanged(sender, e));
+                return;
+            }
+            if (e.PropertyName == nameof(UpdateService.Result))
+                UpdateStatus.Text = UpdateService.Current.Result?.Message ?? "";
         }
 
         /// <summary>
@@ -361,6 +367,9 @@ namespace Shortpad.Views.Settings
 
         private void AboutShortpadGrid_Loaded(object sender, RoutedEventArgs e)
         {
+            AutomaticUpdate.IsChecked = UpdateService.Current.Automatic;
+            UpdateStatus.Text = UpdateService.Current.Result?.Message ?? "尚未检查更新";
+            UpdateService.Current.PropertyChanged += UpdateStatusChanged;
             _usageLoadedAt = DateTime.Now;
             var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
             _usageAtLoad = (convention?.TotalUsageTime ?? 0) +
@@ -384,6 +393,7 @@ namespace Shortpad.Views.Settings
 
         private void AboutShortpadGrid_Unloaded(object sender, RoutedEventArgs e)
         {
+            UpdateService.Current.PropertyChanged -= UpdateStatusChanged;
             _usageTimer.Stop();
         }
 

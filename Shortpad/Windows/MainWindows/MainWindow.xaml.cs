@@ -22,6 +22,8 @@ using Shortpad.Helpers.UI;
 using Shortpad.Managers;
 using Shortpad.UI.Media;
 using Shortpad.Plugins.Marketplace;
+using Shortpad.Services.Updates;
+using Shortpad.Windows.ToolWindows;
 using System.ComponentModel;
 using System.Windows;
 using System.IO;
@@ -63,6 +65,8 @@ namespace Shortpad.Windows.MainWindows
         public MainWindow()
         {
             InitializeComponent();
+            UpdateService.Current.PropertyChanged += UpdateStateChanged;
+            RefreshUpdateIndicator();
             LayoutUpdated += PanelLayoutUpdated;
             _imageSourceDescriptor = DependencyPropertyDescriptor.FromProperty(
                 System.Windows.Controls.Image.SourceProperty, typeof(System.Windows.Controls.Image));
@@ -70,6 +74,29 @@ namespace Shortpad.Windows.MainWindows
                 OpacityProperty, typeof(System.Windows.Controls.Image));
             _imageSourceDescriptor?.AddValueChanged(BackgroundImage, PanelImageChanged);
             _imageOpacityDescriptor?.AddValueChanged(BackgroundImage, PanelImageChanged);
+        }
+
+        private void UpdateStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(() => UpdateStateChanged(sender, e));
+                return;
+            }
+            if (e.PropertyName == nameof(UpdateService.HasUpdate)) RefreshUpdateIndicator();
+        }
+
+        private void RefreshUpdateIndicator()
+        {
+            var visibility = UpdateService.Current.HasUpdate ? Visibility.Visible : Visibility.Collapsed;
+            UpdateTip.Visibility = visibility;
+            UpdateMenuItem.Visibility = visibility;
+        }
+
+        private void ShowUpdateHistory(object sender, RoutedEventArgs e)
+        {
+            TitlePop.IsOpen = false;
+            new UpdateHistoryWindow { WindowStartupLocation = WindowStartupLocation.CenterScreen }.Show();
         }
 
         private readonly DependencyPropertyDescriptor? _imageSourceDescriptor;
@@ -1010,6 +1037,7 @@ namespace Shortpad.Windows.MainWindows
         {
             if (_isShutdown) return;
             _isShutdown = true;
+            UpdateService.Current.PropertyChanged -= UpdateStateChanged;
 
             LayoutUpdated -= PanelLayoutUpdated;
             _lastPanelLayout = null;
