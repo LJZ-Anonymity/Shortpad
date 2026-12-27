@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#142320">
+  <meta name="theme-color" content="#202124">
   <meta name="description" content="Shortpad 是一个开源桌面快捷操作工具。用面板、轮盘和插件组织日常动作。">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -27,9 +27,21 @@
           <div class="actions"><a class="button primary" href="https://github.com/LJZ-Anonymity/Shortpad/releases"><span aria-hidden="true">↓</span> 查看发布版本</a><a class="button secondary" href="plugins/">浏览插件 <span aria-hidden="true">↗</span></a></div>
           <div class="hero-meta"><span>Windows</span><i></i><span>MIT License</span><i></i><span>.NET 10</span></div>
         </div>
-        <div class="demo" aria-label="Shortpad 轮盘交互示意图" role="img">
-          <div class="demo-top"><span><b></b><b></b><b></b></span><small>SHORTPAD / RADIAL</small><span class="demo-live">●</span></div>
-          <div class="demo-stage"><div class="cross cross-a">+</div><div class="cross cross-b">+</div><div id="wheel"></div><span class="demo-caption">交互示意</span></div>
+        <div class="demo" aria-label="Shortpad 功能展示">
+          <div class="demo-top"><span><b></b><b></b><b></b></span><small>SHORTPAD / PREVIEW</small><span class="demo-live">●</span></div>
+          <div class="demo-tabs" role="group" aria-label="选择展示内容">
+            <button type="button" data-preview="panel" aria-pressed="true">快捷面板</button>
+            <button type="button" data-preview="radial" aria-pressed="false">轮盘</button>
+          </div>
+          <div class="demo-stage">
+            <div class="panel-preview" id="panel-preview" aria-label="快捷面板示意">
+              <div class="panel-header"><strong>桌面动作</strong><span>⚙ &nbsp; ···</span></div>
+              <div class="panel-keys" id="panel-keys"></div>
+              <div class="panel-footer"><span>默认</span><span>⌕ &nbsp; ◇</span></div>
+            </div>
+            <div id="wheel" aria-label="轮盘示意" role="img" hidden></div>
+            <span class="demo-caption">界面示意</span>
+          </div>
         </div>
       </div>
     </section>

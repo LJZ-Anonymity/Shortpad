@@ -65,7 +65,7 @@
 ### 原生矢量图标
 
 - 上表图标来自 Lucide 官方 SVG（[lucide-icons/lucide](https://github.com/lucide-icons/lucide/tree/main/icons)），按官方路径转换为 WPF `Geometry`。
-- 订住按钮保留自绘造型，SVG 位于 `Shortpad.UI/Media/Icons`，由 `PanelPinIcons` 加载。原 PNG 保留作绘制参考，不再打包；旧路径仍可通过 `LegacyIconMap` 解析。应用图标 `app_enabled.png`、`app_disabled.png` 和 WPF 窗口图标 `window_settings.png` 保留位图。
+- 订住按钮保留自绘造型，SVG 位于 `Shortpad.UI/Media/Icons`，由 `PanelPinIcons` 加载。原 PNG 保留作绘制参考，不再打包；旧路径仍可通过 `LegacyIconMap` 解析。应用状态图标和 WPF 窗口图标保留位图。
 - 保留的 Lucide 许可证与 Feather 来源 MIT 许可证如下。
 
 ### 版权声明与许可
@@ -120,12 +120,9 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
 
-## AI 生成图标
+## Shortpad 应用标识
 
-以下图标由 Google Gemini 生成，并经过后期处理。使用前已核对 Gemini 服务条款，相关内容以 Google 的条款为准。
-
-- `app_enabled.png`
-- `app_disabled.png`
+当前应用标识由四枚圆角按键组成，几何图形由项目内的生成脚本绘制。蓝色运行图标和灰色暂停图标分别为 `app_enabled.png`、`app_disabled.png`。图形源文件为 `Shortpad/icon-source.svg`，生成脚本为 `tools/generate-logo.py`。这些图形未使用 Lucide 或 Gemini 图标素材。
 
 ## ToolGood.Words.Pinyin
 
