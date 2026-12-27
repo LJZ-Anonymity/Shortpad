@@ -132,7 +132,7 @@ public sealed class PluginMarketPreview : UserControl
                 content.Children.Add(new TextBlock { Text = entry.Plugin.Description, TextWrapping = TextWrapping.Wrap });
                 card.Child = content;
                 card.Cursor = Cursors.Hand;
-                card.ToolTip = "拖到空白动作格，或右键添加";
+                card.ToolTip = "拖到空白动作格，或右键添加。未安装的插件会自动安装。";
                 var menu = new ContextMenu();
                 var add = new MenuItem { Header = "添加到当前通用面板的首个空位" };
                 add.Click += (_, _) => AddRequested?.Invoke(entry);

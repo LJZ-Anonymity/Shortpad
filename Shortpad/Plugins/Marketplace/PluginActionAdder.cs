@@ -9,7 +9,7 @@ namespace Shortpad.Plugins.Marketplace;
 
 internal static class PluginActionAdder
 {
-    internal static async Task<string> AddAsync(MarketEntry entry, string table, int slot, bool allowInstall)
+    internal static async Task<string> AddAsync(MarketEntry entry, string table, int slot)
     {
         if (!IsValidSlot(table, slot)) return "目标面板或槽位已变更。";
         var db = new ButtonDatabase();
@@ -17,7 +17,6 @@ internal static class PluginActionAdder
         string? path = MarketInstaller.FindInstalled(entry.Plugin.Id);
         if (path is null)
         {
-            if (!allowInstall) return "请先安装插件。";
             await MarketInstaller.InstallAsync(entry, CancellationToken.None);
             path = MarketInstaller.FindInstalled(entry.Plugin.Id);
         }

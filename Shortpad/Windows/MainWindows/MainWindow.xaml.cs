@@ -941,13 +941,7 @@ namespace Shortpad.Windows.MainWindows
             }
             try
             {
-                bool install = MarketInstaller.FindInstalled(entry.Plugin.Id) is null;
-                if (install && MessageBox.Show(owner,
-                    $"添加 {entry.Plugin.Name} 需要先安装版本 {entry.Release.Version}。\n" +
-                    $"作者：{entry.Plugin.Author}\n来源：{entry.Plugin.Repository}\nSHA-256：{entry.Release.Sha256}\n" +
-                    "插件以当前用户权限运行。确认信任并安装？",
-                    "确认安装插件", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-                string result = await PluginActionAdder.AddAsync(entry, table, slot, install);
+                string result = await PluginActionAdder.AddAsync(entry, table, slot);
                 if (result == "已添加插件动作。")
                     UpdateButtonContent(slot, table, notifyChange: false);
                 else
