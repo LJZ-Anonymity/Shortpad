@@ -135,9 +135,9 @@
                             <Image Source="{x:Static icons:LucideIcons.Crosshair}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7,0,0,0" Height="18" Width="18"/>
                         </Grid>
                     </Button>
-                    <Button x:Name="BlacklistAddButton" Content="添加..." Style="{StaticResource SettingsButton}" ToolTip="增加特殊的应用" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="57" Height="27" Click="BlacklistAddButton_Click"/>
-                    <Button x:Name="UnknownProcessButton" Content="无法识别的应用" Style="{StaticResource SettingsButton}" ToolTip="无法识别的应用统一使用unknown-proc.exe表示。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="112" Height="27" Click="UnknownProcessButton_Click"/>
-                    <Button x:Name="AddDirectoryButton" Content="添加目录" Style="{StaticResource SettingsButton}" ToolTip="目录中所有程序都加入黑名单" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="62" Height="27" Click="AddDirectoryButton_Click"/>
+                    <Button x:Name="BlacklistAddButton" Content="添加..." Style="{StaticResource SettingsTextButton}" ToolTip="增加特殊的应用" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Height="27" Click="BlacklistAddButton_Click"/>
+                    <Button x:Name="UnknownProcessButton" Content="无法识别的应用" Style="{StaticResource SettingsTextButton}" ToolTip="无法识别的应用统一使用unknown-proc.exe表示。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Height="27" Click="UnknownProcessButton_Click"/>
+                    <Button x:Name="AddDirectoryButton" Content="添加目录" Style="{StaticResource SettingsTextButton}" ToolTip="目录中所有程序都加入黑名单" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Height="27" Click="AddDirectoryButton_Click"/>
                     </WrapPanel>
                     <Popup x:Name="AddBlacklistAppsPop" PopupAnimation="Fade" PlacementTarget="{Binding ElementName=BlacklistAddButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
                         <Grid>
@@ -163,7 +163,7 @@
                             <ColumnDefinition Width="539*"/>
                             <ColumnDefinition Width="104"/>
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="WhitelistSelectButton" Content="选择窗口" Style="{StaticResource SettingsButton}" Width="103" Height="24" HorizontalContentAlignment="Center" VerticalAlignment="Top" Grid.Column="1" Click="WhitelistSelectButton_Click" HorizontalAlignment="Right"/>
+                        <Button x:Name="WhitelistSelectButton" Content="选择窗口" Style="{StaticResource SettingsTextButton}" Height="24" HorizontalContentAlignment="Center" VerticalAlignment="Top" Grid.Column="1" Click="WhitelistSelectButton_Click" HorizontalAlignment="Right"/>
                         <Popup x:Name="AddWhitelistAppsPop" PopupAnimation="Fade" Width="250" Height="4" PlacementTarget="{Binding ElementName=WhitelistSelectButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
                             <Grid>
                                 <Rectangle Fill="{DynamicResource WindowBackgroundBrush}" Margin="5,7">

@@ -7,6 +7,7 @@ using Shortpad.Helpers.UI;
 using Shortpad.Managers;
 using Shortpad.Models;
 using System.Windows;
+using Shortpad.UI.Converters;
 
 namespace Shortpad.Windows.ToolWindows
 {
@@ -37,6 +38,12 @@ namespace Shortpad.Windows.ToolWindows
                 try
                 {
                     Image.Source = ButtonManager.LoadIconSource(buttonData.ImagePath, 24); // 支持旧 PNG 路径到矢量图标的兼容映射
+                    if (IsLucideIconConverter.IsBuiltIn(Image.Source))
+                    {
+                        ThemedImage.Source = Image.Source;
+                        ThemedImage.Visibility = Visibility.Visible;
+                        Image.Visibility = Visibility.Collapsed;
+                    }
                 }
                 catch
                 {

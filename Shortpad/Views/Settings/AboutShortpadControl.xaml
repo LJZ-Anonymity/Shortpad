@@ -23,38 +23,61 @@
         <Grid x:Name="AboutShortpadButtonGrid" Margin="10,43,8,0" Grid.ColumnSpan="2">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <GroupBox Header="Shortpad" Style="{StaticResource SettingsCardGroup}">
+                <GroupBox Header="应用信息" Style="{StaticResource SettingsCardGroup}">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
                             <Image Width="48" Height="48" Source="/Resources/Images/States/app_enabled.png"/>
-                            <Label x:Name="VersionLabel" Content="版本：" FontSize="16" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                        </StackPanel>
-                        <WrapPanel Margin="0,10,0,0">
-                            <Button x:Name="CheckUpdateButton" Content="检查更新" Style="{StaticResource SettingsButton}" Click="CheckUpdate" Margin="0,0,8,0"/>
-                            <Button Content="更新历史" Style="{StaticResource SettingsButton}" Click="OpenUpdateHistory" Margin="0,0,8,0"/>
-                            <CheckBox x:Name="AutomaticUpdate" Content="自动检查更新" VerticalAlignment="Center" Click="AutomaticUpdate_Click"/>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Shortpad" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="VersionLabel" Text="版本：" Style="{StaticResource SettingsCaption}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button x:Name="CheckUpdateButton" Content="检查更新" Style="{StaticResource SettingsTextButton}" Click="CheckUpdate" Margin="0,0,8,4"/>
+                            <Button Content="更新历史" Style="{StaticResource SettingsTextButton}" Click="OpenUpdateHistory" Margin="0,0,0,4"/>
                         </WrapPanel>
+                        <CheckBox x:Name="AutomaticUpdate" Content="自动检查更新" Click="AutomaticUpdate_Click" Margin="0,8,0,0"/>
                         <TextBlock x:Name="UpdateStatus" Style="{StaticResource SettingsCaption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                     </StackPanel>
                 </GroupBox>
             <GroupBox Header="使用情况" Style="{StaticResource SettingsCardGroup}">
-                <StackPanel>
-                    <TextBlock Text="总使用时长" Style="{StaticResource SettingsCaption}"/>
-                    <TextBlock x:Name="TotalUsageTimeTextBlock" TextWrapping="Wrap" Text="加载中……" Margin="0,3,0,10"/>
-                    <TextBlock Text="本次使用时长" Style="{StaticResource SettingsCaption}"/>
-                    <TextBlock x:Name="CurrentUsingTimeTextBlock" TextWrapping="Wrap" Text="加载中……" Margin="0,3,0,0"/>
-                </StackPanel>
+                <WrapPanel>
+                    <StackPanel MinWidth="120" Margin="0,0,16,4">
+                        <TextBlock Text="总使用时长" Style="{StaticResource SettingsCaption}"/>
+                        <TextBlock x:Name="TotalUsageTimeTextBlock" TextWrapping="Wrap" Text="加载中……" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <StackPanel MinWidth="120" Margin="0,0,0,4">
+                        <TextBlock Text="本次使用时长" Style="{StaticResource SettingsCaption}"/>
+                        <TextBlock x:Name="CurrentUsingTimeTextBlock" TextWrapping="Wrap" Text="加载中……" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </WrapPanel>
             </GroupBox>
             <GroupBox Header="开发团队" Style="{StaticResource SettingsCardGroup}">
                 <Grid>
-                    <Label Content="策划、代码、美术：@Anonymity" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                    <Label Content="美术协助、代码协助：@墨分璃" HorizontalAlignment="Left" Margin="0,28,0,0" VerticalAlignment="Top"/>
-                    <Label Content="测试：@巍巍噻" HorizontalAlignment="Left" Margin="0,56,0,0" VerticalAlignment="Top"/>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="策划、代码、美术" Style="{StaticResource SettingsCaption}" Margin="0,0,12,8"/>
+                    <TextBlock Grid.Column="1" Text="@Anonymity" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="1" Text="美术协助、代码协助" Style="{StaticResource SettingsCaption}" Margin="0,0,12,8"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="@墨分璃" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="2" Text="测试" Style="{StaticResource SettingsCaption}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="@巍巍噻" TextWrapping="Wrap"/>
                 </Grid>
             </GroupBox>
             <GroupBox Header="数据文件夹" Style="{StaticResource SettingsCardGroup}">
                 <StackPanel>
-                    <Button x:Name="ChangeDataFolderButton" Content="更改..." ToolTip="更改应用数据存储路径" HorizontalAlignment="Left" Style="{StaticResource SettingsButton}" VerticalAlignment="Top" Width="60" Click="ChangeDataFolderButton_Click" FontSize="12"/>
+                    <Button x:Name="ChangeDataFolderButton" Content="更改..." ToolTip="更改应用数据存储路径" HorizontalAlignment="Left" Style="{StaticResource SettingsTextButton}" VerticalAlignment="Top" Click="ChangeDataFolderButton_Click" FontSize="12"/>
                     <TextBlock Text="根文件夹" Style="{StaticResource SettingsCaption}"/>
                     <TextBlock x:Name="RootFolderPath" Style="{StaticResource HoverTextBlock}" ToolTip="打开文件夹" FontSize="12" MouseDown="RootFolderPath_MouseDown" TextWrapping="Wrap" Margin="0,3,0,10"/>
                     <TextBlock Text="数据库文件夹" Style="{StaticResource SettingsCaption}"/>
@@ -66,9 +89,9 @@
             <GroupBox Header="备份数据" Style="{StaticResource SettingsCardGroup}">
                 <StackPanel>
                     <WrapPanel>
-                        <Button x:Name="BackupDataButton" Style="{StaticResource SettingsButton}" Content="备份全部数据" VerticalAlignment="Top" Click="BackupDataButton_Click" Width="88" FontSize="12"/>
-                        <Button x:Name="ExportConfigButton" Style="{StaticResource SettingsButton}" Content="导出配置" Margin="8,0,0,0" VerticalAlignment="Top" Click="ExportConfigButton_Click" Width="76" FontSize="12" ToolTip="生成带版本和校验的 .spbackup 配置备份"/>
-                        <Button x:Name="ImportConfigButton" Style="{StaticResource SettingsButton}" Content="导入配置" Margin="8,0,0,0" VerticalAlignment="Top" Click="ImportConfigButton_Click" Width="76" FontSize="12" ToolTip="导入 .spbackup 配置备份，重启 Shortpad 后生效"/>
+                        <Button x:Name="BackupDataButton" Style="{StaticResource SettingsTextButton}" Content="备份全部数据" VerticalAlignment="Top" Click="BackupDataButton_Click" FontSize="12"/>
+                        <Button x:Name="ExportConfigButton" Style="{StaticResource SettingsTextButton}" Content="导出配置" Margin="8,0,0,0" VerticalAlignment="Top" Click="ExportConfigButton_Click" FontSize="12" ToolTip="生成带版本和校验的 .spbackup 配置备份"/>
+                        <Button x:Name="ImportConfigButton" Style="{StaticResource SettingsTextButton}" Content="导入配置" Margin="8,0,0,0" VerticalAlignment="Top" Click="ImportConfigButton_Click" FontSize="12" ToolTip="导入 .spbackup 配置备份，重启 Shortpad 后生效"/>
                     </WrapPanel>
                     <TextBlock Text="备份全部数据复制整个数据目录；导出配置生成可校验、可迁移的备份文件。" Style="{StaticResource SettingsCaption}" Margin="0,8,0,0"/>
                 </StackPanel>
@@ -77,12 +100,12 @@
                 <Grid>
                     <Label Content="大小：" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                     <TextBlock x:Name="TempSize" HorizontalAlignment="Left" Margin="57,5,0,0" Text="计算中..." VerticalAlignment="Top"/>
-                    <Button x:Name="CleanTempDataButton" Content="清理" Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="0,28,0,0" VerticalAlignment="Top" Width="60" Click="CleanTempDataButton_Click" IsEnabled="False" FontSize="12"/>
+                    <Button x:Name="CleanTempDataButton" Content="清理" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Left" Margin="0,28,0,0" VerticalAlignment="Top" Click="CleanTempDataButton_Click" IsEnabled="False" FontSize="12"/>
                 </Grid>
             </GroupBox>
             <GroupBox Header="第三方组件" Style="{StaticResource SettingsCardGroup}">
                 <Grid>
-                    <Button x:Name="ViewOpenSourceButton" Style="{StaticResource SettingsButton}" Content="查看开源组件及许可协议信息" Margin="10,10,0,0" VerticalAlignment="Top" Width="167" Click="ViewOpenSourceButton_Click" FontSize="12" HorizontalAlignment="Left"/>
+                    <Button x:Name="ViewOpenSourceButton" Style="{StaticResource SettingsTextButton}" Content="查看开源组件及许可协议信息" Margin="10,10,0,0" VerticalAlignment="Top" Click="ViewOpenSourceButton_Click" FontSize="12" HorizontalAlignment="Left"/>
                     <TextBlock Text="图标资源" Margin="5,45,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                     <TextBlock x:Name="www_iconfont_cn" ToolTip="点击前往" Style="{StaticResource HoverTextBlock}" Text="www.iconfont.cn" MouseLeftButtonDown="www_iconfont_cn_MouseLeftButtonDown" Margin="10,69,0,0"/>
                     <TextBlock x:Name="fontawesome_com" ToolTip="点击前往" Style="{StaticResource HoverTextBlock}" Margin="10,87,0,0" Text="Font Awesome" MouseLeftButtonDown="fontawesome_com_MouseLeftButtonDown"/>

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using Shortpad.Views.Settings;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -7,6 +8,22 @@ namespace Shortpad.Tests;
 [Collection(WpfCollection.Name)]
 public sealed class ComponentLicensesTests
 {
+    [Fact]
+    public void TemporaryLicenseCopy_UsesAFileNameRatherThanTheResourceUri()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("许可信息"));
+            string path = AboutShortpadControl.WriteLicenseFile(source, directory);
+            Assert.Equal(directory, Path.GetDirectoryName(path));
+            Assert.Equal("许可信息", File.ReadAllText(path));
+            Assert.DoesNotContain(";component", path);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Fact]
     public void EmbeddedLicenseResource_ListsCurrentRuntimeComponents()
     {

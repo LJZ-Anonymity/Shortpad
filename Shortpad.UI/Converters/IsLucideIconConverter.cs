@@ -14,8 +14,10 @@ public sealed class IsLucideIconConverter : IValueConverter
         .Select(property => (ImageSource)property.GetValue(null)!)
         .ToHashSet<ImageSource>(ReferenceEqualityComparer.Instance);
 
+    public static bool IsBuiltIn(ImageSource? image) => image != null && Icons.Contains(image);
+
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is ImageSource image && Icons.Contains(image);
+        value is ImageSource image && IsBuiltIn(image);
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();

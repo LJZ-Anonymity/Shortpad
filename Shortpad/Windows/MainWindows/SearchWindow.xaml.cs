@@ -18,6 +18,8 @@ using System.Diagnostics;
 using Shortpad.Managers;
 using Shortpad.Models;
 using System.Windows;
+using Shortpad.UI.Converters;
+using Shortpad.UI.UserControls;
 
 namespace Shortpad.Windows.MainWindows
 {
@@ -372,7 +374,7 @@ namespace Shortpad.Windows.MainWindows
                 var target = result.Value;
                 var data = target.Action ?? new ButtonData { Title = result.Title };
                 var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.Icon,
-                    target.Application?.Icon == null ? target.Application?.Info : null);
+                    target.Application?.Icon == null ? target.Application?.Info : null, target.Action != null);
                 if (target.Window is { } window)
                 {
                     btn.Tag = window;
@@ -429,12 +431,12 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         /// <param name="data"> 按钮数据 </param>
         private Button CreateSearchResultButton(ButtonData data, string subtitle, ImageSource? icon = null,
-            Shortpad.Models.AppInfo? appInfo = null)
+            Shortpad.Models.AppInfo? appInfo = null, bool isAction = false)
         {
             Grid grid = new();
-            var image = CreateImage(data.ImagePath, icon);
-            if (appInfo != null)
-                image.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding(nameof(Shortpad.Models.AppInfo.Icon))
+            var image = CreateImage(data.ImagePath, icon, isAction);
+            if (appInfo != null && image is Image bitmap)
+                bitmap.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding(nameof(Shortpad.Models.AppInfo.Icon))
                 {
                     Source = appInfo
                 });
@@ -456,7 +458,7 @@ namespace Shortpad.Windows.MainWindows
         /// 创建图像
         /// </summary>
         /// <param name="imagePath"> 图像路径 </param>
-        private Image CreateImage(string imagePath, ImageSource? icon = null)
+        private FrameworkElement CreateImage(string imagePath, ImageSource? icon = null, bool isAction = false)
         {
             ImageSource? source = icon;
             try
@@ -472,6 +474,13 @@ namespace Shortpad.Windows.MainWindows
             {
                 try { source = new BitmapImage(new Uri("pack://application:,,,/Resources/Images/States/app_enabled.png")); }
                 catch { }
+            }
+            if (isAction && IsLucideIconConverter.IsBuiltIn(source))
+            {
+                var themed = new IconImage { Source = source, Margin = new Thickness(10), Height = 32, Width = 32,
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+                themed.SetResourceReference(IconImage.ColorProperty, "ImageBrush");
+                return themed;
             }
             return new Image
             {

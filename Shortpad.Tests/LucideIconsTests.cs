@@ -102,12 +102,15 @@ public sealed class LucideIconsTests
         {
             foreach (var source in new[] { LucideIcons.FilePlay, LucideIcons.Link, LucideIcons.Puzzle, LucideIcons.SquareTerminal })
             {
+                Assert.True(IsLucideIconConverter.IsBuiltIn(source));
                 Assert.True((bool)new IsLucideIconConverter().Convert(source, typeof(bool), null!, System.Globalization.CultureInfo.InvariantCulture));
                 Assert.True(LegacyIconMap.TryGetActionDefaultPath(source, out string path));
                 Assert.True(LegacyIconMap.TryResolve(path, out var restored));
                 Assert.Same(source, restored);
             }
             var bitmap = new BitmapImage();
+            Assert.False(IsLucideIconConverter.IsBuiltIn(new System.Windows.Media.DrawingImage()));
+            Assert.False(IsLucideIconConverter.IsBuiltIn(null));
             Assert.False((bool)new IsLucideIconConverter().Convert(bitmap, typeof(bool), null!, System.Globalization.CultureInfo.InvariantCulture));
             Assert.False(LegacyIconMap.TryGetActionDefaultPath(bitmap, out _));
         });

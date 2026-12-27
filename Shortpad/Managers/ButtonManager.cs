@@ -20,6 +20,8 @@ using Shortpad.Models;
 using WpfAnimatedGif;
 using System.Windows;
 using System.IO;
+using Shortpad.UI.Converters;
+using Shortpad.UI.UserControls;
 
 namespace Shortpad.Managers
 {
@@ -445,13 +447,13 @@ namespace Shortpad.Managers
             try
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Image image = LoadActionIcon(buttonInformation, buttonSize);
+                FrameworkElement image = LoadActionIcon(buttonInformation, buttonSize);
 
                 string ext = Path.GetExtension(buttonInformation.ImagePath ?? "").ToLower();
-                if (ext == ".gif" && !string.IsNullOrEmpty(buttonInformation.ImagePath))
+                if (image is Image gifImage && ext == ".gif" && !string.IsNullOrEmpty(buttonInformation.ImagePath))
                 {
                     var bitmap = new BitmapImage(new Uri(buttonInformation.ImagePath));
-                    WpfAnimatedGif.ImageBehavior.SetAnimatedSource(image, bitmap);
+                    WpfAnimatedGif.ImageBehavior.SetAnimatedSource(gifImage, bitmap);
                 }
 
                 grid.Children.Add(image);
@@ -488,18 +490,20 @@ namespace Shortpad.Managers
         /// <summary>
         /// 加载动作图标
         /// </summary>
-        private Image LoadActionIcon(ButtonData buttonInformation, double buttonSize)
+        private FrameworkElement LoadActionIcon(ButtonData buttonInformation, double buttonSize)
         {
             double imageSize = buttonSize / 2.0;
-            var image = new Image
+            var source = LoadIconSource(buttonInformation.ImagePath, imageSize);
+            FrameworkElement image;
+            if (IsLucideIconConverter.IsBuiltIn(source))
             {
-                Width = imageSize,
-                Height = imageSize,
-                Stretch = Stretch.Uniform,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Source = LoadIconSource(buttonInformation.ImagePath, imageSize)
-            };
+                var themed = new IconImage { Source = source, Width = imageSize, Height = imageSize,
+                    HorizontalAlignment = HorizontalAlignment.Center };
+                themed.SetResourceReference(IconImage.ColorProperty, "ImageBrush");
+                image = themed;
+            }
+            else image = new Image { Width = imageSize, Height = imageSize, Stretch = Stretch.Uniform,
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Source = source };
 
             if (Appearance.ShowActionIconShadow == true)
             {

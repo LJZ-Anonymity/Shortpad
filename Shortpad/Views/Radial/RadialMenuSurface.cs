@@ -1,4 +1,5 @@
 using Shortpad.Services.Radial;
+using Shortpad.UI.Converters;
 using System.Globalization;
 using System.Windows.Media;
 using System.Windows;
@@ -98,7 +99,7 @@ internal sealed class RadialMenuSurface(RadialLayout layout) : FrameworkElement
             if (icon != null)
             {
                 var rect = new Rect(pos.X - iconSize / 2, top, iconSize, iconSize);
-                if (icon is DrawingImage)
+                if (IsLucideIconConverter.IsBuiltIn(icon))
                 {
                     dc.PushOpacityMask(new ImageBrush(icon) { Stretch = Stretch.Uniform });
                     dc.DrawRectangle(foreground, null, rect);

@@ -341,7 +341,7 @@
                                 <Grid VerticalAlignment="Top" HorizontalAlignment="Left">
                                     <Label Content="路径：" FontSize="14" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                                     <TextBox x:Name="BackgroundImagePathTextBox" Style="{StaticResource RoundedTextBox}" HorizontalAlignment="Left" TextAlignment="Right" VerticalAlignment="Center" Width="200" Text="{Binding BackgroundImagePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="BackgroundImagePathTextBox_TextChanged" Margin="57,0,0,0"/>
-                                    <Button x:Name="BackgroundImagePathButton" Content="选择..." Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="272,0,0,0" Width="53" Click="BackgroundImagePathButton_Click"/>
+                                    <Button x:Name="BackgroundImagePathButton" Content="选择..." Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Left" Margin="272,0,0,0" Click="BackgroundImagePathButton_Click"/>
                                     <Popup x:Name="BackgroundImagePathPopup" PopupAnimation="Fade" Width="130" Height="87" PlacementTarget="{Binding ElementName=BackgroundImagePathButton}" AllowsTransparency="True" StaysOpen="False">
                                         <Grid>
                                             <Border Background="{DynamicResource WindowBackgroundBrush}" BorderThickness="0" CornerRadius="3" Margin="3">
@@ -435,8 +435,20 @@
             </Grid>
 
             <!-- 其他 -->
-            <Button x:Name="ResetAppearanceButton" Grid.Column="1" Content="重置" Style="{StaticResource SettingsButton}" ToolTip="还原到配置之前的设置" HorizontalAlignment="Left" Margin="46,49,0,0" VerticalAlignment="Top" Width="122" Click="ResetAppearanceButton_Click"/>
-            <Button x:Name="PresetStyleButton" Grid.Column="1" Content="预置风格..." Foreground="#FF00B3FF" Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="46,20,0,0" VerticalAlignment="Top" Width="122" Click="PresetStyleButton_Click"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="46,20,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <StackPanel>
+                    <Button x:Name="PresetStyleButton" Content="预置风格..." Foreground="#FF00B3FF" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="PresetStyleButton_Click"/>
+                    <Button x:Name="ResetAppearanceButton" Content="重置" Style="{StaticResource SettingsTextButton}" ToolTip="还原到配置之前的设置" Margin="0,0,0,5" Click="ResetAppearanceButton_Click"/>
+                    <Button x:Name="ShareSaveAppearanceButton" Content="分享或保存外观" ToolTip="分享或保存当前的外观" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="ShareSaveAppearanceButton_Click"/>
+                    <Button x:Name="SharedSavedAppearanceButton" Content="已分享或保存的外观" ToolTip="查看已分享或保存的外观" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="SharedSavedAppearanceButton_Click"/>
+                    <Button x:Name="ExportAppearanceButton" Content="已保存的背景" ToolTip="查看图片" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="ExportAppearanceButton_Click"/>
+                    <Button x:Name="ImportAppearanceButton" Content="导入外观" ToolTip="导入外观" Click="ImportAppearanceButton_Click" Style="{StaticResource SettingsTextButton}"/>
+                </StackPanel>
+                <StackPanel Margin="12,3,0,0">
+                    <CheckBox x:Name="EnablePreviewCheckBox" Content="开启预览" ToolTip="查看应用设置后的功能面板外观" FontSize="14" Click="EnablePreviewCheckBox_Click"/>
+                    <TextBlock Text="只加载全局动作，通用动作用于做空白对照" Margin="0,8,0,0" FontSize="11" Foreground="#FFB4B4B4" TextWrapping="Wrap" MaxWidth="210"/>
+                </StackPanel>
+            </StackPanel>
             <Popup x:Name="PresetStylePopup" PopupAnimation="Fade" Width="154" Height="140" PlacementTarget="{Binding ElementName=PresetStyleButton}" AllowsTransparency="True" StaysOpen="False">
                 <Grid>
                     <!-- 阴影 -->
@@ -456,12 +468,6 @@
                     </Border>
                 </Grid>
             </Popup>
-            <Button x:Name="ShareSaveAppearanceButton" Grid.Column="1" Content="分享或保存外观" ToolTip="分享或保存当前的外观" Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="46,78,0,0" VerticalAlignment="Top" Width="122" Click="ShareSaveAppearanceButton_Click"/>
-            <Button x:Name="SharedSavedAppearanceButton" Grid.Column="1" Content="已分享或保存的外观" ToolTip="查看已分享或保存的外观" Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="46,107,0,0" VerticalAlignment="Top" Width="122" Click="SharedSavedAppearanceButton_Click"/>
-            <Button x:Name="ExportAppearanceButton" Grid.Column="1" Content="已保存的背景" ToolTip="查看图片" Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="46,136,0,0" VerticalAlignment="Top" Width="122" Click="ExportAppearanceButton_Click"/>
-            <Button x:Name="ImportAppearanceButton" Content="导入外观" ToolTip="导入外观" Click="ImportAppearanceButton_Click" Grid.Column="1" Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="46,165,0,0" VerticalAlignment="Top" Width="122"/>
-            <CheckBox x:Name="EnablePreviewCheckBox" Grid.Column="1" Content="开启预览" ToolTip="查看应用设置后的功能面板外观" HorizontalAlignment="Left" Margin="173,23,0,0" VerticalAlignment="Top" FontSize="14" Click="EnablePreviewCheckBox_Click" Panel.ZIndex="1"/>
-            <TextBlock Grid.Column="1" Text="只加载全局动作，通用动作用于做空白对照" HorizontalAlignment="Left" Margin="173,54,0,0" VerticalAlignment="Top" FontSize="11" Foreground="#FFB4B4B4" TextWrapping="Wrap" MaxWidth="210"/>
 
             <!-- 预览面板 -->
             <Grid Margin="46,78,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Grid.Column="1">

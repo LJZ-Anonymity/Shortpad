@@ -40,7 +40,7 @@ namespace Shortpad.Views.Settings
             
             settingManager = settingWindow._settingManager; // 创建设置管理器
             weakSettingWindow = new(settingWindow); // 保存设置窗口
-            VersionLabel.Content = $"版本：{VersionHelper.CurrentVersion}"; // 加载版本信息
+            VersionLabel.Text = $"版本：{VersionHelper.CurrentVersion}"; // 加载版本信息
 
             RefreshPathsAndEnsureDirectories(); // 初始化路径与目录
         }
@@ -544,16 +544,31 @@ namespace Shortpad.Views.Settings
         // 查看开源组件与协议
         private void ViewOpenSourceButton_Click(object sender, RoutedEventArgs e)
         {
-            const string resourceName = "/Shortpad;component/ComponentLicenses.txt"; // 资源文件名
-            Uri resourceUri = new(resourceName, UriKind.Relative); // 资源URI
-            StreamResourceInfo streamInfo = Application.GetResourceStream(resourceUri); // 通过资源URI获取资源流
-            using (StreamReader reader = new(streamInfo.Stream)) // 读取资源流内容
+            try
             {
-                string content = reader.ReadToEnd(); // 读取文件内容
-                string tempPath = Path.Combine(Path.GetTempPath(), resourceName); // 构造临时文件路径
-                File.WriteAllText(tempPath, content); // 写入临时文件
-                System.Diagnostics.Process.Start("notepad.exe", tempPath); // 用记事本打开临时文件
+                var resource = Application.GetResourceStream(
+                    new Uri("/Shortpad;component/ComponentLicenses.txt", UriKind.Relative))
+                    ?? throw new FileNotFoundException("找不到组件许可资源。");
+                using var stream = resource.Stream;
+                string tempPath = WriteLicenseFile(stream, Path.GetTempPath());
+                var start = new ProcessStartInfo("notepad.exe") { UseShellExecute = false };
+                start.ArgumentList.Add(tempPath);
+                Process.Start(start);
             }
+            catch (Exception ex)
+            {
+                AppLog.Error("打开组件许可信息失败", ex);
+                new ToastManager().Show("无法打开组件许可信息。", ToastType.Error);
+            }
+        }
+
+        internal static string WriteLicenseFile(Stream stream, string directory)
+        {
+            // WPF resource URIs are not filesystem paths.
+            string path = Path.Combine(directory, $"Shortpad-ComponentLicenses-{Guid.NewGuid():N}.txt");
+            using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            stream.CopyTo(output);
+            return path;
         }
     }
 
