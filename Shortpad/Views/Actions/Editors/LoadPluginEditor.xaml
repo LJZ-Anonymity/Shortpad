@@ -17,10 +17,9 @@
 >
     <Grid>
         <Label Content="插件路径" HorizontalAlignment="Left" Margin="100,15,0,0" VerticalAlignment="Top"/>
-        <TextBox x:Name="LocationTextBox" Style="{StaticResource ResourceKey=AddressTextBox}" HorizontalAlignment="Left" Margin="162,15,0,0" TextWrapping="Wrap" VerticalAlignment="Top" Width="231" SizeChanged="LocationTextBox_SizeChanged" TextChanged="LocationTextBox_TextChanged"/>
-        <Button x:Name="SelectButton" Content="···" Style="{StaticResource Select}" HorizontalAlignment="Left" Margin="393,15,0,0" VerticalAlignment="Top" Width="40" Height="{Binding ActualHeight, ElementName=LocationTextBox}" Click="OpenContextMenu"/>
-        <Popup x:Name="LoadPluginPopup" PopupAnimation="Fade" Width="180" Height="62" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
-            <Grid>
+        <local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Margin="162,15,0,0" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" MenuHeight="62">
+                <local:ActionTargetInput.MenuContent>
+                    <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="3" BorderThickness="0" CornerRadius="3">
                     <Border.Effect>
                         <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="6" RenderingBias="Quality" ShadowDepth="1"/>
@@ -28,7 +27,7 @@
                 </Border>
                 <Border Background="{DynamicResource PopupSurfaceBrush}" CornerRadius="3" Margin="3">
                     <StackPanel>
-                        <Button Name="SelectExtensionButton" Style="{StaticResource MenuButton}" Click="SelectExtensionButton_Click" Margin="0,3,0,0">
+                        <Button Style="{StaticResource MenuButton}" Click="SelectExtensionButton_Click" Margin="0,3,0,0">
                             <Grid>
                                 <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                                 <TextBlock Text="选择插件" TextAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,0" FontSize="13"/>
@@ -43,7 +42,8 @@
                     </StackPanel>
                 </Border>
             </Grid>
-        </Popup>
+                </local:ActionTargetInput.MenuContent>
+            </local:ActionTargetInput>
         <Grid Name="Grid1" Margin="0,45,0,0">
             <TextBlock Name="NameTextBlock" Text="未知" Margin="162,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
             <TextBlock Text="版本：" Margin="121,70,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>

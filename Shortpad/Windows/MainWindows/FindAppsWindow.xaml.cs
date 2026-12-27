@@ -254,13 +254,13 @@ namespace Shortpad.Windows.MainWindows
         {
             var selectedItem = ApplicationsListView.SelectedItem as AppInfo;
             SelectedApp = selectedItem; // 选中的应用
-            SaveButton.IsEnabled = true; // 启用保存按钮
+            if (SaveButton != null) SaveButton.IsEnabled = selectedItem != null;
         }
 
         // 双击选中应用直接保存
         private void SaveApplication(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (ApplicationsListView.Items.Count > 0)
+            if (ApplicationsListView.SelectedItem is AppInfo)
             {
                 SaveApp(sender, e); // 保存程序
             }
@@ -269,6 +269,8 @@ namespace Shortpad.Windows.MainWindows
         // 保存程序
         private void SaveApp(object sender, RoutedEventArgs e)
         {
+            if (ApplicationsListView.SelectedItem is not AppInfo selected) return;
+            SelectedApp = selected;
             ApplicationSelected?.Invoke(this, new ApplicationSelectedEventArgs { SelectedApp = SelectedApp }); // 触发事件，通知其他窗口应用被选中
             this.Close(); // 关闭窗口
         }
@@ -297,8 +299,8 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 同步滚动条数据
-        private void VerticalScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => scrollViewer.ScrollToVerticalOffset(VerticalScrollBar.Value);
-        private void HorizontalScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => scrollViewer.ScrollToHorizontalOffset(HorizontalScrollBar.Value);
+        private void VerticalScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => scrollViewer?.ScrollToVerticalOffset(e.NewValue);
+        private void HorizontalScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => scrollViewer?.ScrollToHorizontalOffset(e.NewValue);
         private void ListViewScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
             if (scrollViewer == null) return;

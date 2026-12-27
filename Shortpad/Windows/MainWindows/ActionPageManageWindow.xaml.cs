@@ -195,6 +195,7 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         private void RefreshCurrentPageButtons()
         {
+            var dataById = ReadButtonSnapshot(type);
             foreach (var item in MainListView.Items)
             {
                 if (item is not Canvas canvas) continue;
@@ -204,7 +205,7 @@ namespace Shortpad.Windows.MainWindows
                 {
                     if (child is not Button button) continue;
                     int buttonId = ControlNameHelper.ParseButtonId(button);
-                    var data = db2.GetButtonDataByID(buttonId, type);
+                    dataById.TryGetValue(buttonId, out var data);
                     buttonManager.RefreshButtonDisplay(button, data, ButtonManager.ManageWindowButtonSize, ButtonManager.ManageWindowTitleMaxWidth);
                     button.Background = isDarkModle
                         ? (data != null ? actionDarkModleButtonBrush : blankButtonBrush)
@@ -541,11 +542,16 @@ namespace Shortpad.Windows.MainWindows
             UpdateUI(); // 更新UI布局
             if (!db2.TableExists(style)) return; // 如果不存在按钮数据表，则返回
             var actionPageData = db3.GetSceneData(style); // 获取动作页数据
+            var dataById = ReadButtonSnapshot(style);
             for (int i = 0; i < actionPageData.SceneCount; i++)
             {
-                MainListView.Items.Add(GenerateCanvas(i, style)); // 生成动作页
+                MainListView.Items.Add(GenerateCanvas(i, style, dataById)); // 生成动作页
             }
         }
+
+        // One database read per refresh, including empty slots and all pages.
+        private Dictionary<int, ButtonData> ReadButtonSnapshot(string table) =>
+            db2.GetButtonDataByTableName(table).ToDictionary(data => data.ButtonID);
 
         // 更新UI布局
         public void UpdateUI()
@@ -581,8 +587,9 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         /// <param name="canvasIndex"> 动作页索引 </param>
         /// <param name="style"> 动作页类型 </param>
-        private Canvas GenerateCanvas(int canvasIndex, string style)
+        private Canvas GenerateCanvas(int canvasIndex, string style, IReadOnlyDictionary<int, ButtonData>? dataById = null)
         {
+            dataById ??= ReadButtonSnapshot(style);
             Canvas dynamicCanvas = GenerateCanva(canvasIndex, style); // 生成画布
             Grid grid = new Grid { Style = (Style)FindResource("ActionPageTitleGrid") };
             dynamicCanvas.Children.Add(grid); // 将网格添加到画布
@@ -618,7 +625,7 @@ namespace Shortpad.Windows.MainWindows
                     BindButtonEvents(button); // 绑定按钮事件
                     uniformGrid.Children.Add(button); // 将按钮添加到画布
 
-                    var data = db2.GetButtonDataByID(buttonId, type); // 获取按钮数据
+                    dataById.TryGetValue(buttonId, out var data);
                     buttonManager.RefreshButtonDisplay(button, data, ButtonManager.ManageWindowButtonSize, ButtonManager.ManageWindowTitleMaxWidth);
 
                     button.Background = isDarkModle

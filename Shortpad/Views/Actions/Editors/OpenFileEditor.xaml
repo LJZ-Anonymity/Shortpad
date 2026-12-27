@@ -1,6 +1,5 @@
 <UserControl
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-    xmlns:conv="clr-namespace:Shortpad.UI.Converters;assembly=Shortpad.UI"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
     xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,18 +15,11 @@
     Unloaded="OpenFile_Unloaded"
     Loaded="OpenFile_Loaded"
 >
-    <UserControl.Resources>
-        <conv:SearchHintVisibilityConverter x:Key="SearchHintVisibilityConverter"/>
-    </UserControl.Resources>
-
     <Grid>
         <Label Content="路径/命令" Margin="93,15,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="63"/>
         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="161,16,0,0" Width="272">
-            <Grid>
-                <Label IsHitTestVisible="False" Content="可以用英文分号隔开不同路径来添加多个文件" Foreground="DarkGray" Visibility="{Binding Text, Converter={StaticResource SearchHintVisibilityConverter}, ElementName=LocationTextBox}" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="11" Panel.ZIndex="1"/>
-                <TextBox x:Name="LocationTextBox" Style="{StaticResource AddressTextBox}" Width="232" TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Top" TextChanged="LocationTextBox_TextChanged" SizeChanged="LocationTextBox_SizeChanged"/>
-                <Button Style="{StaticResource Select}" x:Name="SelectButton" Content="选择..." HorizontalAlignment="Left" Margin="232,0,0,0" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=LocationTextBox}" Width="40" Click="OpenContextMenu"/>
-                <Popup x:Name="OpenFilePopup" PopupAnimation="Fade" Width="180" Height="137" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
+            <local:ActionTargetInput x:Name="TargetInput" InputWidth="232" ButtonText="选择..." Hint="可以用英文分号隔开不同路径来添加多个文件" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" MenuHeight="137">
+                <local:ActionTargetInput.MenuContent>
                     <Grid>
                         <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
                             <Border.Effect>
@@ -69,8 +61,8 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-                </Popup>
-            </Grid>
+                </local:ActionTargetInput.MenuContent>
+            </local:ActionTargetInput>
             <Button x:Name="ConvertLnkButton" Content="转换为直接打开目标程序" Style="{StaticResource WhiteButton}" Width="166" Margin="0,5,0,0" Visibility="Collapsed" Click="ConvertLnkButton_Click" HorizontalAlignment="Left"/>
         </StackPanel>
         <Grid x:Name="Grid1" Margin="93,52,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">

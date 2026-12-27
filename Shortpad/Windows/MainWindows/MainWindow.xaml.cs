@@ -46,6 +46,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly CancellationTokenSource cancellationTokenSource = new(); // 取消后台任务的令牌源
         private Shortpad.Models.Settings.Appearance? _latestAppearance;
         private readonly ConditionalWeakTable<Button, ActionSlotViewModel> SlotByButton = new();
+        private readonly Dictionary<ActionSlotViewModel, Button> _buttonsBySlot = new();
         public readonly ButtonManager buttonManager = new();
         private readonly IconManager iconManager = new();
         private readonly HashSet<string> _dirty = new();
@@ -72,6 +73,23 @@ namespace Shortpad.Windows.MainWindows
         private readonly DependencyPropertyDescriptor? _imageSourceDescriptor;
         private readonly DependencyPropertyDescriptor? _imageOpacityDescriptor;
 
+        // LayoutUpdated also fires for unrelated descendants. These three visuals are
+        // siblings in MainGrid, so their local offsets, sizes and transforms are
+        // sufficient to detect changes before computing the relative transforms.
+        internal readonly record struct VisualLayout(DependencyObject? Parent, Vector Offset, Size Size, Matrix Transform)
+        {
+            internal static VisualLayout Capture(Visual visual, Size size) => new(
+                VisualTreeHelper.GetParent(visual), VisualTreeHelper.GetOffset(visual), size,
+                VisualTreeHelper.GetTransform(visual)?.Value ?? Matrix.Identity);
+        }
+
+        private readonly record struct PanelLayoutState(ImageSource Source, double Opacity, double ButtonSize,
+            string GlobalTable, int GlobalRows, int GlobalPages, string CommonTable, int CommonRows, int CommonPages,
+            VisualLayout Image, VisualLayout Global, VisualLayout Common);
+
+        private PanelLayoutState? _lastPanelLayout;
+        private PanelImageFileVersion? _backgroundFileVersion;
+
         private void PanelImageChanged(object? sender, EventArgs e) => UpdatePanelBackground();
         private void PanelLayoutUpdated(object? sender, EventArgs e) => UpdatePanelBackground();
 
@@ -81,22 +99,32 @@ namespace Shortpad.Windows.MainWindows
                 BackgroundImage.ActualWidth <= 0 || BackgroundImage.ActualHeight <= 0 ||
                 ViewModel is not { } vm)
             {
+                _lastPanelLayout = null;
                 PanelBackground.Current.Publish(null);
                 return;
             }
             try
             {
+                var layout = new PanelLayoutState(BackgroundImage.Source, BackgroundImage.Opacity, vm.ButtonSize,
+                    vm.Global.Table, vm.Global.Rows, vm.Global.PageCount, vm.Common.Table, vm.Common.Rows, vm.Common.PageCount,
+                    VisualLayout.Capture(BackgroundImage, BackgroundImage.RenderSize),
+                    VisualLayout.Capture(GlobalGrid, GlobalGrid.RenderSize),
+                    VisualLayout.Capture(CommonGrid, CommonGrid.RenderSize));
+                if (_lastPanelLayout == layout) return;
+
                 Rect Bounds(FrameworkElement element) => element.TransformToVisual(BackgroundImage)
                     .TransformBounds(new Rect(element.RenderSize));
                 var snapshot = new PanelBackgroundSnapshot(BackgroundImage.Source, BackgroundImage.Opacity,
                     new Rect(BackgroundImage.RenderSize), vm.ButtonSize,
                     new PanelRegion(vm.Global.Table, vm.Global.Rows, vm.Global.PageCount, Bounds(GlobalGrid)),
                     new PanelRegion(vm.Common.Table, vm.Common.Rows, vm.Common.PageCount, Bounds(CommonGrid)));
+                _lastPanelLayout = layout;
                 PanelBackground.Current.Publish(snapshot);
             }
             catch (InvalidOperationException)
             {
                 // The visual may be detached while the window is closing.
+                _lastPanelLayout = null;
                 PanelBackground.Current.Publish(null);
             }
         }
@@ -114,7 +142,7 @@ namespace Shortpad.Windows.MainWindows
             isInitialized = true;
 
             var vm = CreateViewModel();
-            iconManager.SetImageWithGifSupport(BackgroundImage, vm.BackgroundImagePath);
+            ApplyPanelBackground(vm.BackgroundImagePath);
             InitializePageGrids(vm);
         }
 
@@ -125,12 +153,29 @@ namespace Shortpad.Windows.MainWindows
 
             var vm = CreateViewModel();
             string style = vm.ResolveCommonTable(AppStateManager.CommonState);
-            var bgTask = iconManager.LoadBackgroundAsync(vm.BackgroundImagePath);
+            string backgroundPath = vm.BackgroundImagePath;
+            var backgroundVersion = PanelImageFileVersion.Read(backgroundPath);
+            var bgTask = iconManager.LoadBackgroundAsync(backgroundPath);
             await Task.WhenAll(ButtonManager.PrewarmAsync(style, vm.ButtonSize), bgTask);
             if (_isShutdown) return;
 
-            iconManager.ApplyBackground(BackgroundImage, await bgTask, vm.BackgroundImagePath);
+            iconManager.ApplyBackground(BackgroundImage, await bgTask, backgroundPath);
+            _backgroundFileVersion = backgroundVersion;
+            if (_isSilentlyHidden) PanelAnimationPlayback.SetPlaying(BackgroundImage, false);
             InitializePageGrids(vm, style);
+        }
+
+        private void ApplyPanelBackground(string path)
+        {
+            var version = PanelImageFileVersion.Read(path);
+            if (version.HasValue && _backgroundFileVersion == version) return;
+            try
+            {
+                iconManager.SetImageWithGifSupport(BackgroundImage, path, reload: true);
+                _backgroundFileVersion = version;
+                if (_isSilentlyHidden) PanelAnimationPlayback.SetPlaying(BackgroundImage, false);
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Panel background: {ex.Message}"); }
         }
 
         private MainWindowViewModel CreateViewModel()
@@ -146,6 +191,7 @@ namespace Shortpad.Windows.MainWindows
             if (_isShutdown || IsVisible) return;
 
             _isSilentlyHidden = true;
+            SetPanelAnimationsPlaying(false);
             bool oldShowActivated = ShowActivated;
             ShowActivated = false; // 不抢焦点
             Opacity = 0;
@@ -392,7 +438,7 @@ namespace Shortpad.Windows.MainWindows
                 else vm.ReloadAppearance(AppStateManager.IsDarkMode);
 
                 buttonManager.InvalidateAppearance();
-                try { iconManager.SetImageWithGifSupport(BackgroundImage, vm.BackgroundImagePath); } catch { }
+                ApplyPanelBackground(vm.BackgroundImagePath);
             }
 
             if (ConsumeDirty("conventions"))
@@ -482,14 +528,8 @@ namespace Shortpad.Windows.MainWindows
             _isSilentlyHidden = true;
             Opacity = 0;
             IsHitTestVisible = false;
+            SetPanelAnimationsPlaying(false);
             HandleAutoReturn(); // 处理自动返回
-
-            try
-            {
-                var controller = WpfAnimatedGif.ImageBehavior.GetAnimationController(BackgroundImage);
-                controller?.Pause();
-            }
-            catch { }
         }
 
         /// <summary>
@@ -508,16 +548,33 @@ namespace Shortpad.Windows.MainWindows
             _isSilentlyHidden = false;
 
             RefreshOnShow(AppStateManager.CommonState ?? DEFAULT_STYLE);
+            SetPanelAnimationsPlaying(true);
 
             Opacity = 1;
             IsHitTestVisible = true;
+        }
 
-            try
-            {
-                var controller = WpfAnimatedGif.ImageBehavior.GetAnimationController(BackgroundImage);
-                controller?.Play();
-            }
-            catch { }
+        private static void SetButtonAnimationPlaying(Button button, bool playing)
+        {
+            if (button.Content is not Grid grid) return;
+            foreach (var image in grid.Children.OfType<Image>())
+                if (WpfAnimatedGif.ImageBehavior.GetAnimatedSource(image) != null)
+                    PanelAnimationPlayback.SetPlaying(image, playing);
+        }
+
+        private void SetPanelAnimationsPlaying(bool playing)
+        {
+            PanelAnimationPlayback.SetPlaying(BackgroundImage, playing);
+            foreach (var button in _buttonsBySlot.Values)
+                SetButtonAnimationPlaying(button, playing);
+        }
+
+        private void RefreshSlotButton(Button button, ActionSlotViewModel slot, double buttonSize)
+        {
+            buttonManager.RefreshButtonDisplay(button, slot.Data, buttonSize);
+            // Pages can be refreshed while the panel is hidden. Newly created GIFs
+            // must inherit the hidden state before their Loaded event starts playback.
+            if (_isSilentlyHidden) SetButtonAnimationPlaying(button, false);
         }
 
         // 添加关闭标志防止报错
@@ -662,19 +719,41 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         private void ActionSlot_Loaded(object sender, RoutedEventArgs e)
         {
-            if (sender is not Button button || button.DataContext is not ActionSlotViewModel slot) return;
-            if (ViewModel is not { } vm) return;
+            if (sender is Button button) AttachSlot(button);
+        }
 
-            // Loaded 在容器复用/重新挂载时可能对同一按钮重复触发，
-            // ConditionalWeakTable.Add 遇到已存在的键会抛异常，这里必须用可覆盖的写法，
-            // 并同步最新的格位对象（翻页后同一按钮会指向新的格位）。
-            SlotByButton.AddOrUpdate(button, slot);
-            buttonManager.RefreshButtonDisplay(button, slot.Data, vm.ButtonSize);
+        private void ActionSlot_Unloaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button) DetachSlot(button);
+        }
 
-            // 容器被复用时 Loaded 只触发一次，翻页改的是格位对象的 Data。
-            // 这里订阅变化，换页后主动刷新内容，否则格位仍显示上一页。
+        private void ActionSlot_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (sender is not Button button) return;
+            DetachSlot(button);
+            if (button.IsLoaded) AttachSlot(button);
+        }
+
+        private void AttachSlot(Button button)
+        {
+            DetachSlot(button);
+            if (_isShutdown || button.DataContext is not ActionSlotViewModel slot || ViewModel is not { } vm) return;
+            SlotByButton.Add(button, slot);
+            _buttonsBySlot[slot] = button;
             slot.PropertyChanged -= OnSlotPropertyChanged;
             slot.PropertyChanged += OnSlotPropertyChanged;
+            RefreshSlotButton(button, slot, vm.ButtonSize);
+        }
+
+        private void DetachSlot(Button button)
+        {
+            if (!SlotByButton.TryGetValue(button, out var slot)) return;
+            SlotByButton.Remove(button);
+            if (_buttonsBySlot.TryGetValue(slot, out var owner) && ReferenceEquals(owner, button))
+            {
+                _buttonsBySlot.Remove(slot);
+                slot.PropertyChanged -= OnSlotPropertyChanged;
+            }
         }
 
         private void OnSlotPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -682,12 +761,8 @@ namespace Shortpad.Windows.MainWindows
             if (e.PropertyName != nameof(ActionSlotViewModel.Data)) return;
             if (sender is not ActionSlotViewModel slot || ViewModel is not { } vm) return;
 
-            foreach (var pair in SlotByButton)
-            {
-                if (!ReferenceEquals(pair.Value, slot)) continue;
-                buttonManager.RefreshButtonDisplay(pair.Key, slot.Data, vm.ButtonSize);
-                break;
-            }
+            if (_buttonsBySlot.TryGetValue(slot, out var button))
+                RefreshSlotButton(button, slot, vm.ButtonSize);
         }
 
         // 锁定通用动作页
@@ -733,34 +808,9 @@ namespace Shortpad.Windows.MainWindows
         {
             if (ViewModel is not { } vm) return;
             var region = tableName == GLOBAL_STYLE ? vm.Global : vm.Common;
-            if (region.Table == tableName && region.RefreshSlot(buttonID) is { } slot)
-            {
-                var panel = region.IsGlobal ? GlobalGrid : CommonGrid;
-                var button = FindButtonBySlot(panel, slot);
-                if (button != null) buttonManager.RefreshButtonDisplay(button, slot.Data, vm.ButtonSize);
-            }
+            // RefreshSlot raises Data changes for the visible slot, which refreshes its button.
+            if (region.Table == tableName) region.RefreshSlot(buttonID);
             if (notifyChange) NotifyActionPageChanged(tableName);
-        }
-
-        /// <summary>
-        /// 在绑定生成的格位中找到对应的按钮
-        /// </summary>
-        private Button? FindButtonBySlot(ItemsControl panel, ActionSlotViewModel slot)
-        {
-            if (panel.ItemContainerGenerator.ContainerFromItem(slot) is not ContentPresenter presenter) return null;
-            return FindVisualChild<Button>(presenter);
-        }
-
-        private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            {
-                var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is T match) return match;
-                var nested = FindVisualChild<T>(child);
-                if (nested != null) return nested;
-            }
-            return null;
         }
 
         // 拖拽动作按钮到上面删除动作
@@ -947,6 +997,8 @@ namespace Shortpad.Windows.MainWindows
             _isShutdown = true;
 
             LayoutUpdated -= PanelLayoutUpdated;
+            _lastPanelLayout = null;
+            _backgroundFileVersion = null;
             _imageSourceDescriptor?.RemoveValueChanged(BackgroundImage, PanelImageChanged);
             _imageOpacityDescriptor?.RemoveValueChanged(BackgroundImage, PanelImageChanged);
             PanelBackground.Current.Publish(null);
@@ -962,8 +1014,9 @@ namespace Shortpad.Windows.MainWindows
         // 清理所有动态添加的事件处理器
         private void CleanUpEventHandlers()
         {
-            // 分页圆点与格位按钮的事件由 XAML 模板声明，随控件销毁自动释放，
-            // 这里只清空绑定集合，避免残留对 ViewModel 的引用。
+            foreach (var slot in _buttonsBySlot.Keys)
+                slot.PropertyChanged -= OnSlotPropertyChanged;
+            _buttonsBySlot.Clear();
             SlotByButton.Clear();
         }
 

@@ -5,7 +5,6 @@ using Shortpad.Windows.MainWindows;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
-using Shortpad.Database.Core;
 using File = System.IO.File;
 using System.Windows.Media;
 using IWshRuntimeLibrary;
@@ -26,16 +25,14 @@ namespace Shortpad.Views.Actions.Editors
         #region 字段
 
         private Shortpad.Windows.AddWindows.AddActionWindow _addWindow; // AddWindow 的引用
-        private readonly ButtonManager _buttonManager = new(); // 按钮管理器
         private readonly IconManager _iconManager = new(); // 图标管理器接口
         private bool _wasConvertLnkButtonVisible = false; // 转换lnk按钮之前的可见性状态
         public FindAppsWindow findAppsWindow; // FindAppsWindow 的引用
-        private ButtonDatabase _buttonDb = new(); // 按钮数据库
         private bool isLoading = true; // 是否正在加载
 
         #region IActionEditor
         public ActionType GetActionType() => DetermineActionType();
-        public string GetLocation() => LocationTextBox.Text;
+        public string GetLocation() => TargetInput.Text;
         public string GetData1() => (RunasAdministrator.IsChecked == true).ToString();
         public string GetData2() => (TryToOpenExitingWindow.IsChecked == true).ToString();
         public string GetData3() => (WindowStateComboBox.SelectedIndex != -1
@@ -64,12 +61,6 @@ namespace Shortpad.Views.Actions.Editors
             UpdateConvertLnkButtonVisibility(); // 加载后重新计算布局，确保转换按钮留出空间
         }
 
-        // 打开菜单
-        private void OpenContextMenu(object sender, RoutedEventArgs e)
-        {
-            OpenFilePopup.IsOpen = true; // 打开弹出菜单
-        }
-
         // 选择本地应用
         private void ChooseApplications(object sender, RoutedEventArgs e)
         {
@@ -96,7 +87,7 @@ namespace Shortpad.Views.Actions.Editors
         private void UpdateUIWithAppInfo(AppInfo appInfo)
         {
             _addWindow.TitleTextBox.Text = appInfo.Name; // 设置标题
-            LocationTextBox.Text = appInfo.Location; // 设置地址
+            TargetInput.Text = appInfo.Location; // 设置地址
             if (appInfo.Icon != null)
             {
                 _addWindow.ButtonImage.Source = appInfo.Icon; // 设置图标
@@ -127,13 +118,13 @@ namespace Shortpad.Views.Actions.Editors
         /// <param name="fileName">文件名</param>
         private void UpdateUIWithFileInfo(string filePath, string fileName)
         {
-            LocationTextBox.Text = filePath; // 设置地址
+            TargetInput.Text = filePath; // 设置地址
             if(string.IsNullOrEmpty(_addWindow.TitleTextBox.Text)) // 如果标题为空
             {
                 _addWindow.TitleTextBox.Text = fileName; // 设置标题
                 _addWindow.ButtonTitle.Text = fileName; // 设置按钮标题
             }
-            _buttonManager.AutoEllipsisTextBlock(_addWindow.ButtonTitle, 70); // 自动省略文本
+            _addWindow.FitPreviewTitle();
             SetIconFromPath(filePath); // 设置图标
         }
 
@@ -153,7 +144,7 @@ namespace Shortpad.Views.Actions.Editors
         /// <param name="folderPath">文件夹路径</param> 
         private void ProcessSelectedFolder(string folderPath)
         {
-            LocationTextBox.Text = folderPath; // 设置地址
+            TargetInput.Text = folderPath; // 设置地址
             _addWindow.TitleTextBox.Text = Path.GetFileName(folderPath); // 设置标题
             SetIconFromPath(folderPath); // 设置图标
         }
@@ -166,7 +157,7 @@ namespace Shortpad.Views.Actions.Editors
             string clipboardText = System.Windows.Clipboard.GetText(); // 获取剪贴板文本
             string processedLocation = ButtonManager.ProcessLocation(clipboardText); // 处理地址
             ProcessLocationFromClipboard(processedLocation); // 处理剪贴板中的地址
-            OpenFilePopup.IsOpen = false; // 关闭弹出菜单
+            TargetInput.IsMenuOpen = false; // 关闭弹出菜单
         }
 
         /// <summary>
@@ -174,8 +165,8 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private void ReGetFileIcon(object sender, RoutedEventArgs e)
         {
-            SetIconFromPath(LocationTextBox.Text); // 设置图标
-            OpenFilePopup.IsOpen = false; // 关闭弹出菜单
+            SetIconFromPath(TargetInput.Text); // 设置图标
+            TargetInput.IsMenuOpen = false; // 关闭弹出菜单
         }
 
         /// <summary>
@@ -184,7 +175,7 @@ namespace Shortpad.Views.Actions.Editors
         /// <param name="location">地址</param>
         private void ProcessLocationFromClipboard(string location)
         {
-            LocationTextBox.Text = location; // 设置地址
+            TargetInput.Text = location; // 设置地址
             SetIconFromPath(location); // 设置图标
             if (string.IsNullOrWhiteSpace(_addWindow.TitleTextBox.Text))
                 _addWindow.TitleTextBox.Text = Directory.Exists(location)
@@ -195,7 +186,7 @@ namespace Shortpad.Views.Actions.Editors
         // 如果地址栏不为空，则启用保存按钮
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _addWindow.UpdateSaveAvailability(ActionType.OpenFile, LocationTextBox.Text);
+            _addWindow.UpdateSaveAvailability(ActionType.OpenFile, TargetInput.Text);
             UpdateConvertLnkButtonVisibility();
         }
 
@@ -231,7 +222,7 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private void ConvertLnkButton_Click(object sender, RoutedEventArgs e)
         {
-            string lnkPath = LocationTextBox.Text?.Trim();
+            string lnkPath = TargetInput.Text?.Trim();
             if (string.IsNullOrWhiteSpace(lnkPath))
                 return;
 
@@ -242,7 +233,7 @@ namespace Shortpad.Views.Actions.Editors
                 if (IsUriProtocol(targetPath))
                 {
                     // 如果目标是 URI 协议，直接拼接参数
-                    LocationTextBox.Text = string.IsNullOrWhiteSpace(arguments)
+                    TargetInput.Text = string.IsNullOrWhiteSpace(arguments)
                         ? targetPath
                         : $"{targetPath} {arguments.Trim()}";
                 }
@@ -254,7 +245,7 @@ namespace Shortpad.Views.Actions.Editors
                         : targetPath;
 
                     // 拼接启动参数
-                    LocationTextBox.Text = string.IsNullOrWhiteSpace(arguments)
+                    TargetInput.Text = string.IsNullOrWhiteSpace(arguments)
                         ? quotedTarget
                         : $"{quotedTarget} {arguments.Trim()}";
                 }
@@ -265,7 +256,7 @@ namespace Shortpad.Views.Actions.Editors
             string url = GetInternetShortcutUrl(lnkPath);
             if (!string.IsNullOrEmpty(url))
             {
-                LocationTextBox.Text = url;
+                TargetInput.Text = url;
                 return;
             }
 
@@ -273,7 +264,7 @@ namespace Shortpad.Views.Actions.Editors
             string uriCommand = GetLnkUriCommand(lnkPath);
             if (!string.IsNullOrEmpty(uriCommand))
             {
-                LocationTextBox.Text = uriCommand;
+                TargetInput.Text = uriCommand;
                 return;
             }
 
@@ -340,8 +331,8 @@ namespace Shortpad.Views.Actions.Editors
         // 编辑动作 加载动作信息
         private void LoadButtonInformation()
         {
-            ButtonData buttonData = _buttonDb.GetButtonDataByID(_addWindow.ButtonID, _addWindow.TableName); // 获取按钮数据
-            if (buttonData.ActionType == null || !LoadButtonInfoActionTypes.Contains(buttonData.ActionType.Value)) return;
+            var buttonData = _addWindow.InitialActionData;
+            if (buttonData?.ActionType == null || !LoadButtonInfoActionTypes.Contains(buttonData.ActionType.Value)) return;
             SetButtonTitleAndLocation(buttonData); // 设置标题和地址
             SetButtonImageSafe(buttonData.ImagePath); // 设置图标
             SetOtherOptions(buttonData); // 设置其他选项
@@ -369,7 +360,7 @@ namespace Shortpad.Views.Actions.Editors
                 _addWindow.ButtonTitle.Text = buttonData.Title; // 设置按钮标题
             }
             _addWindow.TitleTextBox.Text = buttonData.Title; // 设置标题
-            LocationTextBox.Text = buttonData.Location; // 设置地址
+            TargetInput.Text = buttonData.Location; // 设置地址
         }
 
         /// <summary>
@@ -431,7 +422,7 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private ActionType DetermineActionType()
         {
-            string location = LocationTextBox.Text?.Trim() ?? string.Empty;
+            string location = TargetInput.Text?.Trim() ?? string.Empty;
 
             // 0. URI 协议命令优先：weixin://、steam://、ms-settings:// 等
             if (IsUriProtocol(location))
@@ -502,7 +493,7 @@ namespace Shortpad.Views.Actions.Editors
             }
 
             // 重置UI控件状态
-            LocationTextBox.Text = "";
+            TargetInput.Text = "";
             WindowStateComboBox.SelectedIndex = -1;
             RunasAdministrator.IsChecked = false;
             TryToOpenExitingWindow.IsChecked = false;
@@ -510,7 +501,6 @@ namespace Shortpad.Views.Actions.Editors
 
             // 清空引用
             _addWindow = null;
-            _buttonDb = null;
         }
 
         /// <summary>
@@ -518,7 +508,7 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private void UpdateConvertLnkButtonVisibility()
         {
-            string text = LocationTextBox.Text?.Trim();
+            string text = TargetInput.Text?.Trim();
             bool shouldBeVisible = false;
             if (!string.IsNullOrWhiteSpace(text))
             {

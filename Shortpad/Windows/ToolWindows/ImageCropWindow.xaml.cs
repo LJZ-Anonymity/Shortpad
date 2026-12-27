@@ -25,6 +25,8 @@ namespace Shortpad.Windows.ToolWindows
 
         // ================== 图片与裁剪相关 ==================
         private BitmapSource _originalBitmapSource; // 原始图片源。
+        private readonly RectangleGeometry _maskBounds = new();
+        private readonly RectangleGeometry _maskHole = new();
         private double BorderHeight;// 裁剪框高度。
         private double aspectRatio; // 裁剪框宽高比。
         private double BorderWidth; // 裁剪框宽度。
@@ -68,6 +70,8 @@ namespace Shortpad.Windows.ToolWindows
         public ImageCropWindow(string filePath, double aspectRatio, CornerRadius cornerRadius)
         {
             InitializeComponent();
+            var maskGeometry = new CombinedGeometry(GeometryCombineMode.Exclude, _maskBounds, _maskHole);
+            MaskRect.OpacityMask = new DrawingBrush(new GeometryDrawing(Brushes.White, null, maskGeometry));
             this.aspectRatio = aspectRatio;
             CropBorder.CornerRadius = cornerRadius;
             CropBorder.Width = 200;
@@ -111,26 +115,43 @@ namespace Shortpad.Windows.ToolWindows
         // 监听键盘方向键，微调裁剪框位置
         private void ImageCropWindow_KeyDown(object sender, KeyEventArgs e)
         {
+            if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or
+                System.Windows.Controls.Primitives.RangeBase or ComboBox) return;
             double left = Canvas.GetLeft(CropBorder);
             double top = Canvas.GetTop(CropBorder);
             switch (e.Key)
             {
                 case Key.Up:
-                    Canvas.SetTop(CropBorder, top - 1);
+                    top--;
                     break;
                 case Key.Down:
-                    Canvas.SetTop(CropBorder, top + 1);
+                    top++;
                     break;
                 case Key.Left:
-                    Canvas.SetLeft(CropBorder, left - 1);
+                    left--;
                     break;
                 case Key.Right:
-                    Canvas.SetLeft(CropBorder, left + 1);
+                    left++;
                     break;
                 default:
                     return;
             }
-            UpdateMask(); // 移动后刷新遮罩
+            MoveCropBorder(new Point(left, top));
+            e.Handled = true;
+        }
+
+        internal static Point ClampCropPosition(Point position, Rect bounds, Size cropSize) => new(
+            Math.Clamp(position.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - cropSize.Width)),
+            Math.Clamp(position.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - cropSize.Height)));
+
+        private void MoveCropBorder(Point position)
+        {
+            var bounds = new Rect(Canvas.GetLeft(ImageGrid), Canvas.GetTop(ImageGrid), ImageGrid.ActualWidth, ImageGrid.ActualHeight);
+            var clamped = ClampCropPosition(position, bounds, new Size(CropBorder.Width, CropBorder.Height));
+            if (Canvas.GetLeft(CropBorder) == clamped.X && Canvas.GetTop(CropBorder) == clamped.Y) return;
+            Canvas.SetLeft(CropBorder, clamped.X);
+            Canvas.SetTop(CropBorder, clamped.Y);
+            UpdateMask();
         }
 
         private void CropBorder_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -157,25 +178,11 @@ namespace Shortpad.Windows.ToolWindows
             // 计算CropBorder在Grid内的相对位置
             double left = borderLeft - gridLeft;
             double top = borderTop - gridTop;
-            double width = CropBorder.ActualWidth;
-            double height = CropBorder.ActualHeight;
-
-            // 整个Grid的区域
-            var gridRect = new RectangleGeometry(new Rect(0, 0, ImageGrid.ActualWidth, ImageGrid.ActualHeight));
-            // 镂空区域
-            var holeRect = new RectangleGeometry(new Rect(left, top, width, height), CropBorder.CornerRadius.TopLeft, CropBorder.CornerRadius.TopLeft);
-
-            // 合成：大矩形减去小矩形
-            var combined = new CombinedGeometry(GeometryCombineMode.Exclude, gridRect, holeRect);
-
-            // 用DrawingBrush实现镂空
-            var drawing = new GeometryDrawing
-            {
-                Geometry = combined,
-                Brush = Brushes.White // OpacityMask的白色部分为不透明，黑色为透明
-            };
-            var brush = new DrawingBrush(drawing);
-            MaskRect.OpacityMask = brush;
+            // Width and Height reflect the latest resize before the next layout pass.
+            _maskBounds.Rect = new Rect(0, 0, ImageGrid.ActualWidth, ImageGrid.ActualHeight);
+            _maskHole.Rect = new Rect(left, top, CropBorder.Width, CropBorder.Height);
+            _maskHole.RadiusX = CropBorder.CornerRadius.TopLeft;
+            _maskHole.RadiusY = CropBorder.CornerRadius.TopLeft;
         }
 
         // 在窗口加载和每次拖动后都调用
@@ -190,10 +197,6 @@ namespace Shortpad.Windows.ToolWindows
             if (isResizing) return; // 如果正在调整大小，不处理拖动
             if (isDragging)
             {
-                // 获取Grid在Canvas中的位置
-                double gridLeft = Canvas.GetLeft(ImageGrid);
-                double gridTop = Canvas.GetTop(ImageGrid);
-
                 // 鼠标在Canvas中的位置
                 var position = e.GetPosition((Canvas)CropBorder.Parent);
 
@@ -201,14 +204,7 @@ namespace Shortpad.Windows.ToolWindows
                 double newLeft = position.X - mouseOffset.X;
                 double newTop = position.Y - mouseOffset.Y;
 
-                // 限制在Grid区域内
-                newLeft = Math.Max(gridLeft, Math.Min(newLeft, gridLeft + ImageGrid.ActualWidth - CropBorder.ActualWidth));
-                newTop = Math.Max(gridTop, Math.Min(newTop, gridTop + ImageGrid.ActualHeight - CropBorder.ActualHeight));
-
-                Canvas.SetLeft(CropBorder, newLeft);
-                Canvas.SetTop(CropBorder, newTop);
-
-                UpdateMask(); // 更新蒙版
+                MoveCropBorder(new Point(newLeft, newTop));
             }
         }
 

@@ -129,6 +129,8 @@
         <DataTemplate x:Key="ActionSlotTemplate">
             <Button Style="{StaticResource Button}"
                     Loaded="ActionSlot_Loaded"
+                    Unloaded="ActionSlot_Unloaded"
+                    DataContextChanged="ActionSlot_DataContextChanged"
                     Click="DoAction"
                     Drop="Button_Drop"
                     PreviewDragOver="Button_PreviewDragOver"

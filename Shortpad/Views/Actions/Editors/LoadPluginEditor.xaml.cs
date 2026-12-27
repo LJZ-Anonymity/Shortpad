@@ -3,7 +3,6 @@ using System.Windows.Media.Imaging;
 using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
-using Shortpad.Database.Core;
 using Shortpad.Plugins;
 using Shortpad.Managers;
 using Shortpad.Models;
@@ -22,13 +21,12 @@ namespace Shortpad.Views.Actions.Editors
         
         private Shortpad.Windows.AddWindows.AddActionWindow _addWindow; // AddWindow 的引用
         private readonly IconManager _iconManager = new(); // 图标管理器接口
-        private ButtonDatabase _buttonDb = new(); // 按钮数据库
         private string _selectedPath; // 选中的文件夹路径
         private bool isLoading = true; // 是否正在加载
 
         #region IActionEditor
         public ActionType GetActionType() => ActionType.LoadPlugin;
-        public string GetLocation() => LocationTextBox.Text;
+        public string GetLocation() => TargetInput.Text;
         public string GetData1() => "";
         public string GetData2() => "";
         public string GetData3() => "";
@@ -71,8 +69,8 @@ namespace Shortpad.Views.Actions.Editors
         // 加载按钮信息
         private void LoadButtonInformation()
         {
-            ButtonData buttonData = _buttonDb.GetButtonDataByID(_addWindow.ButtonID, _addWindow.TableName); // 获取按钮数据
-            if (buttonData.ActionType != ActionType.LoadPlugin) return; // 验证动作类型
+            var buttonData = _addWindow.InitialActionData;
+            if (buttonData?.ActionType != ActionType.LoadPlugin) return;
             UpdateUIFromButtonData(buttonData); // 更新UI
         }
 
@@ -82,7 +80,7 @@ namespace Shortpad.Views.Actions.Editors
         private void UpdateUIFromButtonData(ButtonData buttonData)
         {
             UpdateTitleFromButtonData(buttonData); // 更新标题
-            LocationTextBox.Text = buttonData.Location; // 设置路径
+            TargetInput.Text = buttonData.Location; // 设置路径
             _selectedPath = buttonData.Location; // 保存路径
             UpdateIconFromButtonData(buttonData); // 更新图标
             _addWindow.DescriptionTextBox.Text = buttonData.Description; // 设置描述
@@ -117,27 +115,21 @@ namespace Shortpad.Views.Actions.Editors
 
         #region 扩展选择和加载
 
-        // 打开菜单
-        private void OpenContextMenu(object sender, RoutedEventArgs e)
-        {
-            LoadPluginPopup.IsOpen = true; // 打开弹出菜单
-        }
-
         // 复制地址
         private void CopyLocation(object sender, RoutedEventArgs e)
         {
             string clipboardText = System.Windows.Clipboard.GetText(); // 获取剪贴板文本
-            LocationTextBox.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
+            TargetInput.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
             try
             {
-                LoadPluginInfo(LocationTextBox.Text); // 加载插件信息
+                LoadPluginInfo(TargetInput.Text); // 加载插件信息
             }
             catch
             {
                 var toast = new ToastManager(); // 创建ToastManager
                 toast.Show("插件信息加载失败", ToastType.Error); // 显示错误提示
             }
-            LoadPluginPopup.IsOpen = false; // 关闭弹出菜单
+            TargetInput.IsMenuOpen = false; // 关闭弹出菜单
         }
 
         // 选择插件按钮点击事件
@@ -195,7 +187,7 @@ namespace Shortpad.Views.Actions.Editors
                 VersionTextBlock.Text = module.Version?.ToString() ?? string.Empty;
                 AuthorTextBlock.Text = module.Author;
                 DescriptionTextBlock.Text = module.Description;
-                LocationTextBox.Text = dllPath;
+                TargetInput.Text = dllPath;
                 _addWindow.TitleTextBox.Text = module.Name;
                 _addWindow.DescriptionTextBox.Text = module.Description;
                 _addWindow.UpdateTooltip();
@@ -213,7 +205,7 @@ namespace Shortpad.Views.Actions.Editors
                 VersionTextBlock.Text = "未知";
                 AuthorTextBlock.Text = "未知";
                 DescriptionTextBlock.Text = "未知";
-                LocationTextBox.Text = dllPath;
+                TargetInput.Text = dllPath;
                 _addWindow.TitleTextBox.Text = Path.GetFileNameWithoutExtension(dllPath);
                 _addWindow.DescriptionTextBox.Text = "运行插件" + Path.GetFileNameWithoutExtension(dllPath);
                 _addWindow.UpdateTooltip();
@@ -237,8 +229,8 @@ namespace Shortpad.Views.Actions.Editors
         // 地址栏文本变化事件
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, LocationTextBox.Text);
-            if(string.IsNullOrWhiteSpace(LocationTextBox.Text))
+            _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, TargetInput.Text);
+            if(string.IsNullOrWhiteSpace(TargetInput.Text))
             {
                 Grid1.Visibility = Visibility.Collapsed; // 隐藏Grid1
             }

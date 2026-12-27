@@ -1,5 +1,8 @@
 using MouseButton = System.Windows.Input.MouseButton;
 using System.Runtime.InteropServices;
+using System.ComponentModel;
+using Shortpad.Contracts.Models;
+using Shortpad.Helpers.Platform;
 using System.Windows.Media.Imaging;
 using System.Threading.Tasks;
 using System.Windows.Media;
@@ -20,6 +23,8 @@ namespace Shortpad.Windows.ToolWindows
 
         private bool isSelecting = false; // 是否正在选择
         private Window ownerWindow; // 所有者窗口
+        private WindowState _previousOwnerState;
+        private int _selectionVersion;
 
         public class WindowSelectedEventArgs : EventArgs
         {
@@ -29,11 +34,7 @@ namespace Shortpad.Windows.ToolWindows
             public BitmapSource ProcessIcon { get; set; }
         }
 
-        public WindowSelectWindow()
-        {
-            // 注册全局鼠标事件
-            MouseHook.MouseDown += MouseHook_MouseDown;
-        }
+        public WindowSelectWindow() { }
 
         /// <summary>
         /// 开始窗口选择
@@ -41,14 +42,27 @@ namespace Shortpad.Windows.ToolWindows
         /// <param name="owner"> 所有者窗口 </param>
         public void StartSelecting(Window owner)
         {
+            if (isSelecting) return;
+            ++_selectionVersion;
             ownerWindow = owner; // 保存所有者窗口
+            try { MouseHook.MouseDown += MouseHook_MouseDown; }
+            catch (Win32Exception ex)
+            {
+                new ToastManager().Show($"无法启动窗口选择：{ex.Message}", ToastType.Error);
+                ownerWindow = null;
+                return;
+            }
+            if (ownerWindow != null) ownerWindow.Closing += OwnerClosing;
             isSelecting = true; // 开始选择
             // 最小化所有者窗口
             if (ownerWindow != null)
             {
+                _previousOwnerState = ownerWindow.WindowState;
                 ownerWindow.WindowState = WindowState.Minimized;
             }
         }
+
+        private void OwnerClosing(object? sender, CancelEventArgs e) => Close();
 
         /// <summary>
         /// 鼠标按下事件处理
@@ -59,9 +73,12 @@ namespace Shortpad.Windows.ToolWindows
             if (e.LeftButton == MouseButtonState.Released) // 鼠标左键释放
             {
                 isSelecting = false; // 停止选择
+                int version = _selectionVersion;
+                MouseHook.MouseDown -= MouseHook_MouseDown;
 
                 // 等待一小段时间，确保窗口已经获得焦点
                 await Task.Delay(50);
+                if (version != _selectionVersion) return;
 
                 // 获取当前获得焦点的窗口
                 nint windowHandle = GetForegroundWindow();
@@ -73,6 +90,7 @@ namespace Shortpad.Windows.ToolWindows
                     if (windowHandle == IntPtr.Zero || IsOwnerWindow(windowHandle))
                     {
                         await RestoreOwnerWindowAsync();
+                        if (version == _selectionVersion) Close();
                         return;
                     }
                 }
@@ -82,9 +100,9 @@ namespace Shortpad.Windows.ToolWindows
                 BitmapSource processIcon = GetProcessIcon(processPath); // 获取进程图标
 
                 await RestoreOwnerWindowAsync();
-
-                TriggerWindowSelectedEvent(windowHandle, windowTitle, processPath, processIcon); // 触发窗口选择事件
-                MouseHook.MouseDown -= MouseHook_MouseDown; // 取消注册鼠标事件
+                if (version != _selectionVersion) return;
+                try { TriggerWindowSelectedEvent(windowHandle, windowTitle, processPath, processIcon); }
+                finally { Close(); }
             }
         }
 
@@ -163,7 +181,7 @@ namespace Shortpad.Windows.ToolWindows
                 try
                 {
                     GetWindowThreadProcessId(hWnd, out uint processId);
-                    Process process = Process.GetProcessById((int)processId);
+                    using Process process = Process.GetProcessById((int)processId);
                     string processPath = process.MainModule?.FileName;
                     if (!string.IsNullOrEmpty(processPath))
                     {
@@ -186,10 +204,14 @@ namespace Shortpad.Windows.ToolWindows
         private async Task RestoreOwnerWindowAsync()
         {
             await Task.Delay(10); // 等待10毫秒，确保所有者窗口完全最小化
-            if (ownerWindow != null)
+            if (ownerWindow?.IsLoaded == true)
             {
-                ownerWindow.WindowState = WindowState.Normal; // 恢复所有者窗口
-                ownerWindow.Activate(); // 所有者窗口激活
+                var owner = ownerWindow;
+                owner.WindowState = _previousOwnerState == WindowState.Minimized ? WindowState.Normal : _previousOwnerState;
+                await owner.Dispatcher.InvokeAsync(() =>
+                {
+                    if (ReferenceEquals(ownerWindow, owner)) WindowHelper.ActivateRestoredWindow(owner);
+                }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }
         }
 
@@ -236,7 +258,7 @@ namespace Shortpad.Windows.ToolWindows
             try
             {
                 GetWindowThreadProcessId(hWnd, out uint processId); // 获取进程ID
-                Process process = Process.GetProcessById((int)processId); // 获取进程对象
+                using Process process = Process.GetProcessById((int)processId); // 获取进程对象
                 string processPath = process.MainModule?.FileName ?? string.Empty; // 获取进程路径
 
                 // 如果成功获取进程路径，直接返回
@@ -256,7 +278,12 @@ namespace Shortpad.Windows.ToolWindows
 
         public void Close()
         {
+            ++_selectionVersion;
+            isSelecting = false;
             MouseHook.MouseDown -= MouseHook_MouseDown; // 取消注册鼠标事件
+            if (ownerWindow != null) ownerWindow.Closing -= OwnerClosing;
+            ownerWindow = null;
+            WindowSelected = null;
         }
 
         #region Win32 API
@@ -298,15 +325,38 @@ namespace Shortpad.Windows.ToolWindows
     // 鼠标钩子类，用于捕获全局鼠标事件
     public static class MouseHook
     {
-        public static event MouseButtonEventHandler MouseDown;
-
-        private static LowLevelMouseProc _proc = HookCallback;
-        private static IntPtr _hookID = IntPtr.Zero;
-
-        static MouseHook()
+        private static MouseButtonEventHandler? _mouseDown;
+        private static readonly object Gate = new();
+        public static event MouseButtonEventHandler MouseDown
         {
-            _hookID = SetHook(_proc);
+            add
+            {
+                lock (Gate)
+                {
+                    if (_mouseDown == null)
+                    {
+                        _hookID = SetHook(_proc);
+                        if (_hookID == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+                    }
+                    _mouseDown += value;
+                }
+            }
+            remove
+            {
+                lock (Gate)
+                {
+                    _mouseDown -= value;
+                    if (_mouseDown == null && _hookID != IntPtr.Zero)
+                    {
+                        UnhookWindowsHookEx(_hookID);
+                        _hookID = IntPtr.Zero;
+                    }
+                }
+            }
         }
+
+        private static readonly LowLevelMouseProc _proc = HookCallback;
+        private static IntPtr _hookID = IntPtr.Zero;
 
         private static IntPtr SetHook(LowLevelMouseProc proc)
         {
@@ -334,7 +384,7 @@ namespace Shortpad.Windows.ToolWindows
                         MouseButton.Left
                     );
 
-                    MouseDown?.Invoke(null, args);
+                    _mouseDown?.Invoke(null, args);
                 }
             }
 
@@ -374,9 +424,5 @@ namespace Shortpad.Windows.ToolWindows
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr GetModuleHandle(string lpModuleName);
 
-        public static void Unhook()
-        {
-            UnhookWindowsHookEx(_hookID); // 释放钩子
-        }
     }
 }

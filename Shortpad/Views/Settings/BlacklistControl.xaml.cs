@@ -34,6 +34,8 @@ namespace Shortpad.Views.Settings
         private BlacklistRule _selectedRule; // 当前选中的黑名单规则
         private bool _syncingWhitelistText; // 正在以代码方式回写白名单文本框（此时的 TextChanged 不算用户修改）
         private bool _whitelistDirty; // 白名单文本框有未提交的修改
+        private int _appsPopupRequestVersion;
+        private bool _unloaded;
 
         /// <summary>
         /// 构造函数
@@ -69,6 +71,7 @@ namespace Shortpad.Views.Settings
                 var settingTask = Task.Run(() => BlacklistRepository.GetSetting());
                 var rulesTask = Task.Run(() => BlacklistRepository.GetAllRules());
                 await Task.WhenAll(settingTask, rulesTask);
+                if (_unloaded) return;
 
                 _setting = settingTask.Result;
                 FullScreenDisableCheckBox.IsChecked = _setting.DisableOnFullScreen;
@@ -76,7 +79,7 @@ namespace Shortpad.Views.Settings
             }
             catch (Exception ex)
             {
-                ShowToast($"加载设置失败: {ex.Message}", ToastType.Error);
+                if (!_unloaded) ShowToast($"加载设置失败: {ex.Message}", ToastType.Error);
             }
         }
 
@@ -198,12 +201,12 @@ namespace Shortpad.Views.Settings
         {
             windowSelectWindow = new WindowSelectWindow();
             windowSelectWindow.WindowSelected += OnWindowSelectedForBlacklist;
-            // 最小化设置窗口
+            // 由选择器管理窗口最小化及恢复
             if (weakSettingWindow != null && weakSettingWindow.TryGetTarget(out var settingWindow))
             {
-                settingWindow.WindowState = WindowState.Minimized;
+                windowSelectWindow.StartSelecting(settingWindow);
             }
-            windowSelectWindow.StartSelecting(null); // 进入选择模式
+            else windowSelectWindow.StartSelecting(null);
         }
 
         // 处理窗口选择事件
@@ -214,12 +217,6 @@ namespace Shortpad.Views.Settings
                 try
                 {
                     AddRuleAndRefresh(BlacklistListType.Blacklist, BlacklistMatchType.ProcessName, e.ProcessPath);
-                    // 恢复设置窗口
-                    if (weakSettingWindow != null && weakSettingWindow.TryGetTarget(out var settingWindow))
-                    {
-                        settingWindow.WindowState = WindowState.Normal;
-                        settingWindow.Activate();
-                    }
                 }
                 catch { }
                 finally
@@ -562,17 +559,17 @@ namespace Shortpad.Views.Settings
             var processList = new List<(string FileName, string ProcessName)>(); // 创建列表
             var uniqueProcessNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // 创建集合
 
+            Process[] processes = Array.Empty<Process>();
             try
             {
-                // 只获取有窗口的进程
-                var processes = Process.GetProcesses()
-                    .Where(p => HasWindow(p))
-                    .Take(20); // 限制最大进程数
-
+                processes = Process.GetProcesses();
+                int windowCount = 0;
                 foreach (var process in processes)
                 {
                     try
                     {
+                        if (!HasWindow(process)) continue;
+                        if (++windowCount > 20) break;
                         string processFileName = process.MainModule.FileName; // 获取进程文件名
                         string fullProcessName = Path.GetFileName(processFileName); // 获取进程名
                         string normalizedName = BlacklistRuleNormalizer.NormalizeProcessName(fullProcessName);
@@ -584,13 +581,15 @@ namespace Shortpad.Views.Settings
                         if (processList.Count >= 8) break; // 如果超过8个，跳出循环
                     }
                     catch { } // 忽略异常
-                    finally
-                    {
-                        process?.Dispose(); // 释放进程
-                    }
                 }
             }
             catch { } // 忽略异常
+            finally
+            {
+                // GetProcesses creates handles for every entry, including filtered-out
+                // processes and those after the early limit.
+                foreach (var process in processes) process.Dispose();
+            }
 
             return processList;
         }
@@ -618,13 +617,10 @@ namespace Shortpad.Views.Settings
         /// 显示应用选择窗口
         /// </summary>
         /// <param name="isInBlacklist">是否在黑名单中</param>
-        private void ShowAppsPop(bool isInBlacklist)
+        private async void ShowAppsPop(bool isInBlacklist)
         {
-            // 异步清理UI
-            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                ClearAppsListUI(isInBlacklist);
-            }));
+            int version = ++_appsPopupRequestVersion;
+            ClearAppsListUI(isInBlacklist);
 
             CommitWhitelistText(); // 先提交白名单文本框中未保存的输入，避免被下面的回写覆盖
 
@@ -632,14 +628,13 @@ namespace Shortpad.Views.Settings
             RefreshNamesAndWhitelistText();
             var excludedNames = new HashSet<string>(existingProcessNames, StringComparer.OrdinalIgnoreCase);
 
-            Task.Run(() => // 在后台线程处理进程
+            try
             {
-                var processList = GetFilteredProcessList(excludedNames);
-                Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                {
+                var processList = await Task.Run(() => GetFilteredProcessList(excludedNames));
+                if (!_unloaded && version == _appsPopupRequestVersion)
                     UpdateAppsListUI(processList, isInBlacklist);
-                })); // 在UI线程更新界面
-            });
+            }
+            catch (Exception ex) { Debug.WriteLine($"Process list failed: {ex.Message}"); }
         }
 
         #endregion
@@ -673,6 +668,10 @@ namespace Shortpad.Views.Settings
         // 控件关闭释放资源
         private void BlacklistGrid_Unloaded(object sender, RoutedEventArgs e)
         {
+            _unloaded = true;
+            ++_appsPopupRequestVersion;
+            AddBlacklistAppsPop.IsOpen = false;
+            AddWhitelistAppsPop.IsOpen = false;
             try
             {
                 CommitWhitelistText();
@@ -699,6 +698,7 @@ namespace Shortpad.Views.Settings
             BlacklistStackScrollViewer.Content = null;
 
             existingProcessNames.Clear();
+            windowSelectWindow?.Close();
             windowSelectWindow = null;
             _selectedRule = null;
         }

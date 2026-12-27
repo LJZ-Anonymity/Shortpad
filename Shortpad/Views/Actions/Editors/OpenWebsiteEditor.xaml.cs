@@ -4,7 +4,6 @@ using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
-using Shortpad.Database.Core;
 using System.Windows.Media;
 using System.Diagnostics;
 using Shortpad.Managers;
@@ -24,16 +23,14 @@ namespace Shortpad.Views.Actions.Editors
         #region 字段
 
         private Shortpad.Windows.AddWindows.AddActionWindow _addWindow; // AddWindow 的引用
-        private readonly ButtonManager _buttonManager = new(); // 按钮管理器接口
         private readonly IconManager _iconManager = new(); // 图标管理器接口
         private const string DefaultUrlPrefix = "https://"; // 默认URL前缀
-        private ButtonDatabase _buttonDb = new(); // 按钮数据库
         private bool isLoading = true; // 是否正在加载
 
         #region IActionEditor
         public ActionType GetActionType() => ActionType.OpenWebsite;
 
-        public string GetLocation() => LocationTextBox.Text;
+        public string GetLocation() => TargetInput.Text;
 
         public string GetData1() => BrowserComboBox.SelectedIndex.ToString();
 
@@ -64,25 +61,19 @@ namespace Shortpad.Views.Actions.Editors
             isLoading = false; // 加载完成
         }
 
-        // 打开菜单
-        private void OpenContextMenu(object sender, RoutedEventArgs e)
-        {
-            OpenWebsitePopup.IsOpen = true; // 打开弹出菜单
-        }
-
         // 复制地址
         private async void CopyLocation(object sender, RoutedEventArgs e)
         {
             string clipboardText = System.Windows.Clipboard.GetText(); // 获取剪贴板文本
-            LocationTextBox.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
-            OpenWebsitePopup.IsOpen = false; // 关闭弹出菜单
+            TargetInput.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
+            TargetInput.IsMenuOpen = false; // 关闭弹出菜单
             await FetchWebsiteIcon();
         }
 
         // 如果地址栏不为空，则启用保存按钮
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _addWindow.UpdateSaveAvailability(ActionType.OpenWebsite, LocationTextBox.Text);
+            _addWindow.UpdateSaveAvailability(ActionType.OpenWebsite, TargetInput.Text);
         }
 
         // 点击按钮获取网站图标
@@ -132,8 +123,8 @@ namespace Shortpad.Views.Actions.Editors
         // 编辑动作 加载动作信息
         private void LoadButtonInformation()
         {
-            ButtonData buttonData = _buttonDb.GetButtonDataByID(_addWindow.ButtonID, _addWindow.TableName); // 获取按钮数据
-            if (buttonData.ActionType != ActionType.OpenWebsite) return; // 如果不是打开网站动作，则不执行操作
+            var buttonData = _addWindow.InitialActionData;
+            if (buttonData?.ActionType != ActionType.OpenWebsite) return;
 
             SetButtonTitle(buttonData); // 设置按钮标题
             SetAddressAndBrowser(buttonData); // 设置地址和浏览器
@@ -159,7 +150,7 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private void SetAddressAndBrowser(ButtonData buttonData)
         {
-            LocationTextBox.Text = buttonData.Location; // 设置地址栏文本
+            TargetInput.Text = buttonData.Location; // 设置地址栏文本
             if (buttonData.Data1 == "8") // 如果是自定义浏览器
             {
                 BrowserLocation.Text = buttonData.Data2; // 设置浏览器地址
@@ -198,8 +189,8 @@ namespace Shortpad.Views.Actions.Editors
         // 获取网站图标
         private async Task FetchWebsiteIcon()
         {
-            if (string.IsNullOrWhiteSpace(LocationTextBox.Text)) return;
-            string url = LocationTextBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(TargetInput.Text)) return;
+            string url = TargetInput.Text.Trim();
 
             // 在这里创建和显示 LoadingWindow
             LoadingWindow loadingWindow = null;
@@ -241,10 +232,8 @@ namespace Shortpad.Views.Actions.Editors
             _addWindow = null;
             
             // 清理UI元素
-            OpenWebsitePopup.IsOpen = false;
-            OpenWebsitePopup.Child = null;
-            OpenWebsitePopup = null;
-            LocationTextBox = null;
+            TargetInput.IsMenuOpen = false;
+            TargetInput.MenuContent = null;
             GetWebsiteIconButton = null;
         }
 

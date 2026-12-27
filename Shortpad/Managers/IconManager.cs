@@ -631,10 +631,11 @@ namespace Shortpad.Managers
         /// <summary>
         /// 创建 BitmapImage 并加载文件
         /// </summary>
-        private static BitmapImage CreateBitmapImageFromFile(string filePath)
+        private static BitmapImage CreateBitmapImageFromFile(string filePath, bool reload = false)
         {
             BitmapImage bi = new();
             bi.BeginInit();
+            if (reload) bi.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
             bi.CacheOption = BitmapCacheOption.OnLoad;
             bi.UriSource = new(filePath, UriKind.Absolute);
             bi.EndInit();
@@ -919,7 +920,7 @@ namespace Shortpad.Managers
         /// <summary>
         /// 加载背景图片（支持 GIF 动图、SVG 和普通图片），自动处理 WpfAnimatedGif 兼容性
         /// </summary>
-        public void SetImageWithGifSupport(Image imageControl, string path, bool showToast = true)
+        public void SetImageWithGifSupport(Image imageControl, string path, bool showToast = true, bool reload = false)
         {
             if (imageControl == null) return;
 
@@ -943,7 +944,7 @@ namespace Shortpad.Managers
                 string ext = Path.GetExtension(path).ToLowerInvariant();
                 if (ext == ".gif")
                 {
-                    SetGifImage(imageControl, path);
+                    SetGifImage(imageControl, path, reload);
                 }
                 else if (ext == ".svg")
                 {
@@ -951,7 +952,7 @@ namespace Shortpad.Managers
                 }
                 else
                 {
-                    SetNormalImage(imageControl, path);
+                    SetNormalImage(imageControl, path, reload);
                 }
             }
             catch
@@ -964,10 +965,10 @@ namespace Shortpad.Managers
         /// <summary>
         /// 设置 GIF 动图到 Image 控件
         /// </summary>
-        private void SetGifImage(Image imageControl, string path)
+        private void SetGifImage(Image imageControl, string path, bool reload)
         {
             ImageBehavior.SetAnimatedSource(imageControl, null);
-            var bitmap = CreateBitmapImageFromFile(path);
+            var bitmap = CreateBitmapImageFromFile(path, reload);
             ImageBehavior.SetAnimatedSource(imageControl, bitmap); // 设置动画源
         }
 
@@ -985,11 +986,11 @@ namespace Shortpad.Managers
         /// <summary>
         /// 设置普通图片到 Image 控件
         /// </summary>
-        private void SetNormalImage(Image imageControl, string path)
+        private void SetNormalImage(Image imageControl, string path, bool reload)
         {
             ClearImage(imageControl);
             ImageBehavior.SetAnimatedSource(imageControl, null); // 设置动画源为空
-            var bitmap = CreateBitmapImageFromFile(path);
+            var bitmap = CreateBitmapImageFromFile(path, reload);
             imageControl.Source = bitmap; // 设置图片源
         }
 

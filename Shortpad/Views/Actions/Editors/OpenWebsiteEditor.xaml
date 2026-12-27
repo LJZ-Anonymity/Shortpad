@@ -17,10 +17,9 @@
 >
     <Grid>
         <Label Content="网址" Margin="122,15,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="34"/>
-        <TextBox x:Name="LocationTextBox" Style="{StaticResource AddressTextBox}" Width="231" TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="161,15,0,0" TextChanged="LocationTextBox_TextChanged" Text="https://" SizeChanged="LocationTextBox_SizeChanged"/>
-        <Button Style="{StaticResource Select}" x:Name="SelectButton" Content="···" HorizontalAlignment="Left" Margin="392,15,0,0" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=LocationTextBox}" Width="40" Click="OpenContextMenu" FontWeight="Bold" Foreground="#FFA9A6A6"/>
-        <Popup x:Name="OpenWebsitePopup" PopupAnimation="Fade" Width="180" Height="35" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">
-            <Grid>
+        <local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Margin="161,15,0,0" Text="https://" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" MenuHeight="35">
+                <local:ActionTargetInput.MenuContent>
+                    <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
                     <Border.Effect>
                         <DropShadowEffect Color="{DynamicResource ShadowEffectBrush}" Direction="0" BlurRadius="6" RenderingBias="Quality" ShadowDepth="1"/>
@@ -35,7 +34,8 @@
                     </Button>
                 </Border>
             </Grid>
-        </Popup>
+                </local:ActionTargetInput.MenuContent>
+            </local:ActionTargetInput>
         <Grid x:Name="Grid1" Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Height="249" Width="493">
             <Label Margin="116,35,0,0" Content="浏览器" HorizontalAlignment="Left" VerticalAlignment="Top"/>
             <Button x:Name="GetWebsiteIconButton" Content="获取网站图标" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="167,5,0,0" VerticalAlignment="Top" Width="85" Height="25" Click="GetWebsiteIconButton_Click"/>

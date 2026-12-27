@@ -34,7 +34,7 @@ namespace Shortpad.Managers.Platform
 
         // ==================== 静态共享 ====================
         private static readonly ConcurrentDictionary<string, WeakReference<ImageSource>> _iconCache = new();
-        private static readonly Timer _cleanupTimer;
+        private static int _iconInsertions;
         private static readonly PackageManager _packageManager = new();
         private static readonly SemaphoreSlim _uwpThrottle =
             new(MaxUwpConcurrency, MaxUwpConcurrency);
@@ -54,13 +54,6 @@ namespace Shortpad.Managers.Platform
         // 而窗口每次打开都新建 AppManager，没有这层缓存就会反复付这个代价。
         private static readonly AsyncSnapshotCache<List<AppInfo>> IndexCache = new(() => new AppManager().LoadSnapshotAsync());
 
-        static AppManager()
-        {
-            _cleanupTimer = new Timer(
-                CleanupIconCache, null,
-                TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
-        }
-
         public AppManager() { }
 
         // 缓存清理
@@ -78,12 +71,9 @@ namespace Shortpad.Managers.Platform
 
         private static void CleanupIconCache(object state)
         {
-            var expiredKeys = _iconCache.Keys
-                .Where(key => !_iconCache.TryGetValue(key, out var wr) || !wr.TryGetTarget(out _))
-                .ToList();
-
-            foreach (var key in expiredKeys)
-                _iconCache.TryRemove(key, out _);
+            foreach (var entry in _iconCache)
+                if (!entry.Value.TryGetTarget(out _))
+                    _iconCache.TryRemove(entry);
         }
 
         // 顶层加载
@@ -343,7 +333,12 @@ namespace Shortpad.Managers.Platform
             catch { }
 
             if (icon != null)
+            {
                 _iconCache[filePath] = new WeakReference<ImageSource>(icon);
+                // Reclaim dead entries during use instead of waking the resident process on a timer.
+                if (Interlocked.Increment(ref _iconInsertions) % 128 == 0)
+                    CleanupIconCache(null);
+            }
 
             return icon;
         }

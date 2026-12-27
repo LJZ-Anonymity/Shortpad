@@ -30,9 +30,11 @@ namespace Shortpad.Helpers.Platform
 
         // 窗口置顶相关常量
         private const int HWND_TOPMOST = -1; // 置顶
+        private const int HWND_NOTOPMOST = -2;
         private const int SWP_NOSIZE = 0x0001; // 不调整大小
         private const int SWP_NOMOVE = 0x0002; // 不调整位置
         private const int SWP_NOZORDER = 0x0004; // 不调整Z轴顺序
+        private const int SWP_NOACTIVATE = 0x0010;
 
         // 查找窗口句柄
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -124,6 +126,25 @@ namespace Shortpad.Helpers.Platform
         {
             nint hWnd = new WindowInteropHelper(window).Handle; // 获取窗口句柄
             SetWindowPos(hWnd, new nint(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE); // 设置窗口置顶
+        }
+
+        // Restore foreground order without leaving the owner permanently topmost.
+        internal static void ActivateRestoredWindow(Window window)
+        {
+            if (!window.IsVisible) return;
+            nint handle = new WindowInteropHelper(window).Handle;
+            if (handle == 0) return;
+            if (window.Activate() && GetForegroundWindow() == handle) return;
+            if (SetForegroundWindow(handle) && GetForegroundWindow() == handle) return;
+
+            const uint flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE;
+            if (!window.Topmost)
+            {
+                SetWindowPos(handle, new nint(HWND_TOPMOST), 0, 0, 0, 0, flags);
+                SetWindowPos(handle, new nint(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
+            }
+            window.Activate();
+            SetForegroundWindow(handle);
         }
 
         /// <summary>

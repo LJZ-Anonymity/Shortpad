@@ -51,6 +51,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
         private bool _observingApplications;
         private readonly Dictionary<string, Button> _resultButtons = new();
+        private readonly List<Button> _orderedResultButtons = new();
         private const int CollapsedResultCapacity = 5;
         private const double ResultRowHeight = 53;
         private const double ExpandedResultHeight = 8 * ResultRowHeight;
@@ -344,13 +345,8 @@ namespace Shortpad.Windows.MainWindows
             string highlight = ScopedSearchQuery.Parse(SearchBox.Text).Text;
             var ids = results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
             foreach (string id in _resultButtons.Keys.Where(id => !ids.Contains(id)).ToArray())
-            {
-                var old = _resultButtons[id];
-                stackPanel.Children.Remove(old);
-                old.Click -= Button_Click;
-                old.MouseRightButtonDown -= Button_MouseRightButtonDown;
-                _resultButtons.Remove(id);
-            }
+                RemoveResultButton(id);
+            _orderedResultButtons.Clear();
             int position = 0;
             foreach (var result in results)
             {
@@ -361,17 +357,18 @@ namespace Shortpad.Windows.MainWindows
                         (previous.Keyword != highlight || previous.Text != result.Title))
                         TextBlockHelper.SetHighlight(title, new HighlightTextData { Text = result.Title, Keyword = highlight });
                     existing.IsEnabled = true;
-                    int current = stackPanel.Children.IndexOf(existing);
-                    if (current != position) { stackPanel.Children.Remove(existing); stackPanel.Children.Insert(position, existing); }
+                    // Most updates retain the same order; avoid a linear IndexOf for each row.
+                    if (position >= stackPanel.Children.Count || !ReferenceEquals(stackPanel.Children[position], existing))
+                    {
+                        stackPanel.Children.Remove(existing);
+                        stackPanel.Children.Insert(position, existing);
+                    }
+                    _orderedResultButtons.Add(existing);
                     position++;
                     continue;
                 }
                 if (existing != null)
-                {
-                    stackPanel.Children.Remove(existing);
-                    existing.Click -= Button_Click;
-                    existing.MouseRightButtonDown -= Button_MouseRightButtonDown;
-                }
+                    RemoveResultButton(result.Id);
                 var target = result.Value;
                 var data = target.Action ?? new ButtonData { Title = result.Title };
                 var btn = CreateSearchResultButton(data, result.Subtitle, target.Application?.Icon,
@@ -392,6 +389,7 @@ namespace Shortpad.Windows.MainWindows
                     btn.Tag = new Tuple<string, ButtonData>(target.Table!, data);
                 }
                 _resultButtons[result.Id] = btn;
+                _orderedResultButtons.Add(btn);
                 stackPanel.Children.Insert(position++, btn);
             }
             UpdateResultsScrollBar();
@@ -412,16 +410,18 @@ namespace Shortpad.Windows.MainWindows
         {
             _publishedResultCount = 0;
             UpdateResultsScrollBar();
-            _resultButtons.Clear();
-            stackPanel.Children.OfType<Button>()
-                .Where(btn => btn.Tag?.ToString() != "DefaultButton")
-                .ToList()
-                .ForEach(btn =>
-                {
-                    stackPanel.Children.Remove(btn);
-                    btn.Click -= Button_Click; // 解绑 Click 事件
-                    btn.MouseRightButtonDown -= Button_MouseRightButtonDown; // 解绑右键菜单事件
-                });
+            foreach (string id in _resultButtons.Keys.ToArray()) RemoveResultButton(id);
+            _orderedResultButtons.Clear();
+        }
+
+        private void RemoveResultButton(string id)
+        {
+            if (!_resultButtons.Remove(id, out var button)) return;
+            _orderedResultButtons.Remove(button);
+            stackPanel.Children.Remove(button);
+            button.Click -= Button_Click;
+            button.MouseRightButtonDown -= Button_MouseRightButtonDown;
+            if (ReferenceEquals(targetButton, button)) targetButton = null;
         }
 
         /// <summary>
@@ -587,9 +587,13 @@ namespace Shortpad.Windows.MainWindows
         {
             if (targetButton != null)
             {
-                stackPanel.Children.Remove(targetButton);
-                targetButton.Click -= Button_Click; // 解绑 Click 事件
-                targetButton.MouseRightButtonDown -= Button_MouseRightButtonDown; // 解绑右键菜单事件
+                string? id = _resultButtons.FirstOrDefault(pair => ReferenceEquals(pair.Value, targetButton)).Key;
+                if (id != null)
+                {
+                    RemoveResultButton(id);
+                    _publishedResultCount = _resultButtons.Count;
+                    UpdateResultsScrollBar();
+                }
                 targetButton = null;
             }
         }
@@ -695,8 +699,7 @@ namespace Shortpad.Windows.MainWindows
             }
             if (e.Key is Key.Down or Key.Up && SearchHelp.Visibility != Visibility.Visible)
             {
-                var buttons = _resultButtons.Values.Where(b => b.IsEnabled)
-                    .OrderBy(b => stackPanel.Children.IndexOf(b)).ToList();
+                var buttons = _orderedResultButtons.Where(b => b.IsEnabled).ToList();
                 if (buttons.Count > 0)
                 {
                     int index = buttons.FindIndex(b => b.IsKeyboardFocusWithin);

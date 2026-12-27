@@ -38,7 +38,6 @@ namespace Shortpad.Views.Settings
         private DispatcherTimer _colorChangeDebounceTimer;
         private readonly List<string> _tempFiles = new();
         private bool _hasPendingGlobalButtonLoad = false; // 脏标记：用于异步加载防抖
-        private DispatcherTimer _settingsChangeTimer;
         private bool _isLoadingGlobalButtons = false;
         private readonly ButtonDatabase db2 = new();
         private SolidColorBrush _currentBrush;
@@ -127,13 +126,16 @@ namespace Shortpad.Views.Settings
             {
                 try
                 {
+                    if (settingManager == null) return;
                     await InitializeAsync();
-                    InitializeSettingsChangeTimer();
+                    if (settingManager == null) return;
                     await InitializeFontComboBoxes();
+                    if (settingManager == null) return;
 
                     // 设置项已按当前生效主题加载完毕，这里仅修正标签高亮。
                     // 必须在初始化之后做：在此之前控件还没填值，切换动作也没有可写的目标。
                     SyncThemeTabWithActiveTheme();
+                    RefreshResetButton();
                 }
                 catch (Exception ex)
                 {
@@ -149,23 +151,19 @@ namespace Shortpad.Views.Settings
         #endregion
 
         #region 设置变化计时器与防抖
-        private void InitializeSettingsChangeTimer()
-        {
-            _settingsChangeTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromMilliseconds(500)
-            };
-            _settingsChangeTimer.Tick += SettingsChangeTimer_Tick;
-            _settingsChangeTimer.Start();
-        }
-
-        private void SettingsChangeTimer_Tick(object sender, EventArgs e)
+        private void RefreshResetButton()
         {
             if (settingManager != null)
             {
                 bool hasChanges = settingManager.IsMainAppearanceSettingsChanged();
                 ResetAppearanceButton.Visibility = hasChanges ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+
+        private void NotifyAppearanceChanged(Appearance appearance)
+        {
+            RefreshResetButton();
+            AppStateManager.NotifyAppearanceChanged(appearance);
         }
 
         private void InitializeSettingsDebounceTimer()
@@ -197,7 +195,7 @@ namespace Shortpad.Views.Settings
             _pendingSettingsFlush = false;
 
             SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-            AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+            NotifyAppearanceChanged(settingManager.appearanceConditions);
 
             // 图标大小、标题宽度、字号等由 ButtonManager 在代码里按设置创建，需要在落库后重刷预览
             if (reloadPreview) LoadGlobalButtonsForPreview();
@@ -216,12 +214,14 @@ namespace Shortpad.Views.Settings
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
+                if (settingManager == null) return;
                 ApplyOptionSettings();
                 ResetAppearanceButton.Visibility = Visibility.Collapsed;
             });
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
+                if (settingManager == null) return;
                 ApplyButtonSettings();
                 ApplyColorSettings();
                 ApplyFontSettings();
@@ -229,10 +229,12 @@ namespace Shortpad.Views.Settings
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
+                if (settingManager == null) return;
                 ApplyBackgroundImageSettings();
                 ApplyBlurAndCornerSettings();
             });
 
+            if (settingManager == null) return;
             _isInitializing = false;
 
             if (settingManager.appearanceConditions.EnablePreview)
@@ -368,7 +370,7 @@ namespace Shortpad.Views.Settings
                     return;
             }
             SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-            AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+            NotifyAppearanceChanged(settingManager.appearanceConditions);
 
             if (checkBox.Name != "EnablePreviewCheckBox")
                 LoadGlobalButtonsForPreview();
@@ -458,7 +460,7 @@ namespace Shortpad.Views.Settings
             _pendingColorFlush = false;
 
             SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-            AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+            NotifyAppearanceChanged(settingManager.appearanceConditions);
         }
 
         // 使用委托字典优化反射性能
@@ -501,9 +503,6 @@ namespace Shortpad.Views.Settings
             {
                 Debug.WriteLine($"Unloaded flush error: {ex.Message}");
             }
-
-            _settingsChangeTimer?.Stop();
-            _settingsChangeTimer = null;
 
             _colorChangeDebounceTimer?.Stop();
             _colorChangeDebounceTimer = null;
@@ -760,7 +759,7 @@ namespace Shortpad.Views.Settings
                         return;
                 }
                 SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-                AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+                NotifyAppearanceChanged(settingManager.appearanceConditions);
             }
         }
 
@@ -909,7 +908,7 @@ namespace Shortpad.Views.Settings
             SetPreviewBackgroundImage(BackgroundImagePathTextBox.Text);
             settingManager.appearanceConditions.BackgroundImagePath = BackgroundImagePathTextBox.Text;
             SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-            AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+            NotifyAppearanceChanged(settingManager.appearanceConditions);
         }
         #endregion
 
@@ -1216,7 +1215,7 @@ namespace Shortpad.Views.Settings
                 appearance.EnablePreview = true; // 导入后保证预览可见，并随外观一起落库
                 SettingDatabase.UpdateAppearance(appearance);
                 settingManager.appearanceConditions = appearance;
-                AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+                NotifyAppearanceChanged(settingManager.appearanceConditions);
                 RefreshInterfaceDisplay(); // 内部会加载预览
             }
             catch
@@ -1224,7 +1223,7 @@ namespace Shortpad.Views.Settings
                 // 应用失败则回滚到导入前的外观，避免半应用状态
                 settingManager.appearanceConditions = previous;
                 SettingDatabase.UpdateAppearance(previous);
-                AppStateManager.NotifyAppearanceChanged(previous);
+                NotifyAppearanceChanged(previous);
                 RefreshInterfaceDisplay();
                 throw;
             }
@@ -1264,7 +1263,7 @@ namespace Shortpad.Views.Settings
             RestoreUserOptions(currentOptions);
             RefreshInterfaceDisplay();
             SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-            AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+            NotifyAppearanceChanged(settingManager.appearanceConditions);
         }
 
         private Appearance GetPresetStyle(string styleKey)
@@ -1609,7 +1608,7 @@ namespace Shortpad.Views.Settings
                 settingManager.appearanceConditions.EnablePreview = currentPreviewSetting;
                 RefreshInterfaceDisplay();
                 SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-                AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+                NotifyAppearanceChanged(settingManager.appearanceConditions);
             }
         }
         private void EnablePreviewCheckBox_Click(object sender, RoutedEventArgs e)
@@ -1626,7 +1625,7 @@ namespace Shortpad.Views.Settings
             EnablePreviewCheckBox.IsChecked = enabled;
             settingManager.appearanceConditions.EnablePreview = enabled;
             SettingDatabase.UpdateAppearance(settingManager.appearanceConditions);
-            AppStateManager.NotifyAppearanceChanged(settingManager.appearanceConditions);
+            NotifyAppearanceChanged(settingManager.appearanceConditions);
             ViewPreviewBorder.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
             if (enabled)
             {

@@ -3,7 +3,6 @@ using Shortpad.Windows.AddWindows;
 using Shortpad.Contracts.Models;
 using Shortpad.Services.Actions;
 using System.Windows.Controls;
-using Shortpad.Database.Core;
 using Shortpad.Models;
 using System.Windows;
 
@@ -21,7 +20,7 @@ public partial class CommandEditor : UserControl, IActionEditor
     }
 
     public ActionType GetActionType() => ActionType.ExecuteCommand;
-    public string GetLocation() => CommandBox.Text;
+    public string GetLocation() => TargetInput.Text;
     public string GetData1() => (AdminBox.IsChecked == true).ToString();
     public string GetData2() => "";
     public string GetData3() => "";
@@ -31,11 +30,10 @@ public partial class CommandEditor : UserControl, IActionEditor
         if (loaded) return;
         if (window.Choice == 0)
         {
-            using var db = new ButtonDatabase();
-            var data = db.GetButtonDataByID(window.ButtonID, window.TableName);
+            var data = window.InitialActionData;
             if (data?.ActionType == ActionType.ExecuteCommand)
             {
-                CommandBox.Text = data.Location;
+                TargetInput.Text = data.Location;
                 AdminBox.IsChecked = bool.TryParse(data.Data1, out bool admin) && admin;
                 window.TitleTextBox.Text = data.Title;
                 window.DescriptionTextBox.Text = data.Description;
@@ -55,11 +53,9 @@ public partial class CommandEditor : UserControl, IActionEditor
         if (loaded) UpdateState();
     }
 
-    private void OpenMenu(object sender, RoutedEventArgs e) => CommandPopup.IsOpen = true;
-
     private void PasteCommand(object sender, RoutedEventArgs e)
     {
-        CommandPopup.IsOpen = false;
+        TargetInput.IsMenuOpen = false;
         try
         {
             if (!Clipboard.ContainsText()) return;
@@ -69,7 +65,7 @@ public partial class CommandEditor : UserControl, IActionEditor
                 Hint.Text = "剪贴板中需要是单行命令。";
                 return;
             }
-            CommandBox.Text = text;
+            TargetInput.Text = text;
             Hint.Text = "已从剪贴板粘贴命令。";
         }
         catch (ExternalException) { Hint.Text = "无法读取剪贴板，请重试。"; }

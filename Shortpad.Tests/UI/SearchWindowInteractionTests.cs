@@ -128,6 +128,33 @@ public sealed class SearchWindowInteractionTests
         }
         finally { reopened.Close(); }
 
+        var firstData = new ButtonData { ButtonID = 11, Title = "A" };
+        var secondData = new ButtonData { ButtonID = 12, Title = "B" };
+        var orderedWindow = new SearchWindow((query, _) => query == "first"
+                ? [(firstData, "common"), (secondData, "common")] : [(secondData, "common"), (firstData, "common")],
+            null, null, null, false) { ShowActivated = false, Opacity = 0 };
+        orderedWindow.Show();
+        try
+        {
+            var box = (TextBox)orderedWindow.FindName("SearchBox");
+            var panel = (StackPanel)orderedWindow.FindName("stackPanel");
+            Button[] Results() => panel.Children.OfType<Button>().Where(x => x.Tag is Tuple<string, ButtonData>).ToArray();
+            string Title(Button button) => ((Tuple<string, ButtonData>)button.Tag).Item2.Title;
+            box.Text = "first";
+            await Until(() => Results().Length == 2 && Results()[0].IsEnabled);
+            Assert.Equal(new[] { "A", "B" }, Results().Select(Title));
+            box.Text = "reverse";
+            await Until(() => Results().Length == 2 && Title(Results()[0]) == "B" && Results()[0].IsEnabled);
+            Assert.Equal(new[] { "B", "A" }, Results().Select(Title));
+            orderedWindow.targetButton = Results()[0];
+            orderedWindow.DeleteButton();
+            Assert.Equal("A", Title(Assert.Single(Results())));
+            box.Text = "again";
+            await Until(() => Results().Length == 2 && Results()[0].IsEnabled);
+            Assert.Equal(new[] { "B", "A" }, Results().Select(Title));
+        }
+        finally { orderedWindow.Close(); }
+
         string? launched = null;
         var service = new WindowsSearchService((_, _) => [], () => [new("Editor", "fake-app", false)]);
         var appWindow = new SearchWindow((_, _) => [], null, null, null, false, service,

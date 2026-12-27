@@ -200,7 +200,6 @@ namespace Shortpad.Windows.MainWindows
             SetCurrentPage(page);
             RaisePropertyChanged(nameof(Table));
             RaisePropertyChanged(nameof(PageCount));
-            SyncPageItems();
         }
 
         /// <summary>

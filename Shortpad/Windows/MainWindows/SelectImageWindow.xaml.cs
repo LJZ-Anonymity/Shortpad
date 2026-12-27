@@ -162,8 +162,14 @@ namespace Shortpad.Windows.MainWindows
                     Stretch = Stretch.Uniform
                 };
 
-                // 关键：支持 GIF
-                iconManager.SetImageWithGifSupport(imageControl, imagePath); // 设置图片源
+                // Static images only need a thumbnail in this picker. Keep the original
+                // path for selection, and retain the existing GIF and SVG renderers.
+                string extension = fileInfo.Extension;
+                if (extension.Equals(".gif", StringComparison.OrdinalIgnoreCase) ||
+                    extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                    iconManager.SetImageWithGifSupport(imageControl, imagePath, showToast: false);
+                else
+                    imageControl.Source = IconThumbnailLoader.Load(imagePath);
                 var imageItem = new ImageItem
                 {
                     FilePath = imagePath,

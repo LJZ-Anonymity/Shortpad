@@ -1,6 +1,8 @@
 using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
 using Shortpad.Windows.MainWindows;
+using System.Windows;
+using System.Windows.Controls;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -10,6 +12,37 @@ namespace Shortpad.Tests;
 /// </summary>
 public class ActionRegionViewModelTests
 {
+    [Fact]
+    public void SlotTemplate_FollowsPagingAndDetachesWhenUnloaded()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var (vm, data) = CreateViewModel();
+            data.Buttons[11] = new ButtonData { ButtonID = 11, Title = "第一页", Location = "one" };
+            data.Buttons[111] = new ButtonData { ButtonID = 111, Title = "第二页", Location = "two" };
+            vm.Common.RefreshPages(false);
+            var window = new MainWindow { DataContext = vm };
+            try
+            {
+                var template = (DataTemplate)window.FindResource("ActionSlotTemplate");
+                var button = (Button)template.LoadContent();
+                button.DataContext = vm.Common.Slots[0];
+                button.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.Same(data.Buttons[11], button.Tag);
+
+                vm.Common.SelectPage(1);
+                Assert.Same(data.Buttons[111], button.Tag);
+                button.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                vm.Common.SelectPage(0);
+                Assert.Same(data.Buttons[111], button.Tag);
+
+                button.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.Same(data.Buttons[11], button.Tag);
+            }
+            finally { window.ShutdownResources(); }
+        });
+    }
+
     private static (MainWindowViewModel Vm, FakeDataSource Data) CreateViewModel(int pageCount = 3, bool loop = true)
     {
         var data = new FakeDataSource { PageCount = pageCount, Loop = loop };

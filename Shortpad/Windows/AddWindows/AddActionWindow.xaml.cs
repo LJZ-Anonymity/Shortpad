@@ -32,11 +32,10 @@ namespace Shortpad.Windows.AddWindows
         private readonly ButtonManager buttonManager = new();
         private readonly IconManager iconManager = new();
         private WindowSelectWindow windowSelectWindow;
-        private readonly ButtonDatabase db2 = new(); // 按钮数据库
         private FindAppsWindow findAppsWindow; // FindAppsWindow 的实例引用
         private string selectedImagePath; // 选中的图片路径
         private Appearance _appearance; // 外观设置
-        private ButtonData buttonData; // 按钮数据
+        internal ButtonData? InitialActionData { get; private set; }
         private bool isLoading = true; // 是否正在加载
         private bool isEditMode; // 是否为编辑模式
         public string iconPath; // 图标路径
@@ -147,7 +146,10 @@ namespace Shortpad.Windows.AddWindows
         // 编辑动作，加载动作信息
         private void LoadActionInfo()
         {
-            ButtonData buttonData = db2.GetButtonDataByID(ButtonID, TableName); // 获取按钮数据
+            using var db = new ButtonDatabase();
+            var buttonData = db.GetButtonDataByID(ButtonID, TableName);
+            InitialActionData = buttonData;
+            if (buttonData == null) return;
             switch (buttonData.ActionType)
             {
                 case ActionType.OpenUri:
@@ -273,6 +275,8 @@ namespace Shortpad.Windows.AddWindows
         internal void UpdateSaveAvailability(ActionType type, string? location) =>
             SaveButton.IsEnabled = Shortpad.Services.Actions.ActionEditorValidation.IsReady(type, location);
 
+        internal void FitPreviewTitle() => buttonManager.AutoEllipsisTextBlock(ButtonTitle, 70);
+
         // 更改ButtonName
         private void UpdateTitle(object sender, TextChangedEventArgs e)
         {
@@ -335,7 +339,7 @@ namespace Shortpad.Windows.AddWindows
                     // 更新OpenFile控件中的路径
                     if (ActionInfoGrid.Children.Count > 0 && ActionInfoGrid.Children[0] is OpenFileEditor openFile)
                     {
-                        openFile.LocationTextBox.Text = e.ProcessPath; // 设置路径
+                        openFile.TargetInput.Text = e.ProcessPath; // 设置路径
                         SaveButton.IsEnabled = true; // 启用保存按钮
                     }
 

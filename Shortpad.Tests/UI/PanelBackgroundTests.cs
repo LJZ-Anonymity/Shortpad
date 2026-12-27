@@ -1,13 +1,93 @@
 using System.Windows.Media.Imaging;
+using Shortpad.Windows.MainWindows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using Shortpad.Helpers.UI;
 using System.Windows;
 using Xunit;
+using WpfAnimatedGif;
+using System.Windows.Threading;
+using System.IO;
 
 namespace Shortpad.Tests.UI;
 
 public sealed class PanelBackgroundTests
 {
+    [Fact]
+    public void PanelAnimationPlayback_PausesAndResumesLoadedGif()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var encoder = new GifBitmapEncoder();
+            foreach (byte color in new byte[] { 0, 255 })
+            {
+                var frame = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Gray8, null,
+                    new byte[] { color, color, color, color }, 2);
+                encoder.Frames.Add(BitmapFrame.Create(frame));
+            }
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+            stream.Position = 0;
+            var source = new BitmapImage();
+            source.BeginInit();
+            source.StreamSource = stream;
+            source.EndInit();
+            var image = new Image();
+            PanelAnimationPlayback.SetPlaying(image, false);
+            ImageBehavior.SetAnimatedSource(image, source);
+            var window = new Window { Content = image, Width = 50, Height = 50, Opacity = 0,
+                ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+            try
+            {
+                window.Show();
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var controller = ImageBehavior.GetAnimationController(image);
+                Assert.NotNull(controller);
+                Assert.False(ImageBehavior.GetAutoStart(image));
+                Assert.True(controller.IsPaused);
+                PanelAnimationPlayback.SetPlaying(image, true);
+                Assert.False(controller.IsPaused);
+                PanelAnimationPlayback.SetPlaying(image, false);
+                Assert.True(controller.IsPaused);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public void LayoutStamp_ChangesForPositionSizeAndTransform()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var parent = new Grid();
+            var child = new Border { Width = 40, Height = 40, HorizontalAlignment = HorizontalAlignment.Left };
+            parent.Children.Add(child);
+            void Arrange()
+            {
+                parent.InvalidateMeasure();
+                parent.InvalidateArrange();
+                parent.Measure(new Size(200, 100));
+                parent.Arrange(new Rect(0, 0, 200, 100));
+            }
+            MainWindow.VisualLayout Capture() => MainWindow.VisualLayout.Capture(child, child.RenderSize);
+
+            Arrange();
+            var original = Capture();
+            Assert.Equal(original, Capture());
+            child.Margin = new Thickness(20, 0, 0, 0);
+            Arrange();
+            var moved = Capture();
+            Assert.NotEqual(original, moved);
+            child.Width = 60;
+            Arrange();
+            var resized = Capture();
+            Assert.NotEqual(moved, resized);
+            child.RenderTransform = new TranslateTransform(5, 0);
+            Arrange();
+            Assert.NotEqual(resized, Capture());
+        });
+    }
+
     [Fact]
     public void TitleStrip_UsesAdjacentImageWithoutStretchingOutsideBounds()
     {
