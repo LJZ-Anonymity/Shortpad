@@ -6,6 +6,9 @@ namespace Shortpad.Services.Actions;
 // Editor readiness only. Paths may be offline, shell commands or URI protocols.
 internal static class ActionEditorValidation
 {
+    internal static int ReadSelectionIndex(string? value, int count) =>
+        int.TryParse(value, out int index) && index >= 0 && index < count ? index : count > 0 ? 0 : -1;
+
     internal static bool IsReady(ActionType type, string? location)
     {
         if (string.IsNullOrWhiteSpace(location)) return false;

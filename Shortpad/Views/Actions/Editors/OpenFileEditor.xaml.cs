@@ -381,7 +381,7 @@ namespace Shortpad.Views.Actions.Editors
         {
             RunasAdministrator.IsChecked = buttonData.Data1 == "True"; // 设置运行方式
             TryToOpenExitingWindow.IsChecked = buttonData.Data2 == "True"; // 设置是否尝试打开已存在的窗口
-            WindowStateComboBox.SelectedIndex = int.Parse(buttonData.Data3); // 设置窗口状态
+            WindowStateComboBox.SelectedIndex = Shortpad.Services.Actions.ActionEditorValidation.ReadSelectionIndex(buttonData.Data3, WindowStateComboBox.Items.Count); // 设置窗口状态
             _addWindow.DescriptionTextBox.Text = buttonData.Description; // 设置描述
             _addWindow.UpdateTooltip(); // 更新提示文本
         }
