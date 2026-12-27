@@ -1,12 +1,13 @@
 <UserControl
-    x:Class="Shortpad.Views.Settings.Integration.Mcp.McpControl"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="clr-namespace:Shortpad.Views.Settings.Integration.Mcp"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:local="clr-namespace:Shortpad.Views.Settings.Integration.Mcp"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    x:Class="Shortpad.Views.Settings.Integration.Mcp.McpControl"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     mc:Ignorable="d" d:DesignHeight="870" d:DesignWidth="982"
-    TextElement.Foreground="{DynamicResource TextBrush}">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    TextElement.Foreground="{DynamicResource TextBrush}"
+>
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <local:McpAccessModeConverter x:Key="AccessModeConverter"/>
@@ -38,6 +39,37 @@
             <Setter Property="Opacity" Value="0.80"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,3,0,0"/>
+        </Style>
+        <Style x:Key="ConsentItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Surface" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent"
+                                Background="Transparent" Padding="4,2">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ListItemSelectedBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource TextBoxBorderFocusBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="McpButton" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource SettingsButtonBrush}"/>
@@ -280,7 +312,8 @@
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Text="启用类型后默认允许该类型动作。取消勾选可单独禁用。插件身份从 DLL 元数据验证，无需运行插件；更新或修改后须重新确认。" Style="{StaticResource McpCaption}" TextWrapping="Wrap"/>
                             <Button Content="刷新动作列表" Style="{StaticResource McpButton}" HorizontalAlignment="Left" Click="RefreshConsent_Click" Margin="0,6,0,6"/>
-                            <ListBox x:Name="ActionConsentList" ItemsSource="{Binding ActionConsents}" MaxHeight="240" Background="Transparent" BorderThickness="0"
+                            <ListBox x:Name="ActionConsentList" ItemsSource="{Binding ActionConsents}" MaxHeight="240" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource ConsentItemStyle}"
+                                     ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
                                      AutomationProperties.Name="单动作授权列表">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
