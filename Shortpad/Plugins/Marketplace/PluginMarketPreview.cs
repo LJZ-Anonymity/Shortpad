@@ -55,6 +55,11 @@ public sealed class PluginMarketPreview : UserControl
 
         var heading = new DockPanel { LastChildFill = true };
         var close = CreateButton("×");
+        close.Width = 28;
+        close.Height = 28;
+        close.Padding = new Thickness(0);
+        close.FontSize = 16;
+        close.VerticalAlignment = VerticalAlignment.Center;
         close.ToolTip = "关闭插件市场预览";
         close.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
         DockPanel.SetDock(close, Dock.Right);
@@ -75,6 +80,11 @@ public sealed class PluginMarketPreview : UserControl
         Place(heading, 0);
 
         var summary = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
+        refresh.Width = 48;
+        refresh.Height = 28;
+        refresh.Padding = new Thickness(0);
+        refresh.VerticalAlignment = VerticalAlignment.Center;
+        refresh.ToolTip = "刷新插件列表";
         DockPanel.SetDock(refresh, Dock.Right);
         summary.Children.Add(refresh);
         summary.Children.Add(new TextBlock { Text = "拖拽或右键添加动作", FontSize = 12, Opacity = .75,

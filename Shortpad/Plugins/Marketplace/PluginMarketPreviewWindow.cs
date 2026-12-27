@@ -21,6 +21,7 @@ internal sealed class PluginMarketPreviewWindow : Window
         Width = 330;
         SizeToContent = SizeToContent.Height;
         WindowStyle = WindowStyle.None;
+        ShowInTaskbar = false;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
