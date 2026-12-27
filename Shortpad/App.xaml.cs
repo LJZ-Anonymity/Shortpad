@@ -76,6 +76,8 @@ namespace Shortpad
         private string _previewPausedPath; // 预览暂停图标路径
         private SimpleGlobalHook? hook; // 全局钩子
         private OrderedInputQueue? inputQueue;
+        private Task usageWrite = Task.CompletedTask;
+        private double unsavedUsageSeconds;
         private TaskbarIcon? taskbarIcon; // 托盘图标
         private static readonly Lazy<HashSet<string>> KnownSystemFontNames = new(
             () => new HashSet<string>(
@@ -840,27 +842,26 @@ namespace Shortpad
         // 定时器每5min保存使用时长
         private void Timer_Tick(object sender, EventArgs e)
         {
-            // 使用实际经过的时间，避免固定300秒带来的显示回退
             var now = DateTime.Now;
-            var elapsedSeconds = (now - AppStateManager.RecordedTime).TotalSeconds;
-            if (elapsedSeconds < 0) elapsedSeconds = 0; // 防御系统时间被回拨
+            QueueUsageSave(Math.Max(0, (now - AppStateManager.RecordedTime).TotalSeconds));
+            AppStateManager.RecordedTime = now;
+        }
 
-            // 在后台线程异步执行数据库操作，避免阻塞 UI 线程
-            _ = Task.Run(() =>
+        // Calls originate on the UI thread. Chain writes so exit can flush them
+        // without racing the periodic save. Failed increments remain pending.
+        private void QueueUsageSave(double seconds)
+        {
+            usageWrite = usageWrite.ContinueWith(_ =>
             {
+                unsavedUsageSeconds += seconds;
+                if (unsavedUsageSeconds <= 0) return;
                 try
                 {
-                    var convention = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取设置
-                    if (convention != null)
-                    {
-                        convention.TotalUsageTime += elapsedSeconds; // 增加实际经过秒数
-                        SettingDatabase.SaveTotalUsageTime(convention.TotalUsageTime); // 保存总使用时长到数据库
-                    }
+                    ConventionRepository.AddTotalUsageTime(unsavedUsageSeconds);
+                    unsavedUsageSeconds = 0;
                 }
-                catch { } // 忽略数据库操作异常，避免影响定时器
-            });
-
-            AppStateManager.RecordedTime = now; // 更新记录时间（立即更新，不等待数据库操作）
+                catch (Exception ex) { AppLog.Error("保存使用时长失败", ex); }
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
         #endregion
@@ -1328,16 +1329,14 @@ namespace Shortpad
         /// <summary>
         /// 累计本次会话的使用时长
         /// </summary>
-        private static void SaveSessionUsageTime()
+        private void SaveSessionUsageTime()
         {
-            double currentSessionTime = (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds;
-            if (currentSessionTime <= 0) return;
-
-            var convention = SettingDatabase.GetAllConventions().FirstOrDefault();
-            if (convention == null) return;
-
-            convention.TotalUsageTime += currentSessionTime;
-            SettingDatabase.SaveTotalUsageTime(convention.TotalUsageTime);
+            AppStateManager.Timer.Stop();
+            AppStateManager.Timer.Tick -= Timer_Tick;
+            QueueUsageSave(Math.Max(0, (DateTime.Now - AppStateManager.RecordedTime).TotalSeconds));
+            usageWrite.GetAwaiter().GetResult();
+            if (unsavedUsageSeconds > 0)
+                throw new IOException("使用时长未能保存。");
         }
 
         // 释放托盘图标绑定的事件

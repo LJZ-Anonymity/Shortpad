@@ -133,6 +133,22 @@ namespace Shortpad.Database.SettingRepositories
             transaction.Commit(); // 提交事务
         }
 
+        internal static void AddTotalUsageTime(double seconds)
+        {
+            using var connection = OpenConnection();
+            AddTotalUsageTime(connection, seconds);
+        }
+
+        internal static void AddTotalUsageTime(SQLiteConnection connection, double seconds)
+        {
+            if (!double.IsFinite(seconds) || seconds <= 0) return;
+            using var command = new SQLiteCommand(
+                "UPDATE Convention SET TotalUsageTime = COALESCE(TotalUsageTime, 0) + @seconds WHERE ID = 1", connection);
+            command.Parameters.AddWithValue("@seconds", seconds);
+            if (command.ExecuteNonQuery() != 1)
+                throw new InvalidOperationException("使用时长记录不存在。");
+        }
+
         /// <summary>
         /// 获取常规设置信息
         /// </summary>
