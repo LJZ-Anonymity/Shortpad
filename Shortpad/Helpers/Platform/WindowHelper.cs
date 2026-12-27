@@ -264,7 +264,7 @@ namespace Shortpad.Helpers.Platform
         {
             nint foregroundWindow = GetCurrentForegroundWindow(); // 获取当前活动窗口句柄
             uint processId = GetWindowProcessId(foregroundWindow); // 获取窗口进程ID
-            Process process = Process.GetProcessById((int)processId); // 获取进程对象
+            using Process process = Process.GetProcessById((int)processId); // 获取进程对象
             return process.ProcessName; // 返回进程名称
         }
 

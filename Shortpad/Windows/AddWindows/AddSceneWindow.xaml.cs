@@ -93,37 +93,35 @@ namespace Shortpad.Windows.AddWindows
             var processList = new List<(string FileName, string ProcessName)>();
             var db = new ActionPageDatabase();
             var allScenes = db.GetAllSceneData(); // 获取所有场景数据
+            Process[] processes = Array.Empty<Process>();
             try
             {
-                var processes = Process.GetProcesses().Where(p => HasWindow(p)).Take(20); // 获取进程列表，最多20个
+                processes = Process.GetProcesses();
+                int windowCount = 0;
                 foreach (var process in processes)
                 {
                     try
                     {
-                        string processFileName = process.MainModule.FileName; // 进程文件名
-                        string fullProcessName = Path.GetFileName(processFileName)?.ToLower(); // 进程名（带后缀，小写）
-                        string processName = Path.GetFileNameWithoutExtension(process.ProcessName); // 进程名（去除后缀）
-
-                        // 检查是否与数据库中已有场景重复
+                        if (!HasWindow(process)) continue;
+                        if (++windowCount > 20) break;
+                        string processFileName = process.MainModule.FileName;
+                        string fullProcessName = Path.GetFileName(processFileName)?.ToLower();
+                        string processName = Path.GetFileNameWithoutExtension(process.ProcessName);
                         bool isDuplicate = allScenes.Any(scene =>
                             scene.SceneTag?.ToLower() == processName &&
                             scene.SceneProcess?.Equals(processFileName, StringComparison.OrdinalIgnoreCase) == true);
-
-                        if (isDuplicate) continue; // 跳过重复的进程
-
-                        if (processList.Any(p => p.FileName.Equals(processFileName, StringComparison.OrdinalIgnoreCase)))
-                            continue; // 已经添加过该应用，跳过
-
-                        processList.Add((processFileName, fullProcessName)); // 添加到列表
+                        if (isDuplicate || processList.Any(p => p.FileName.Equals(processFileName, StringComparison.OrdinalIgnoreCase)))
+                            continue;
+                        processList.Add((processFileName, fullProcessName));
                     }
-                    catch { }
-                    finally
-                    {
-                        process?.Dispose(); // 释放资源
-                    }
+                    catch { } // 进程可能退出，或无权读取其路径。
                 }
             }
-            catch { } // 忽略异常
+            catch { }
+            finally
+            {
+                foreach (var process in processes) process.Dispose();
+            }
             return processList; // 返回进程列表
         }
 
