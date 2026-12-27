@@ -27,7 +27,7 @@ internal sealed class RadialInputHost : IDisposable
     private IReadOnlyDictionary<RadialActionRef, ImageSource> icons = new Dictionary<RadialActionRef, ImageSource>();
     private WindowContextSnapshot context = new(0, 0, false, null);
     private RadialCoordinateFrame frame;
-    private bool active, disposed, blockedUntilUp, escapeOwned;
+    private bool active, disposed, blockedUntilUp, escapeOwned, reloadWorkerRunning;
     private readonly RadialReleaseWatchdog releaseWatchdog = new();
     private int key;
     private long topology, generation, reloadGeneration;
@@ -51,51 +51,81 @@ internal sealed class RadialInputHost : IDisposable
     // Invalidate immediately; a failed or superseded reload leaves the feature disarmed.
     internal void Reload()
     {
-        long request;
         lock (sync)
         {
             if (disposed) return;
-            request = ++reloadGeneration;
+            ++reloadGeneration;
             StopLocked();
             session?.Disarm();
             session = null;
             config = null;
             valid = new();
             icons = new Dictionary<RadialActionRef, ImageSource>();
+            if (reloadWorkerRunning) return;
+            reloadWorkerRunning = true;
+            _ = Task.Run(ReloadLoop);
         }
-        _ = Task.Run(() =>
+    }
+
+    // Only one database/icon scan runs at a time. Changes during a scan
+    // invalidate it and cause the worker to load the newest generation.
+    private void ReloadLoop()
+    {
+        while (true)
         {
-            try
+            long request;
+            lock (sync)
             {
-                var loaded = RadialConfigurationStore.ForCurrentUser().Load().Configuration;
-                var next = loaded with { Scenes = new(loaded.Scenes, StringComparer.OrdinalIgnoreCase) };
-                if (!next.Enabled || !IsTrigger(next.TriggerKey)) return;
-                var db = new ButtonDatabase();
-                var bound = next.Global.Concat(next.Scenes.Values.SelectMany(s => s).Select(s => s.Action))
-                    .OfType<RadialActionRef>().ToHashSet();
-                var refs = new HashSet<RadialActionRef>();
-                var loadedIcons = new Dictionary<RadialActionRef, ImageSource>();
-                foreach (var x in db.GetAllButtons().Where(x => x.Data.ActionType != null))
+                if (disposed) { reloadWorkerRunning = false; return; }
+                request = reloadGeneration;
+            }
+            try { LoadGeneration(request); }
+            catch (Exception ex) { AppLog.Error("加载轮盘配置失败", ex); }
+            lock (sync)
+            {
+                if (disposed || request == reloadGeneration)
                 {
-                    var reference = new RadialActionRef(x.TableName, x.Data.ButtonID,
-                        RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title);
-                    refs.Add(reference);
-                    if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
-                }
-                lock (sync)
-                {
-                    if (disposed || request != reloadGeneration) return;
-                    config = next;
-                    blockedUntilUp = RadialDesktop.IsDown(RadialTriggers.VirtualKey(next.TriggerKey));
-                    valid = refs;
-                    icons = loadedIcons;
-                    var created = new RadialHostSession(IsValid, layout =>
-                        RadialWindowsActions.CreateGate(layout, ReadExecution, IsValid, dispatcher));
-                    if (created.Arm(next, false)) session = created;
+                    reloadWorkerRunning = false;
+                    return;
                 }
             }
-            catch (Exception ex) { AppLog.Error("加载轮盘配置失败", ex); }
-        });
+        }
+    }
+
+    private bool IsReloadCurrent(long request)
+    {
+        lock (sync) return !disposed && request == reloadGeneration;
+    }
+
+    private void LoadGeneration(long request)
+    {
+        var loaded = RadialConfigurationStore.ForCurrentUser().Load().Configuration;
+        var next = loaded with { Scenes = new(loaded.Scenes, StringComparer.OrdinalIgnoreCase) };
+        if (!next.Enabled || !IsTrigger(next.TriggerKey) || !IsReloadCurrent(request)) return;
+        var db = new ButtonDatabase();
+        var bound = next.Global.Concat(next.Scenes.Values.SelectMany(s => s).Select(s => s.Action))
+            .OfType<RadialActionRef>().ToHashSet();
+        var refs = new HashSet<RadialActionRef>();
+        var loadedIcons = new Dictionary<RadialActionRef, ImageSource>();
+        foreach (var x in db.GetAllButtons().Where(x => x.Data.ActionType != null))
+        {
+            if (!IsReloadCurrent(request)) return;
+            var reference = new RadialActionRef(x.TableName, x.Data.ButtonID,
+                RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title);
+            refs.Add(reference);
+            if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
+        }
+        lock (sync)
+        {
+            if (disposed || request != reloadGeneration) return;
+            config = next;
+            blockedUntilUp = RadialDesktop.IsDown(RadialTriggers.VirtualKey(next.TriggerKey));
+            valid = refs;
+            icons = loadedIcons;
+            var created = new RadialHostSession(IsValid, layout =>
+                RadialWindowsActions.CreateGate(layout, ReadExecution, IsValid, dispatcher));
+            if (created.Arm(next, false)) session = created;
+        }
     }
 
     private static ImageSource LoadRadialIcon(string? path)
