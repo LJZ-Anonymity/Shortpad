@@ -26,6 +26,10 @@ Shortpad 是一个基于 WPF（.NET 10）开发的 Windows 桌面工具。通过
 
 ---
 
+## 界面预览
+
+![面板触发设置，浅色主题](website/assets/settings-panel-triggers.png)
+
 ## 安装与使用
 
 1. 在 [GitHub Releases](https://github.com/LJZ-Anonymity/Shortpad/releases) 获取发布的 Windows x64 压缩包。
