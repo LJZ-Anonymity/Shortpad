@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142320">
+  <meta name="description" content="浏览 Shortpad 公开插件市场，搜索插件并查看版本、来源和下载信息。">
+  <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <title>插件市场 — Shortpad</title>
+</head>
+<body>
+  <header class="header"><div class="nav wrap">
+    <a class="brand" href="../" aria-label="Shortpad 首页"><img src="../assets/mark.svg" alt="" width="34" height="34">Shortpad<span class="brand-dot">.</span></a>
+    <nav aria-label="主导航"><a href="../#features">功能</a><a href="./" aria-current="page">插件市场</a><a href="../#guide">快速开始</a></nav>
+    <a class="source" href="https://github.com/LJZ-Anonymity/Shortpad">GitHub ↗</a>
+  </div></header>
+  <main>
+    <section class="market-hero"><div class="wrap">
+      <div class="eyebrow"><span class="status-dot"></span> PLUGIN MARKET</div>
+      <h1>插件市场</h1>
+      <p>浏览公开索引中的 Shortpad 插件，查看版本、平台和来源。</p>
+    </div></section>
+    <section class="section wrap market-page" aria-label="插件列表">
+      <div class="market-tools">
+        <label for="search">搜索插件</label>
+        <input id="search" type="search" placeholder="名称、作者或关键词…" autocomplete="off">
+        <label for="platform">平台</label>
+        <select id="platform"><option value="">全部平台</option></select>
+        <span id="count" aria-live="polite"></span>
+      </div>
+      <div class="plugin-grid" id="plugin-list" aria-live="polite"><p>正在读取插件索引…</p></div>
+      <noscript>请访问 <a class="text-link" href="https://github.com/LJZ-Anonymity/Shortpad.PluginRegistry">公开索引</a> 查看插件。</noscript>
+      <aside class="market-note">
+        <h3>安装前请核对来源</h3>
+        <p>插件以当前用户权限运行。下载后可在 Shortpad 的插件设置中从文件安装，或使用索引安装与恢复。请核对版本、平台和 SHA-256。</p>
+        <a class="text-link" href="https://github.com/LJZ-Anonymity/Shortpad.PluginRegistry">查看市场索引 ↗</a>
+      </aside>
+    </section>
+  </main>
+  <footer><div class="wrap footer-inner">
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="28" height="28" alt="">Shortpad<span class="brand-dot">.</span></a>
+    <span>开源项目 · MIT License</span>
+    <a href="https://github.com/LJZ-Anonymity/Shortpad/issues">反馈问题 ↗</a>
+  </div></footer>
+  <script src="../market.js" defer></script>
+</body>
+</html>

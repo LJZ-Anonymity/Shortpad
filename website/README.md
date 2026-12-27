@@ -2,12 +2,12 @@
 
 The site is plain HTML, CSS and JavaScript. To preview locally, run
 `python -m http.server 8000 --directory website` from the repository root,
-then open `http://localhost:8000`.
+then open `http://localhost:8000`. The full market lives at `/plugins/`.
 
 The Pages workflow copies the public plugin registry index at deployment time.
 It runs when website files change, on demand, and daily. The checked-in
 `index.json` is a local preview snapshot. New plugins use a fallback icon until
-an icon is added under `assets` and mapped by ID in `app.js`.
+an icon is added under `assets` and mapped by ID in `market.js`.
 
 In repository Settings → Pages, set the source to GitHub Actions. The
 `Publish website` workflow deploys the `website` directory to GitHub Pages.
