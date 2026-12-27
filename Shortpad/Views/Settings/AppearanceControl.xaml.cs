@@ -42,6 +42,7 @@ namespace Shortpad.Views.Settings
         private readonly ButtonDatabase db2 = new();
         private SolidColorBrush _currentBrush;
         private SettingManager settingManager;
+        internal Task<bool> Initialization { get; }
         private bool _isInitializing = true;
         private int _suppressWrites; // 批量刷新界面（重置/预置/导入/补应用字体）时临时抑制写库
         private bool WritesSuppressed => _isInitializing || _suppressWrites > 0;
@@ -122,30 +123,32 @@ namespace Shortpad.Views.Settings
             this.DataContext = this;
             InitializeSettingsDebounceTimer(); // 提前创建，避免初始化窗口期内空引用
 
-            Dispatcher.BeginInvoke(new Action(async () =>
+            Initialization = Dispatcher.InvokeAsync(new Func<Task<bool>>(async () =>
             {
                 try
                 {
-                    if (settingManager == null) return;
+                    if (settingManager == null) return false;
                     await InitializeAsync();
-                    if (settingManager == null) return;
+                    if (settingManager == null) return false;
                     await InitializeFontComboBoxes();
-                    if (settingManager == null) return;
+                    if (settingManager == null) return false;
 
                     // 设置项已按当前生效主题加载完毕，这里仅修正标签高亮。
                     // 必须在初始化之后做：在此之前控件还没填值，切换动作也没有可写的目标。
                     SyncThemeTabWithActiveTheme();
                     RefreshResetButton();
+                    return true;
                 }
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"AppearanceControl Initialization Error: {ex.Message}");
+                    return false;
                 }
                 finally
                 {
                     _isInitializing = false; // 确保无论成功失败，初始化标志都能正确释放
                 }
-            }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }), System.Windows.Threading.DispatcherPriority.Loaded).Task.Unwrap();
         }
 
         #endregion

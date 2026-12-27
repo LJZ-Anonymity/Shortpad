@@ -26,13 +26,15 @@ public sealed class AppearanceChangeTests
                     owner = new SettingWindow();
                     await owner._settingManager.CacheOriginalSettingsAsync();
                     page = new AppearanceControl(owner);
-                    await Task.Delay(500);
+                    Assert.True(await page.Initialization.WaitAsync(TimeSpan.FromSeconds(30)));
                     var slider = (Slider)page.FindName("ButtonSizeSlider");
                     var reset = (Button)page.FindName("ResetAppearanceButton");
                     double original = slider.Value;
                     Assert.Equal(Visibility.Collapsed, reset.Visibility);
                     slider.Value = original < slider.Maximum ? original + 1 : original - 1;
-                    await Task.Delay(400);
+                    var deadline = System.Diagnostics.Stopwatch.StartNew();
+                    while (reset.Visibility != Visibility.Visible && deadline.Elapsed < TimeSpan.FromSeconds(10))
+                        await Task.Delay(20);
                     Assert.Equal(Visibility.Visible, reset.Visibility);
                     reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(Visibility.Collapsed, reset.Visibility);
