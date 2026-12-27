@@ -42,7 +42,13 @@
             <ComboBoxItem>
                 <Grid>
                     <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="加载扩展" Margin="25,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="加载插件" Margin="25,0" VerticalAlignment="Center"/>
+                </Grid>
+            </ComboBoxItem>
+            <ComboBoxItem>
+                <Grid>
+                    <ui:IconImage Source="{x:Static icons:LucideIcons.SquareTerminal}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                    <TextBlock Text="执行命令" Margin="25,0" VerticalAlignment="Center"/>
                 </Grid>
             </ComboBoxItem>
         </ComboBox>

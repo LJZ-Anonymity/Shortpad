@@ -135,6 +135,10 @@ namespace Shortpad.Windows.AddWindows
                     ChoiceComboBox.SelectedIndex = 2;
                     ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
                     break; // 加载插件
+                case 6:
+                    ChoiceComboBox.SelectedIndex = 3;
+                    ActionInfoGrid.Children.Add(new CommandEditor(this));
+                    break;
                 default:
                     break; // 其他情况
             }
@@ -161,6 +165,10 @@ namespace Shortpad.Windows.AddWindows
                     ChoiceComboBox.SelectedIndex = 2;
                     ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
                     break; // 加载插件
+                case ActionType.ExecuteCommand:
+                    ChoiceComboBox.SelectedIndex = 3;
+                    ActionInfoGrid.Children.Add(new CommandEditor(this));
+                    break;
                 default:
                     break; // 其他情况
             }
@@ -393,6 +401,10 @@ namespace Shortpad.Windows.AddWindows
                     ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
                     SetWindowHeight(0); // 设置窗口高度
                     break; // 加载插件
+                case 3:
+                    ActionInfoGrid.Children.Add(new CommandEditor(this));
+                    SetWindowHeight(0);
+                    break;
                 default:
                     {
                         var toast = new ToastManager(); // 创建 ToastManager 实例
@@ -508,6 +520,12 @@ namespace Shortpad.Windows.AddWindows
                     break;
                 case 1:
                     SetDefaultVectorImage(LucideIcons.Link);
+                    break;
+                case 2:
+                    SetDefaultVectorImage(LucideIcons.Puzzle);
+                    break;
+                case 3:
+                    SetDefaultVectorImage(LucideIcons.SquareTerminal);
                     break;
                 default:
                     SetButtonImage(DEFAULT_IMAGE_PATH);

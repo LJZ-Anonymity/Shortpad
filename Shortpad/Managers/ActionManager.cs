@@ -2,10 +2,11 @@ using Shortpad.Contracts.Launching;
 using Shortpad.Windows.MainWindows;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
+using Shortpad.Services.Actions;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
-using Shortpad.Plugins;
 using Shortpad.Managers;
+using Shortpad.Plugins;
 using Shortpad.Models;
 using System.Windows;
 using System.IO;
@@ -71,6 +72,11 @@ namespace Shortpad.Managers
                         break;
                     case ActionType.OpenActionPage:
                         OpenActionPage(data);
+                        break;
+                    case ActionType.ExecuteCommand:
+                        try { await CommandActionRunner.RunAsync(data); }
+                        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { ShowToast("已取消管理员运行。", ToastType.Common); }
+                        catch (Exception ex) { ShowToast("命令启动失败：" + ex.Message, ToastType.Error); }
                         break;
                     default:
                         ShowToast($"未知的动作类型：{data.ActionType}", ToastType.Error);

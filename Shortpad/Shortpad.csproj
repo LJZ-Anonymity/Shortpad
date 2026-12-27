@@ -48,7 +48,9 @@
 	<Target Name="CopyHostAfterBuild" AfterTargets="Build">
 		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
 		<ItemGroup>
-			<_HostFiles Include="$(PluginHostOutputDir)**\*.*" />
+			<!-- 共享程序集由主程序的项目引用提供，避免宿主旧输出覆盖新版本。 -->
+			<_HostFiles Include="$(PluginHostOutputDir)**\*.*"
+			            Exclude="$(PluginHostOutputDir)Shortpad.Contracts.*;$(PluginHostOutputDir)Shortpad.Platform.*;$(PluginHostOutputDir)Shortpad.UI.*" />
 		</ItemGroup>
 		<Warning Condition="'@(_HostFiles)' == ''" Text="[Shortpad] 未找到 PluginHost 输出：$(PluginHostOutputDir)，扩展功能将不可用。" />
 		<Copy SourceFiles="@(_HostFiles)" DestinationFolder="$(OutDir)%(RecursiveDir)" SkipUnchangedFiles="true" />
@@ -59,7 +61,8 @@
 		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
 		<ItemGroup>
 			<_HostFiles Remove="@(_HostFiles)" />
-			<_HostFiles Include="$(PluginHostOutputDir)**\*.*" />
+			<_HostFiles Include="$(PluginHostOutputDir)**\*.*"
+			            Exclude="$(PluginHostOutputDir)Shortpad.Contracts.*;$(PluginHostOutputDir)Shortpad.Platform.*;$(PluginHostOutputDir)Shortpad.UI.*" />
 		</ItemGroup>
 		<Error Condition="'@(_HostFiles)' == ''" Text="[Shortpad] 发布前未找到 PluginHost 输出：$(PluginHostOutputDir)。请先构建 PluginHost。" />
 		<Copy SourceFiles="@(_HostFiles)" DestinationFolder="$(PublishDir)%(RecursiveDir)" SkipUnchangedFiles="true" />

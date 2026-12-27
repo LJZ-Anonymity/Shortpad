@@ -16,7 +16,7 @@
     Loaded="LoadPlugin_Loaded"
 >
     <Grid>
-        <Label Content="插件路径" HorizontalAlignment="Left" Margin="87,15,0,0" VerticalAlignment="Top"/>
+        <Label Content="插件路径" HorizontalAlignment="Left" Margin="100,15,0,0" VerticalAlignment="Top"/>
         <TextBox x:Name="LocationTextBox" Style="{StaticResource ResourceKey=AddressTextBox}" HorizontalAlignment="Left" Margin="162,15,0,0" TextWrapping="Wrap" VerticalAlignment="Top" Width="231" SizeChanged="LocationTextBox_SizeChanged" TextChanged="LocationTextBox_TextChanged"/>
         <Button x:Name="SelectButton" Content="···" Style="{StaticResource Select}" HorizontalAlignment="Left" Margin="393,15,0,0" VerticalAlignment="Top" Width="40" Height="{Binding ActualHeight, ElementName=LocationTextBox}" Click="OpenContextMenu"/>
         <Popup x:Name="LoadPluginPopup" PopupAnimation="Fade" Width="180" Height="62" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False">

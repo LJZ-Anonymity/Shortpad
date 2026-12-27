@@ -446,6 +446,8 @@ namespace Shortpad.Windows.Menus
         // 加载扩展
         private void LoadPlugin(object sender, RoutedEventArgs e) => CloseAndOpenAddWindow(5);
 
+        private void ExecuteCommand(object sender, RoutedEventArgs e) => CloseAndOpenAddWindow(6);
+
         // 创建打开文件动作
         private void CreatOpenFileAction(object sender, RoutedEventArgs e)
         {

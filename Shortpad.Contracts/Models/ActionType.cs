@@ -11,7 +11,8 @@
         OpenUwpApp,    // 打开UWP应用
         OpenUri,       // 执行 URI 协议命令（weixin://、steam:// 等）
         LoadPlugin, // 加载插件
-        OpenActionPage // 打开动作页面
+        OpenActionPage, // 打开动作页面
+        ExecuteCommand // 执行 CMD 或 PowerShell 命令
     }
 
     public static class ActionTypeNames
@@ -49,5 +50,8 @@
      *   Location：协议命令，如 weixin://launchapplet/?app_id=xxx
      *   Data1：是否用管理员身份运行（True/False）
      *   Data3：窗口状态（0/1/2）
+     * ExecuteCommand：
+     *   Location 为单行命令正文，
+     *   Data1/2/3 留空。
      */
 }

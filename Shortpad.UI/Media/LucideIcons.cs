@@ -18,6 +18,11 @@ public static class LucideIcons
     public static DrawingImage Plus { get; } = Create(
         Geometry.Parse("M5,12 L19,12 M12,5 L12,19"));
 
+    // Lucide square-terminal (ISC), 24 × 24 viewBox.
+    public static DrawingImage SquareTerminal { get; } = Create(
+        new RectangleGeometry(new Rect(2, 4, 20, 16), 2, 2),
+        Geometry.Parse("M6 8 l4 4 -4 4 M12 16 h6"));
+
     public static DrawingImage Search { get; } = Create(
         Geometry.Parse("M21,21 L16.66,16.66"),
         new EllipseGeometry(new Point(11, 11), 8, 8));

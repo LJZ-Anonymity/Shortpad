@@ -1,0 +1,31 @@
+<UserControl
+    xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
+    xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    x:Class="Shortpad.Views.Actions.Editors.CommandEditor"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    
+    Loaded="OnLoaded"
+>
+    <Grid>
+        <Label Content="命令" Margin="122,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+        <StackPanel Width="272" Margin="161,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid>
+                <TextBox x:Name="CommandBox" Style="{StaticResource AddressTextBox}" Width="232" HorizontalAlignment="Left" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" TextChanged="CommandChanged"/>
+                <Button x:Name="SelectButton" Style="{StaticResource Select}" Content="选择..." HorizontalAlignment="Left" Margin="232,0,0,0" Width="40" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=CommandBox}" Click="OpenMenu"/>
+                <Popup x:Name="CommandPopup" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom" AllowsTransparency="True" StaysOpen="False" Width="180" Height="35">
+                    <Border Background="{DynamicResource PopupSurfaceBrush}" CornerRadius="3" Margin="3">
+                        <Button Style="{StaticResource MenuButton}" Click="PasteCommand">
+                            <Grid>
+                                <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardList}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                                <TextBlock Text="从剪贴板粘贴" Margin="26,0,0,0" VerticalAlignment="Center" FontSize="13"/>
+                            </Grid>
+                        </Button>
+                    </Border>
+                </Popup>
+            </Grid>
+            <CheckBox x:Name="AdminBox" Content="用管理员身份运行" Margin="0,8,0,0" ToolTip="在原生终端中以管理员权限运行，系统可能要求确认。"/>
+            <TextBlock Margin="4,5,0,0" FontSize="11" TextWrapping="Wrap" x:Name="Hint" Foreground="{DynamicResource TextSecondaryBrush}" Text="输入单行命令。Windows 中可使用 powershell -Command &quot;命令&quot;。"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

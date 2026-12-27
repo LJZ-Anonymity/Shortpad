@@ -118,6 +118,8 @@
 
 面板动作支持 OpenFile、OpenWebsite、OpenFiles、OpenUwpApp、OpenUri。类型启用后默认允许，单动作例外优先。LoadPlugin 仅回环可用，须启用类型并验证插件指纹，仅限可验证的单 DLL 托管插件。应用和窗口范围的搜索与执行分别授权。鉴权和限流规则见上文。旧测试版工具已移除。
 
+ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Location 保存单行命令原文，Data1 保存管理员运行标志，Data2、Data3 留空。平台层负责启动原生终端。Windows 使用 CMD 和 UAC，Linux 使用已安装的终端及可选 sudo，macOS 使用 Terminal 及可选 sudo。Windows 中调用 PowerShell 可使用 `powershell -Command "命令"`。目前主程序仍为 Windows WPF，Linux 和 macOS 的界面及实际运行尚未验收。
+
 当前动作执行接口不提供可靠的外部完成回执，启动失败也可能由本机提示显示。MCP 不提供完成状态查询，客户端不得把 triggered 当作完成证明。
 
 当前动作执行接口不提供可靠的外部完成回执，启动失败也可能由本机提示显示。MCP 不提供完成状态查询，客户端不得把 triggered 当作完成证明。

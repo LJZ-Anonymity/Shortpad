@@ -15,10 +15,10 @@
     Background="{x:Null}"
     WindowStyle="None"
     Topmost="True"
-    Height="440"
+    Height="472"
     Width="758"
 >
-    <Grid x:Name="MainGrid" Width="178" Height="221" Margin="9,8,571,211">
+    <Grid x:Name="MainGrid" Width="178" Height="253" Margin="9,8,571,211">
         <!-- 窗口阴影 -->
         <Rectangle Fill="{DynamicResource WindowBackgroundBrush}" Margin="5,7">
             <Rectangle.Effect>
@@ -59,6 +59,12 @@
                     </Grid>
                 </Button>
                 <Rectangle Height="1" Fill="{DynamicResource SliderBrush}"/>
+                <Button Click="ExecuteCommand" Style="{StaticResource MenuButton}" Margin="0,3,0,0">
+                    <Grid>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.SquareTerminal}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="执行命令"/>
+                    </Grid>
+                </Button>
                 <Button Click="LoadPlugin" Style="{StaticResource MenuButton}" Margin="0,3,0,0">
                     <Grid>
                         <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
