@@ -78,8 +78,14 @@ namespace Shortpad.Database.Core
         /// </summary>
         public List<string> GetAllTableNames()
         {
+            using var connection = OpenConnection();
+            return GetAllTableNames(connection, CancellationToken.None);
+        }
+
+        private static List<string> GetAllTableNames(SQLiteConnection connection, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var candidates = new List<string>();
-            using var connection = OpenConnection(); // 打开数据库连接
             using (var command = new SQLiteCommand("SELECT name FROM sqlite_master WHERE type='table';", connection)) // 创建命令对象
             using (var reader = command.ExecuteReader())
             {
@@ -93,6 +99,7 @@ namespace Shortpad.Database.Core
             var tableNames = new List<string>();
             foreach (string tableName in candidates)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!HasButtonColumns(connection, tableName)) continue; // 跳过结构管理表等非按钮表
                 tableNames.Add(tableName); // 添加按钮表名到列表
             }
@@ -628,10 +635,9 @@ namespace Shortpad.Database.Core
             if (string.IsNullOrWhiteSpace(keyword))
                 return results;
 
-            foreach (var tableName in GetAllTableNames())
+            using var connection = OpenConnection();
+            foreach (var tableName in GetAllTableNames(connection, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                using var connection = OpenConnection();
                 cancellationToken.ThrowIfCancellationRequested();
                 string quotedTable = QuoteIdentifier(tableName);
                 using var command = new SQLiteCommand(
@@ -761,10 +767,10 @@ namespace Shortpad.Database.Core
 
         internal List<(ButtonData Data, string TableName)> GetAllButtons(CancellationToken cancellationToken)
         {
-            var results = new List<(ButtonData Data, string TableName)>();
-            var tables = GetAllTableNames();
             cancellationToken.ThrowIfCancellationRequested();
+            var results = new List<(ButtonData Data, string TableName)>();
             using var connection = OpenConnection();
+            var tables = GetAllTableNames(connection, cancellationToken);
 
             foreach (var tableName in tables)
             {

@@ -5,6 +5,7 @@ using Shortpad.Windows.MainWindows;
 using System.Windows.Threading;
 using Shortpad.Models.Settings;
 using Shortpad.Database.Core;
+using Shortpad.Helpers.UI;
 using Shortpad.Managers;
 using System.Windows;
 using System.IO;
@@ -53,6 +54,9 @@ namespace Shortpad.Managers
 
         #region 图标资源
 
+        private static readonly object TrayIconGate = new();
+        private static readonly (string Path, PanelImageFileVersion? Version, BitmapImage? Image)[] TrayIcons = new (string, PanelImageFileVersion?, BitmapImage?)[2];
+
         // 支持外部传入路径的托盘图标获取
         public static BitmapImage GetTrayIcon(string runningPath = null, string pausedPath = null, bool? pause = null)
         {
@@ -66,10 +70,25 @@ namespace Shortpad.Managers
             {
                 try
                 {
-                    if (path.StartsWith("pack://")) // 支持pack://资源
-                        return new BitmapImage(new Uri(path, UriKind.Absolute));
-                    if (File.Exists(path)) // 支持本地文件
-                        return new BitmapImage(new Uri(path, UriKind.Absolute));
+                    bool isPack = path.StartsWith("pack://", StringComparison.OrdinalIgnoreCase);
+                    var version = isPack ? null : PanelImageFileVersion.Read(path);
+                    if (!isPack && version?.Exists != true) return null;
+                    int slot = isPaused ? 1 : 0;
+                    lock (TrayIconGate)
+                    {
+                        var cached = TrayIcons[slot];
+                        if (cached.Path == path && cached.Version == version && cached.Image != null)
+                            return cached.Image;
+                        var image = new BitmapImage();
+                        image.BeginInit();
+                        image.CacheOption = BitmapCacheOption.OnLoad;
+                        image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                        image.UriSource = new Uri(path, UriKind.Absolute);
+                        image.EndInit();
+                        image.Freeze();
+                        TrayIcons[slot] = (path, version, image);
+                        return image;
+                    }
                 }
                 catch { }
             }

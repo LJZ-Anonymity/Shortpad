@@ -17,8 +17,6 @@ namespace Shortpad.Database.Core
         // 数据库连接
         public SQLiteConnection OpenConnection() => DatabaseHelper.OpenConnection("ActionPage.db");
 
-        private readonly ButtonDatabase db2 = new(); // 按钮数据库
-
         public ActionPageDatabase()
         {
             EnsureDatabaseDirectoryExists(); // 确保数据库目录存在
@@ -152,7 +150,8 @@ namespace Shortpad.Database.Core
             }
 
             // 获取动作页数量
-            int actionPageCount = db2.TableExists(sceneTag) ? db2.GetTotalAntionPageIndex(sceneTag) : 0;
+            using var buttons = new ButtonDatabase();
+            int actionPageCount = buttons.TableExists(sceneTag) ? buttons.GetTotalAntionPageIndex(sceneTag) : 0;
             var sceneData = new SceneData
             {
                 SceneName = sceneName, // 不带后缀的文件名
@@ -563,7 +562,8 @@ namespace Shortpad.Database.Core
         /// <param name="actionPageIndex"> 动作页索引 </param>
         public string GetActionPageSize(string tableName, int actionPageIndex)
         {
-            var buttonDatas = db2.GetButtonDataByPage(tableName, actionPageIndex);
+            using var buttons = new ButtonDatabase();
+            var buttonDatas = buttons.GetButtonDataByPage(tableName, actionPageIndex);
 
             int totalSize = 0;
             foreach (var buttonData in buttonDatas.Values)
