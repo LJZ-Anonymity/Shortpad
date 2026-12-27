@@ -9,6 +9,7 @@
     x:Class="Shortpad.Windows.MainWindows.MainWindow"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
+    xmlns:market="clr-namespace:Shortpad.Plugins.Marketplace"
     xmlns:helpers="clr-namespace:Shortpad.Helpers.UI"
     xmlns:tb="http://www.hardcodet.net/taskbar"
     mc:Ignorable="d"
@@ -420,6 +421,19 @@
                             </ToolTip>
                         </Button.ToolTip>
                     </Button>
+                    <Button x:Name="PluginMarketButton" HorizontalAlignment="Right" Margin="0,0,6,0"
+                            Style="{StaticResource Task}" Click="PluginMarketButton_Click" ToolTip="插件市场预览"
+                            AutomationProperties.Name="插件市场预览">
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}"
+                                      Color="{Binding DataContext.ToolbarIconColor, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </Button>
+                    <Popup x:Name="PluginMarketPopup" PlacementTarget="{Binding ElementName=ViewBorder}"
+                           Placement="Right" HorizontalOffset="6" AllowsTransparency="True" StaysOpen="True"
+                           PopupAnimation="Fade" Opened="PluginMarketPopup_Opened" Closed="PluginMarketPopup_Closed">
+                        <market:PluginMarketPreview x:Name="MarketPreview" CloseRequested="PluginMarketPreview_CloseRequested"
+                                                    MarketRequested="PluginMarketPreview_MarketRequested"
+                                                    PreviewKeyDown="PluginMarketPreview_PreviewKeyDown"/>
+                    </Popup>
                 </Grid>
                 <!-- 通用动作 -->
                 <ItemsControl x:Name="CommonGrid" ItemsSource="{Binding Common.Slots}" ItemTemplate="{StaticResource ActionSlotTemplate}"

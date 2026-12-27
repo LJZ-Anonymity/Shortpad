@@ -8,7 +8,7 @@ namespace Shortpad.Plugins.Marketplace;
 
 internal sealed class PluginMarketWindow : Window
 {
-    private const string DefaultIndex =
+    internal const string DefaultIndex =
         "https://api.github.com/repos/LJZ-Anonymity/Shortpad.PluginRegistry/contents/index.json?ref=main";
     private readonly TextBox source = new() { MinWidth = 260 };
     private readonly TextBox search = new() { Margin = new Thickness(0, 8, 0, 8) };

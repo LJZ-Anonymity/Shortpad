@@ -61,6 +61,15 @@ namespace Shortpad.Windows.MainWindows
         public MainWindow()
         {
             InitializeComponent();
+            IsVisibleChanged += (_, _) => { if (!IsVisible) PluginMarketPopup.IsOpen = false; };
+            LocationChanged += (_, _) => PluginMarketPopup.IsOpen = false;
+            Deactivated += (_, _) => PluginMarketPopup.IsOpen = false;
+            PreviewMouseDown += (_, _) =>
+            {
+                if (PluginMarketPopup.IsOpen && !PluginMarketButton.IsMouseOver)
+                    PluginMarketPopup.IsOpen = false;
+            };
+            PreviewKeyDown += PluginMarketPreview_PreviewKeyDown;
             LayoutUpdated += PanelLayoutUpdated;
             _imageSourceDescriptor = DependencyPropertyDescriptor.FromProperty(
                 System.Windows.Controls.Image.SourceProperty, typeof(System.Windows.Controls.Image));
@@ -854,6 +863,30 @@ namespace Shortpad.Windows.MainWindows
 
             bool isGlobal = data.Data1 == GLOBAL_STYLE;
             RenderRegion(isGlobal ? vm.Global : vm.Common);
+        }
+
+        private void PluginMarketButton_Click(object sender, RoutedEventArgs e) =>
+            PluginMarketPopup.IsOpen = !PluginMarketPopup.IsOpen;
+
+        private async void PluginMarketPopup_Opened(object? sender, EventArgs e) =>
+            await MarketPreview.LoadAsync();
+
+        private void PluginMarketPopup_Closed(object? sender, EventArgs e) => MarketPreview.CancelLoading();
+
+        private void PluginMarketPreview_CloseRequested(object? sender, EventArgs e) => PluginMarketPopup.IsOpen = false;
+
+        private void PluginMarketPreview_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || !PluginMarketPopup.IsOpen) return;
+            PluginMarketPopup.IsOpen = false;
+            e.Handled = true;
+        }
+
+        private void PluginMarketPreview_MarketRequested(object? sender, EventArgs e)
+        {
+            PluginMarketPopup.IsOpen = false;
+            var window = new Shortpad.Plugins.Marketplace.PluginMarketWindow { Owner = this };
+            window.ShowDialog();
         }
 
         // 点击按钮打开搜索窗口
