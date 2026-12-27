@@ -416,7 +416,8 @@ namespace Shortpad.Windows.MainWindows
             {
                 _refreshScheduled = false;
 
-                if (!isInitialized) return; // 首次可见前不刷
+                // Dirty flags remain pending until ShowWindowSilently refreshes the panel.
+                if (_isShutdown || !isInitialized || IsHiddenOrInvisible) return;
                 RefreshOnShow(AppStateManager.CommonState ?? DEFAULT_STYLE);
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
