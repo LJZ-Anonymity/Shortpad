@@ -121,6 +121,32 @@ public sealed class ConfigArchiveTests : IDisposable
     }
 
     [Fact]
+    public void PrepareImport_RejectsEntrySizeMismatch()
+    {
+        string source = CreateDataRoot("source", "新配置");
+        string archive = Path.Combine(GetTestRoot("archives"), "size-mismatch.spbackup");
+        ConfigArchiveService.Export(archive, source, "2.3.0-test");
+        UpdateManifest(archive, manifest =>
+        {
+            var files = Assert.IsType<JsonArray>(manifest["files"]);
+            var image = files.Single(file => (string?)file!["path"] == "Images/logo.png");
+            image!["size"] = 0;
+        });
+        Assert.Throws<InvalidDataException>(() => ConfigArchiveService.PrepareImport(archive, GetTestRoot("target")));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void CopyExactEntry_NeverWritesBeyondDeclaredSize(int size)
+    {
+        using var input = new MemoryStream(new byte[] { 1, 2, 3 });
+        using var output = new MemoryStream();
+        Assert.Throws<InvalidDataException>(() => ConfigArchiveService.CopyExactEntry(input, output, size));
+        Assert.Equal(size, output.Length);
+    }
+
+    [Fact]
     public void PrepareImport_RejectsPathTraversal()
     {
         string source = CreateDataRoot("source", "新配置");

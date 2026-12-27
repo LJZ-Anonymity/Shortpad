@@ -24,6 +24,7 @@ namespace Shortpad.Managers
 
         private const string PendingRootName = ".pending-restore";
         private const string MarkerFileName = "pending.json";
+        private const long MaxManifestBytes = 8 * 1024 * 1024;
         private static readonly string[] ManagedDirectories = { "Images", "ExtensionData", "PluginSettings" };
         private static readonly string[] RequiredDatabases = { "ActionPage.db", "Button.db", "Setting.db" };
         private static readonly string[] SettingTables =
@@ -108,7 +109,10 @@ namespace Shortpad.Managers
                 }
 
                 var manifest = BuildManifest(stageRoot, appVersion);
-                WriteManifest(Path.Combine(stageRoot, ManifestFileName), manifest);
+                string manifestPath = Path.Combine(stageRoot, ManifestFileName);
+                WriteManifest(manifestPath, manifest);
+                if (new FileInfo(manifestPath).Length > MaxManifestBytes)
+                    throw new InvalidDataException("备份清单过大，无法导出。");
 
                 using (var stream = new FileStream(tempArchive, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
@@ -153,11 +157,16 @@ namespace Shortpad.Managers
                     if (archive.Entries.Count(entry => string.Equals(entry.FullName, ManifestFileName, StringComparison.Ordinal)) != 1)
                         throw new InvalidDataException("备份文件包含重复的 manifest.json。");
 
+                    if (manifestEntry.Length > MaxManifestBytes)
+                        throw new InvalidDataException("备份清单过大。");
                     using (var manifestStream = manifestEntry.Open())
+                    using (var manifestBytes = new MemoryStream())
                     {
                         try
                         {
-                            manifest = JsonSerializer.Deserialize<ConfigArchiveManifest>(manifestStream, JsonOptions)
+                            CopyExactEntry(manifestStream, manifestBytes, manifestEntry.Length);
+                            manifestBytes.Position = 0;
+                            manifest = JsonSerializer.Deserialize<ConfigArchiveManifest>(manifestBytes, JsonOptions)
                                 ?? throw new InvalidDataException("manifest.json 无法解析。");
                         }
                         catch (JsonException ex)
@@ -180,13 +189,15 @@ namespace Shortpad.Managers
                             throw new InvalidDataException($"备份文件包含未在清单中的文件：{normalized}");
                         if (!extracted.Add(normalized))
                             throw new InvalidDataException($"备份文件包含重复文件：{normalized}");
+                        if (entry.Length != expectedFile.Size)
+                            throw new InvalidDataException($"文件大小与清单不一致：{normalized}");
 
                         string destination = GetSafeDestinationPath(stageRoot, normalized);
                         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                         using (var input = entry.Open())
                         using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         {
-                            input.CopyTo(output);
+                            CopyExactEntry(input, output, expectedFile.Size);
                         }
 
                         if (new FileInfo(destination).Length != expectedFile.Size)
@@ -423,6 +434,25 @@ namespace Shortpad.Managers
                 CreatedAtUtc = DateTimeOffset.UtcNow,
                 Files = files
             };
+        }
+
+        internal static void CopyExactEntry(Stream input, Stream output, long size)
+        {
+            if (size < 0) throw new InvalidDataException("备份条目大小无效。");
+            byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
+            try
+            {
+                long remaining = size;
+                while (remaining > 0)
+                {
+                    int read = input.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                    if (read == 0) throw new InvalidDataException("备份条目提前结束。");
+                    output.Write(buffer, 0, read);
+                    remaining -= read;
+                }
+                if (input.ReadByte() != -1) throw new InvalidDataException("备份条目超过声明大小。");
+            }
+            finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
         }
 
         private static void ValidateManifestShape(ConfigArchiveManifest manifest)
