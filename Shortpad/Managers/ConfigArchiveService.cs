@@ -228,18 +228,19 @@ namespace Shortpad.Managers
         public static void PersistPendingImport(PendingConfigImport pending)
         {
             if (pending == null) throw new ArgumentNullException(nameof(pending));
+            lock (ApplyGate) PersistPendingImportLocked(pending);
+        }
+
+        private static void PersistPendingImportLocked(PendingConfigImport pending)
+        {
             string pendingRoot = GetPendingRoot(pending.DataRoot);
             string stageFolder = Path.GetFileName(pending.StagingDirectory);
-            if (string.IsNullOrWhiteSpace(stageFolder) || stageFolder.Contains("..") || stageFolder.Contains('/') || stageFolder.Contains('\\'))
+            if (!IsStageFolder(stageFolder) || !string.Equals(Path.GetFullPath(pending.StagingDirectory),
+                Path.GetFullPath(Path.Combine(pendingRoot, stageFolder)), StringComparison.OrdinalIgnoreCase) ||
+                !Directory.Exists(pending.StagingDirectory))
                 throw new InvalidOperationException("待恢复目录无效。");
 
             Directory.CreateDirectory(pendingRoot);
-            foreach (var dir in Directory.GetDirectories(pendingRoot))
-            {
-                if (string.Equals(Path.GetFileName(dir), stageFolder, StringComparison.OrdinalIgnoreCase)) continue;
-                TryDeleteDirectory(dir);
-            }
-
             var marker = new PendingRestoreMarker
             {
                 FormatVersion = CurrentFormatVersion,
@@ -248,15 +249,34 @@ namespace Shortpad.Managers
                 PreparedAtUtc = DateTimeOffset.UtcNow
             };
             string markerPath = Path.Combine(pendingRoot, MarkerFileName);
-            string tempMarker = markerPath + ".tmp";
-            File.WriteAllBytes(tempMarker, JsonSerializer.SerializeToUtf8Bytes(marker, JsonOptions));
-            File.Move(tempMarker, markerPath, overwrite: true);
+            string tempMarker = markerPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(tempMarker, JsonSerializer.SerializeToUtf8Bytes(marker, JsonOptions));
+                File.Move(tempMarker, markerPath, overwrite: true);
+            }
+            finally { TryDeleteFile(tempMarker); }
+        }
+
+        private static bool IsStageFolder(string? name) => name != null && name.StartsWith("stage-", StringComparison.Ordinal)
+            && Guid.TryParseExact(name[6..], "N", out _);
+
+        private static void CleanupRestore(string pendingRoot, string stagingRoot)
+        {
+            TryDeleteDirectory(stagingRoot);
+            TryDeleteFile(Path.Combine(pendingRoot, MarkerFileName));
+            // Preserve unrelated stages and any rollback data requiring recovery.
+            try { Directory.Delete(pendingRoot, recursive: false); } catch { }
         }
 
         /// <summary>用户取消导入时清理临时解压内容。</summary>
         public static void DiscardPendingImport(PendingConfigImport pending)
         {
-            if (pending != null) TryDeleteDirectory(pending.StagingDirectory);
+            if (pending == null) return;
+            string name = Path.GetFileName(pending.StagingDirectory);
+            if (IsStageFolder(name) && string.Equals(Path.GetFullPath(pending.StagingDirectory),
+                Path.GetFullPath(Path.Combine(GetPendingRoot(pending.DataRoot), name)), StringComparison.OrdinalIgnoreCase))
+                TryDeleteDirectory(pending.StagingDirectory);
         }
 
         /// <summary>
@@ -288,8 +308,7 @@ namespace Shortpad.Managers
 
                     if (marker.FormatVersion != CurrentFormatVersion)
                         throw new InvalidDataException($"不支持的待恢复格式版本：{marker.FormatVersion}");
-                    if (string.IsNullOrWhiteSpace(marker.StageFolder)
-                        || marker.StageFolder.Contains("..") || marker.StageFolder.Contains('/') || marker.StageFolder.Contains('\\'))
+                    if (!IsStageFolder(marker.StageFolder))
                         throw new InvalidDataException("待恢复标记中的目录无效。");
 
                     string stagingRoot = Path.Combine(pendingRoot, marker.StageFolder);
@@ -306,11 +325,12 @@ namespace Shortpad.Managers
 
                     if (!TrySwapManagedDirectories(stagingRoot, fullDataRoot, pendingRoot, out bool rollbackOk))
                     {
-                        if (rollbackOk) TryDeleteDirectory(pendingRoot);
+                        if (rollbackOk) CleanupRestore(pendingRoot, stagingRoot);
                         else AppLog.Error($"配置恢复失败且回滚未完成，备份保留在：{pendingRoot}");
                         return false;
                     }
 
+                    CleanupRestore(pendingRoot, stagingRoot);
                     AppLog.Info($"已恢复配置备份（格式 v{manifest.FormatVersion}，{manifest.Files.Count} 个文件）");
                     return true;
                 }
@@ -364,7 +384,6 @@ namespace Shortpad.Managers
                 }
 
                 TryDeleteDirectory(rollbackRoot);
-                TryDeleteDirectory(pendingRoot);
                 return true;
             }
             catch (Exception ex)

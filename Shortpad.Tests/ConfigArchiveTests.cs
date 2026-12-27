@@ -17,6 +17,28 @@ public sealed class ConfigArchiveTests : IDisposable
     private readonly List<string> _roots = new();
 
     [Fact]
+    public void RestoringDoesNotDeleteUnrelatedRecoveryData()
+    {
+        string source = CreateDataRoot("source", "新配置");
+        string target = CreateDataRoot("target", "旧配置");
+        string archive = Path.Combine(GetTestRoot("archives"), "preserve.spbackup");
+        ConfigArchiveService.Export(archive, source, "test");
+        string recovery = Path.Combine(target, ".pending-restore", "rollback-existing");
+        Directory.CreateDirectory(recovery);
+        string sentinel = Path.Combine(recovery, "original.txt");
+        File.WriteAllText(sentinel, "recover me");
+        var earlier = ConfigArchiveService.PrepareImport(archive, target);
+        ConfigArchiveService.PersistPendingImport(earlier);
+        var later = ConfigArchiveService.PrepareImport(archive, target);
+        ConfigArchiveService.PersistPendingImport(later);
+        Assert.True(Directory.Exists(earlier.StagingDirectory));
+        Assert.True(ConfigArchiveService.ApplyPendingRestoreIfAny(target));
+        Assert.Equal("recover me", File.ReadAllText(sentinel));
+        Assert.True(Directory.Exists(earlier.StagingDirectory));
+        ConfigArchiveService.DiscardPendingImport(earlier);
+    }
+
+    [Fact]
     public void ExportImport_RestoresFilesAndRewritesDataRoot()
     {
         string source = CreateDataRoot("source", "新配置");
