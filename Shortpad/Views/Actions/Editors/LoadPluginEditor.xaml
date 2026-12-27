@@ -17,7 +17,7 @@
 >
     <Grid>
         <Label Content="插件路径" HorizontalAlignment="Left" Margin="100,15,0,0" VerticalAlignment="Top"/>
-        <local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Margin="162,15,0,0" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" MenuHeight="62">
+        <local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Margin="162,15,0,0" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" LostKeyboardFocus="TargetInput_LostKeyboardFocus" MenuHeight="62">
                 <local:ActionTargetInput.MenuContent>
                     <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="3" BorderThickness="0" CornerRadius="3">

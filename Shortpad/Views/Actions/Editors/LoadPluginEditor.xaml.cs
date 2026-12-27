@@ -1,338 +1,148 @@
-using Shortpad.Contracts.Plugins;
-using System.Windows.Media.Imaging;
-using Shortpad.Windows.AddWindows;
-using Shortpad.Contracts.Models;
+using System.IO;
+using System.Windows;
 using System.Windows.Controls;
-using Shortpad.Plugins;
+using System.Windows.Input;
+using Shortpad.Contracts.Models;
 using Shortpad.Managers;
 using Shortpad.Models;
-using WpfAnimatedGif;
-using System.Windows;
-using System.IO;
+using Shortpad.Plugins;
+using Shortpad.Plugins.Marketplace;
+using Shortpad.UI.Media;
+using Shortpad.Windows.AddWindows;
 
-namespace Shortpad.Views.Actions.Editors
+namespace Shortpad.Views.Actions.Editors;
+
+public partial class LoadPluginEditor : UserControl, IActionEditor
 {
-    /// <summary>
-    /// 扩展加载控件
-    /// </summary>
-    public partial class LoadPluginEditor : UserControl, IActionEditor
+    private AddActionWindow? _addWindow;
+    private string? _selectedPath;
+    private int _inspectionVersion;
+    private bool _initializing = true;
+
+    public LoadPluginEditor(AddActionWindow addWindow)
     {
-        #region 字段和属性
-        
-        private Shortpad.Windows.AddWindows.AddActionWindow _addWindow; // AddWindow 的引用
-        private readonly IconManager _iconManager = new(); // 图标管理器接口
-        private string _selectedPath; // 选中的文件夹路径
-        private bool isLoading = true; // 是否正在加载
+        _addWindow = addWindow;
+        InitializeComponent();
+    }
 
-        #region IActionEditor
-        public ActionType GetActionType() => ActionType.LoadPlugin;
-        public string GetLocation() => TargetInput.Text;
-        public string GetData1() => "";
-        public string GetData2() => "";
-        public string GetData3() => "";
+    public ActionType GetActionType() => ActionType.LoadPlugin;
+    public string GetLocation() => _selectedPath ?? "";
+    public string GetData1() => "";
+    public string GetData2() => "";
+    public string GetData3() => "";
 
-        #endregion
-
-        #endregion
-
-        #region 构造函数和初始化
-
-        /// <summary>
-        /// 构造函数
-        /// </summary>
-        public LoadPluginEditor(Shortpad.Windows.AddWindows.AddActionWindow addWindow)
+    private void LoadPlugin_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_addWindow?.Choice == 0 && _addWindow.InitialActionData is { ActionType: ActionType.LoadPlugin } data)
         {
-            _addWindow = addWindow; // 保存 AddWindow 的引用
-            InitializeComponent();
-        }
-
-        // 控件加载事件
-        private void LoadPlugin_Loaded(object sender, System.Windows.RoutedEventArgs e)
-        {
-            ExecuteChoiceAction(); // 根据上个窗口数据执行对应命令
-            isLoading = false; // 加载完成
-        }
-
-        #endregion
-
-        #region 数据加载和处理
-
-        // 根据上个窗口数据执行对应命令
-        private void ExecuteChoiceAction()
-        {
-            if (_addWindow.Choice == 0) // 编辑动作
+            if (!string.IsNullOrWhiteSpace(data.Title))
             {
-                LoadButtonInformation(); // 加载动作信息
+                _addWindow.ButtonTitle.Visibility = Visibility.Visible;
+                _addWindow.ButtonTitle.Text = data.Title;
             }
-        }
-
-        // 加载按钮信息
-        private void LoadButtonInformation()
-        {
-            var buttonData = _addWindow.InitialActionData;
-            if (buttonData?.ActionType != ActionType.LoadPlugin) return;
-            UpdateUIFromButtonData(buttonData); // 更新UI
-        }
-
-        /// <summary>
-        /// 从按钮数据更新UI
-        /// </summary>
-        private void UpdateUIFromButtonData(ButtonData buttonData)
-        {
-            UpdateTitleFromButtonData(buttonData); // 更新标题
-            TargetInput.Text = buttonData.Location; // 设置路径
-            _selectedPath = buttonData.Location; // 保存路径
-            UpdateIconFromButtonData(buttonData); // 更新图标
-            _addWindow.DescriptionTextBox.Text = buttonData.Description; // 设置描述
-            _addWindow.UpdateTooltip(); // 更新提示
-            LoadPluginInfo(_selectedPath, false); // 加载插件信息，但不覆盖图标
-        }
-
-        /// <summary>
-        /// 更新标题
-        /// </summary>
-        private void UpdateTitleFromButtonData(ButtonData buttonData)
-        {
-            if (!string.IsNullOrWhiteSpace(buttonData.Title))
+            _addWindow.TitleTextBox.Text = data.Title;
+            _addWindow.DescriptionTextBox.Text = data.Description;
+            _addWindow.UpdateTooltip();
+            if (!string.IsNullOrEmpty(data.ImagePath))
             {
-                _addWindow.ButtonTitle.Visibility = Visibility.Visible; // 设置标题可见
-                _addWindow.ButtonTitle.Text = buttonData.Title; // 设置标题文本
+                _addWindow.SetButtonImage(data.ImagePath);
+                _addWindow.iconPath = data.ImagePath;
             }
-            _addWindow.TitleTextBox.Text = buttonData.Title; // 设置标题文本
+            TargetInput.Text = data.Location;
+            _ = LoadPluginInfoAsync(data.Location, setDefaults: false);
         }
+        _initializing = false;
+    }
 
-        /// <summary>
-        /// 更新图标
-        /// </summary>
-        private void UpdateIconFromButtonData(ButtonData buttonData)
+    private void CopyLocation(object sender, RoutedEventArgs e)
+    {
+        try
         {
-            if (string.IsNullOrEmpty(buttonData.ImagePath)) return; // 如果图标路径为空，则返回
-            _addWindow.SetButtonImage(buttonData.ImagePath); // 设置图标
-            _addWindow.iconPath = buttonData.ImagePath; // 同步iconPath
+            TargetInput.Text = ButtonManager.ProcessLocation(Clipboard.GetText());
+            _ = LoadPluginInfoAsync(TargetInput.Text);
         }
+        catch (Exception ex) { new ToastManager().Show("读取剪贴板失败：" + ex.Message, ToastType.Error); }
+        TargetInput.IsMenuOpen = false;
+    }
 
-        #endregion
+    private void SelectExtensionButton_Click(object sender, RoutedEventArgs e)
+    {
+        string? selected = PluginFileDialog.Select(Window.GetWindow(this));
+        if (selected is null) return;
+        TargetInput.Text = selected;
+        _ = LoadPluginInfoAsync(selected);
+    }
 
-        #region 扩展选择和加载
-
-        // 复制地址
-        private void CopyLocation(object sender, RoutedEventArgs e)
+    private async Task LoadPluginInfoAsync(string path, bool setDefaults = true)
+    {
+        int version = ++_inspectionVersion;
+        _selectedPath = null;
+        _addWindow?.UpdateSaveAvailability(ActionType.LoadPlugin, "");
+        try
         {
-            string clipboardText = System.Windows.Clipboard.GetText(); // 获取剪贴板文本
-            TargetInput.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
-            try
+            var (installedPath, module) = await LocalPluginInspector.InspectAsync(path);
+            if (version != _inspectionVersion || _addWindow is null) return;
+            _selectedPath = installedPath;
+            TargetInput.Text = installedPath;
+            NameTextBlock.Text = module.Name;
+            VersionTextBlock.Text = module.Version;
+            AuthorTextBlock.Text = module.Author;
+            DescriptionTextBlock.Text = module.Description;
+            if (setDefaults)
             {
-                LoadPluginInfo(TargetInput.Text); // 加载插件信息
-            }
-            catch
-            {
-                var toast = new ToastManager(); // 创建ToastManager
-                toast.Show("插件信息加载失败", ToastType.Error); // 显示错误提示
-            }
-            TargetInput.IsMenuOpen = false; // 关闭弹出菜单
-        }
-
-        // 选择插件按钮点击事件
-        private void SelectExtensionButton_Click(object sender, RoutedEventArgs e)
-        {
-            var selectedPath = ShowFileDialog(); // 改为选择文件
-            if (string.IsNullOrEmpty(selectedPath)) return;
-
-            _selectedPath = selectedPath; // 设置选中的路径
-            LoadPluginInfo(selectedPath); // 加载插件信息
-            _addWindow.SaveButton.IsEnabled = true; // 如果文件夹里有.dll文件，则启用保存按钮
-        }
-
-        /// <summary>
-        /// 显示文件选择对话框
-        /// </summary>
-        private string ShowFileDialog()
-        {
-            return PluginFileDialog.Select(Window.GetWindow(this));
-        }
-
-        /// <summary>
-        /// 加载插件信息
-        /// </summary>
-        private void LoadPluginInfo(string dllPath, bool setIcon = true)
-        {
-            var toast = new ToastManager();
-            if (!File.Exists(dllPath) || !dllPath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            {
-                toast.Show("未找到插件DLL文件", ToastType.Error); // 如果未找到插件DLL文件，则显示错误提示
-                return;
-            }
-
-            try
-            {
-                if (!PluginAvailabilityStore.Current.IsEnabled(dllPath))
-                {
-                    toast.Show("此插件已禁用，请先在插件管理中启用。", ToastType.Warning);
-                    return;
-                }
-                var assembly = System.Reflection.Assembly.LoadFrom(dllPath);
-                var moduleType = assembly.GetTypes()
-                    .FirstOrDefault(t => typeof(IPluginModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
-
-                if (moduleType == null)
-                {
-                    toast.Show("未找到有效的插件模块类型", ToastType.Error); // 如果未找到有效的插件模块类型，则显示错误提示
-                    return;
-                }
-
-                var module = (IPluginModule)Activator.CreateInstance(moduleType); // 创建插件模块实例
-
-                // 用模块属性更新UI
-                NameTextBlock.Text = module.Name;
-                VersionTextBlock.Text = module.Version?.ToString() ?? string.Empty;
-                AuthorTextBlock.Text = module.Author;
-                DescriptionTextBlock.Text = module.Description;
-                TargetInput.Text = dllPath;
                 _addWindow.TitleTextBox.Text = module.Name;
                 _addWindow.DescriptionTextBox.Text = module.Description;
                 _addWindow.UpdateTooltip();
-
-                // 根据参数决定是否设置插件模块图标
-                if (setIcon)
+                var icon = (System.Windows.Media.ImageSource)LucideIcons.Puzzle;
+                if (module.Icon is { Length: > 0 and <= 4194304 } bytes)
                 {
-                    SetPluginModuleImage(module);
+                    try { icon = PluginIconDecoder.Decode(bytes); }
+                    catch (Exception) { }
                 }
+                string? iconPath = new IconManager().SaveIconToFile(icon);
+                if (!string.IsNullOrEmpty(iconPath)) _addWindow.SetButtonImage(iconPath);
             }
-            catch
-            {
-                toast.Show("插件信息加载失败！", ToastType.Error); // 如果加载插件信息失败，则显示错误提示
-                NameTextBlock.Text = "未知";
-                VersionTextBlock.Text = "未知";
-                AuthorTextBlock.Text = "未知";
-                DescriptionTextBlock.Text = "未知";
-                TargetInput.Text = dllPath;
-                _addWindow.TitleTextBox.Text = Path.GetFileNameWithoutExtension(dllPath);
-                _addWindow.DescriptionTextBox.Text = "运行插件" + Path.GetFileNameWithoutExtension(dllPath);
-                _addWindow.UpdateTooltip();
-            }
+            _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, installedPath);
         }
-
-        // 调整地址栏高度
-        private void LocationTextBox_SizeChanged(object sender, SizeChangedEventArgs e)
+        catch (Exception ex)
         {
-            if (isLoading) return; // 防止在加载过程中调整大小
-            if (_addWindow != null)
-            {
-                double heightChange = e.NewSize.Height - e.PreviousSize.Height; // 计算文本框高度变化量
-                _addWindow.Height += heightChange; // 调整窗口高度
-                Thickness currentMargin = Grid1.Margin; // 获取当前的Margin
-                Thickness newMargin = new Thickness(0, currentMargin.Top + heightChange, 0, 0); // 创建一个新的Margin对象，只修改Top属性
-                Grid1.Margin = newMargin; // 将新的Margin赋给Grid1
-            }
+            if (version != _inspectionVersion || _addWindow is null) return;
+            NameTextBlock.Text = VersionTextBlock.Text = AuthorTextBlock.Text = DescriptionTextBlock.Text = "未知";
+            new ToastManager().Show("插件信息加载失败：" + ex.Message, ToastType.Error);
         }
+    }
 
-        // 地址栏文本变化事件
-        private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    private void LocationTextBox_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_initializing || _addWindow is null) return;
+        double change = e.NewSize.Height - e.PreviousSize.Height;
+        _addWindow.Height += change;
+        var margin = Grid1.Margin;
+        Grid1.Margin = new Thickness(0, margin.Top + change, 0, 0);
+    }
+
+    private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_addWindow is null) return;
+        if (!string.Equals(TargetInput.Text, _selectedPath, StringComparison.OrdinalIgnoreCase))
         {
-            _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, TargetInput.Text);
-            if(string.IsNullOrWhiteSpace(TargetInput.Text))
-            {
-                Grid1.Visibility = Visibility.Collapsed; // 隐藏Grid1
-            }
-            else
-            {
-                Grid1.Visibility = Visibility.Visible; // 显示Grid1
-            }
+            _selectedPath = null;
+            _inspectionVersion++;
         }
+        _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, GetLocation());
+        Grid1.Visibility = string.IsNullOrWhiteSpace(TargetInput.Text) ? Visibility.Collapsed : Visibility.Visible;
+    }
 
-        /// <summary>
-        /// 设置插件模块图标
-        /// </summary>
-        private void SetPluginModuleImage(IPluginModule module)
-        {
-            try
-            {
-                if (module.IconData != null && module.IconData.Length > 0)
-                {
-                    // 将字节数组转换为BitmapImage
-                    using var stream = new MemoryStream(module.IconData);
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.StreamSource = stream;
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.EndInit();
-                    bitmap.Freeze();
+    private void TargetInput_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (!TargetInput.IsKeyboardFocusWithin && _selectedPath is null && !string.IsNullOrWhiteSpace(TargetInput.Text))
+            _ = LoadPluginInfoAsync(TargetInput.Text);
+    }
 
-                    // 保存图标到临时文件并设置按钮图标
-                    string tempIconPath = SaveIconToTempFile(bitmap);
-                    if (!string.IsNullOrEmpty(tempIconPath))
-                    {
-                        _addWindow.SetButtonImage(tempIconPath);
-                    }
-                    else
-                    {
-                        _addWindow.ButtonImage.Visibility = Visibility.Collapsed;
-                    }
-                }
-                else
-                {
-                    // 如果没有图标数据，使用默认图标或隐藏图标
-                    _addWindow.ButtonImage.Visibility = Visibility.Collapsed;
-                }
-            }
-            catch (Exception ex)
-            {
-                // 图标加载失败时，使用默认处理
-                _addWindow.ButtonImage.Visibility = Visibility.Collapsed;
-                var toast = new ToastManager();
-                toast.Show($"图标加载失败: {ex.Message}", ToastType.Warning);
-            }
-        }
-
-        /// <summary>
-        /// 将BitmapImage保存为临时文件
-        /// </summary>
-        private string SaveIconToTempFile(BitmapImage bitmap)
-        {
-            try
-            {
-                // 创建临时文件路径
-                string tempPath = Path.Combine(Path.GetTempPath(), $"extension_icon_{Guid.NewGuid()}.png");
-                
-                // 创建编码器
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                
-                // 保存到文件
-                using (var fileStream = new FileStream(tempPath, FileMode.Create))
-                {
-                    encoder.Save(fileStream);
-                }
-                
-                return tempPath;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"保存临时图标文件失败: {ex.Message}");
-                return null;
-            }
-        }
-
-        #endregion
-
-        #region 保存和清理
-
-        // 卸载时释放资源
-        private void LoadPlugin_Unloaded(object sender, System.Windows.RoutedEventArgs e)
-        {
-            _addWindow = null; // 释放AddWindow的引用
-            ClearPluginInfo(); // 清除插件信息
-        }
-
-        // 清除插件信息
-        private void ClearPluginInfo()
-        {
-            _selectedPath = null; // 清除选中的路径
-            NameTextBlock.Text = ""; // 清除插件名称
-            VersionTextBlock.Text = ""; // 清除插件版本
-            DescriptionTextBlock.Text = ""; // 清除插件描述
-            AuthorTextBlock.Text = ""; // 清除插件作者
-        }
-        #endregion
+    private void LoadPlugin_Unloaded(object sender, RoutedEventArgs e)
+    {
+        _inspectionVersion++;
+        _selectedPath = null;
+        _addWindow = null;
     }
 }
