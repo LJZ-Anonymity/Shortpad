@@ -1,10 +1,10 @@
 # Shortpad
 
-[![Build](https://github.com/LJZ-Anonymity/Quicker/actions/workflows/CodeMerging.yml/badge.svg?branch=Quicker)](https://github.com/LJZ-Anonymity/Quicker/actions/workflows/CodeMerging.yml)
-[![最后更新](https://img.shields.io/github/last-commit/LJZ-Anonymity/Quicker)](https://github.com/LJZ-Anonymity/Quicker/commits)
+[![Build](https://github.com/LJZ-Anonymity/Shortpad/actions/workflows/CodeMerging.yml/badge.svg?branch=main)](https://github.com/LJZ-Anonymity/Shortpad/actions/workflows/CodeMerging.yml)
+[![最后更新](https://img.shields.io/github/last-commit/LJZ-Anonymity/Shortpad)](https://github.com/LJZ-Anonymity/Shortpad/commits)
 [![开源协议](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![代码行数](https://aschey.tech/tokei/github/LJZ-Anonymity/Quicker)](https://github.com/LJZ-Anonymity/Quicker)
-[![主要语言](https://img.shields.io/github/languages/top/LJZ-Anonymity/Quicker)](https://github.com/LJZ-Anonymity/Quicker)
+[![代码行数](https://aschey.tech/tokei/github/LJZ-Anonymity/Shortpad)](https://github.com/LJZ-Anonymity/Shortpad)
+[![主要语言](https://img.shields.io/github/languages/top/LJZ-Anonymity/Shortpad)](https://github.com/LJZ-Anonymity/Shortpad)
 
 ---
 
@@ -26,6 +26,15 @@ Shortpad 是一个基于 WPF（.NET 10）开发的 Windows 桌面工具。通过
 
 ---
 
+## 安装与使用
+
+1. 在 [GitHub Releases](https://github.com/LJZ-Anonymity/Shortpad/releases) 获取发布的 Windows x64 压缩包。
+2. 解压整个目录，运行 `Shortpad.exe`。请保留同目录的插件宿主和依赖文件。自包含包无需另装 .NET。
+3. 在设置中配置面板触发方式，创建动作；轮盘和 MCP 默认按设置显式启用。
+4. 使用前可在「关于 Shortpad」导出配置备份。插件可在插件管理页面安装，按需启用。
+
+首次正式发布前，Releases 可能暂无可下载的版本。
+
 ## 开源协议
 
 本项目采用 [MIT](LICENSE) 协议开源。详见 [LICENSE](LICENSE) 文件。
@@ -42,6 +51,7 @@ Shortpad 是一个基于 WPF（.NET 10）开发的 Windows 桌面工具。通过
 
 - 开发环境：.NET 10 SDK + Visual Studio（含 WPF 与 COM 引用支持）。
 - 构建：`msbuild Shortpad.sln /p:Configuration=Release`。主工程含 COM 引用，`dotnet build` 会失败。
+- 发布：在 Visual Studio 中选择 FolderProfile（Release / win-x64 / 自包含文件夹）。请压缩完整发布目录。
 - 测试：`dotnet test Shortpad.Tests\Shortpad.Tests.csproj --configuration Release --no-build`。
 - 跨进程协议与兼容承诺见 [CONTRACTS.md](docs/architecture/CONTRACTS.md)。
 

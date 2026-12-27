@@ -38,14 +38,14 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
 		<WarningLevel>0</WarningLevel>
-		<Optimize>False</Optimize>
+		<Optimize>True</Optimize>
 	</PropertyGroup>
 
 	<PropertyGroup>
 		<PluginHostOutputDir>$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\bin\$(Configuration)\$(TargetFramework)\</PluginHostOutputDir>
 	</PropertyGroup>
 
-	<Target Name="CopyHostAfterBuild" AfterTargets="Build">
+	<Target Name="CopyHostAfterBuild" AfterTargets="Build" Condition="'$(SelfContained)' != 'true'">
 		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
 		<ItemGroup>
 			<!-- 共享程序集由主程序的项目引用提供，避免宿主旧输出覆盖新版本。 -->
@@ -58,15 +58,19 @@
 	</Target>
 
 	<Target Name="CopyHostAfterPublish" AfterTargets="Publish">
-		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+		<!-- The published app must also run its plugin host on machines without .NET installed. -->
+		<MSBuild Projects="$(MSBuildThisFileDirectory)..\Shortpad.PluginHost\Shortpad.PluginHost.csproj"
+		         Targets="Restore;Publish"
+		         RemoveProperties="PublishProfile"
+		         Properties="Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=false;PublishDir=$(MSBuildProjectDirectory)\obj\PluginHostPublish\$(Configuration)\" />
+		<Error Condition="!Exists('$(MSBuildProjectDirectory)\obj\PluginHostPublish\$(Configuration)\Shortpad.PluginHost.exe')" Text="[Shortpad] 自包含插件宿主发布失败。" />
 		<ItemGroup>
-			<_HostFiles Remove="@(_HostFiles)" />
-			<_HostFiles Include="$(PluginHostOutputDir)**\*.*"
-			            Exclude="$(PluginHostOutputDir)Shortpad.Contracts.*;$(PluginHostOutputDir)Shortpad.Platform.*;$(PluginHostOutputDir)Shortpad.UI.*" />
+			<_PublishedHostFiles Include="$(MSBuildProjectDirectory)\obj\PluginHostPublish\$(Configuration)\**\*.*" />
 		</ItemGroup>
-		<Error Condition="'@(_HostFiles)' == ''" Text="[Shortpad] 发布前未找到 PluginHost 输出：$(PluginHostOutputDir)。请先构建 PluginHost。" />
-		<Copy SourceFiles="@(_HostFiles)" DestinationFolder="$(PublishDir)%(RecursiveDir)" SkipUnchangedFiles="true" />
-		<Message Text="[Shortpad] 已复制 Host 文件 (@(_HostFiles-&gt;Count())) 个到 $(PublishDir)" Importance="high" />
+		<Copy SourceFiles="@(_PublishedHostFiles)" DestinationFolder="$(PublishDir)%(RecursiveDir)" SkipUnchangedFiles="true" />
+		<Copy SourceFiles="$(MSBuildProjectDirectory)\..\LICENSE;$(MSBuildProjectDirectory)\..\THIRD_PARTY_LICENSES.md;$(MSBuildProjectDirectory)\..\ComponentLicenses.txt"
+		      DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+		<Message Text="[Shortpad] 已复制自包含 PluginHost 到 $(PublishDir)" Importance="high" />
 	</Target>
 
 	<ItemGroup>
