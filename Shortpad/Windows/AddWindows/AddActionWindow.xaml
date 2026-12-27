@@ -22,6 +22,7 @@
 >
     <Window.Resources>
         <conv:ButtonBackgroundConverter x:Key="ButtonBackgroundConverter"/>
+        <conv:IsLucideIconConverter x:Key="IsLucideIcon"/>
     </Window.Resources>
 
     <Grid x:Name="MainGrid">
@@ -77,7 +78,30 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <Image x:Name="ButtonImage" Width="36" Height="36" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="0"/>
+                <Image x:Name="ButtonImage" Width="36" Height="36" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="0">
+                    <Image.Style>
+                        <Style TargetType="Image">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source, RelativeSource={RelativeSource Self}, Converter={StaticResource IsLucideIcon}}" Value="True">
+                                    <Setter Property="Opacity" Value="0"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+                <!-- 仅内置矢量图标使用主题色，提取和自选图标保持原色。 -->
+                <ui:IconImage Width="36" Height="36" Grid.Row="0" HorizontalAlignment="Center" Source="{Binding Source, ElementName=ButtonImage}" Color="{DynamicResource ImageBrush}">
+                    <ui:IconImage.Style>
+                        <Style TargetType="{x:Type ui:IconImage}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source, ElementName=ButtonImage, Converter={StaticResource IsLucideIcon}}" Value="True">
+                                    <Setter Property="Visibility" Value="{Binding Visibility, ElementName=ButtonImage}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:IconImage.Style>
+                </ui:IconImage>
                 <TextBlock x:Name="ButtonTitle" Visibility="Collapsed" TextWrapping="NoWrap" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="1"/>
             </Grid>
         </Button>

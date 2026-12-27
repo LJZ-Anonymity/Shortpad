@@ -244,6 +244,10 @@ namespace Shortpad.Windows.AddWindows
         /// </summary>
         public string SaveIconToLocal()
         {
+            // 内置图标保留标识，重新编辑时仍可随主题着色。
+            if (LegacyIconMap.TryGetActionDefaultPath(ButtonImage.Source, out string builtInPath))
+                return builtInPath;
+
             // 优先用本地文件路径
             if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath) && !iconPath.StartsWith("pack://"))
                 return iconManager.SaveImageToLocalIcons(iconPath);

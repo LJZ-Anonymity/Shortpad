@@ -21,6 +21,8 @@ public static class LegacyIconMap
             ["/Resources/Images/Actions/action_open_web.png"] = LucideIcons.Link,
             ["/Resources/Images/Actions/action_paste.png"] = LucideIcons.ClipboardPaste,
             ["/Resources/Images/Actions/action_run.png"] = LucideIcons.FilePlay,
+            ["/Resources/Images/Actions/action_load_plugin.png"] = LucideIcons.Puzzle,
+            ["/Resources/Images/Actions/action_execute_command.png"] = LucideIcons.SquareTerminal,
             ["/Resources/Images/Actions/action_start_app.png"] = LucideIcons.AppWindow,
             ["/Resources/Images/Actions/paste_text.png"] = LucideIcons.ClipboardList,
             ["/Resources/Images/Buttons/button_add.png"] = LucideIcons.CirclePlus,
@@ -57,6 +59,20 @@ public static class LegacyIconMap
             ["/Resources/Images/Windows/window_message.png"] = LucideIcons.MessageCircleExclamationPoint,
             ["/Resources/Images/Windows/window_settings.png"] = LucideIcons.Settings,
         };
+
+    /// <summary>Keep default action icons identifiable after saving, without rasterizing their color.</summary>
+    public static bool TryGetActionDefaultPath(ImageSource? source, out string path)
+    {
+        path = source switch
+        {
+            _ when ReferenceEquals(source, LucideIcons.FilePlay) => "/Resources/Images/Actions/action_run.png",
+            _ when ReferenceEquals(source, LucideIcons.Link) => "/Resources/Images/Actions/action_open_web.png",
+            _ when ReferenceEquals(source, LucideIcons.Puzzle) => "/Resources/Images/Actions/action_load_plugin.png",
+            _ when ReferenceEquals(source, LucideIcons.SquareTerminal) => "/Resources/Images/Actions/action_execute_command.png",
+            _ => ""
+        };
+        return path.Length != 0;
+    }
 
     /// <summary>所有被兼容映射覆盖的旧资源路径。</summary>
     public static IReadOnlyCollection<string> LegacyPaths => (IReadOnlyCollection<string>)Icons.Keys;

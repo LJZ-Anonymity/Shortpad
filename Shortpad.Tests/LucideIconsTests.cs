@@ -1,11 +1,12 @@
-using Shortpad.Managers;
+using System.Windows.Media.Imaging;
+using Shortpad.UI.Converters;
+using System.Windows.Media;
 using Shortpad.Helpers.UI;
-using Shortpad.Models;
+using Shortpad.Managers;
 using Shortpad.UI.Media;
 using System.Reflection;
+using Shortpad.Models;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Xunit;
 
 namespace Shortpad.Tests;
@@ -23,7 +24,7 @@ public sealed class LucideIconsTests
                 .Where(property => property.PropertyType == typeof(DrawingImage))
                 .ToList();
 
-            Assert.Equal(45, properties.Count);
+            Assert.Equal(51, properties.Count);
             foreach (var property in properties)
             {
                 var vector = Assert.IsType<DrawingImage>(property.GetValue(null));
@@ -58,7 +59,7 @@ public sealed class LucideIconsTests
     {
         WpfTestHost.Run(() =>
         {
-            Assert.Equal(45, LegacyIconMap.LegacyPaths.Count);
+            Assert.Equal(47, LegacyIconMap.LegacyPaths.Count);
             foreach (string path in LegacyIconMap.LegacyPaths)
             {
                 Assert.True(LegacyIconMap.TryResolve(path, out var icon), path);
@@ -77,6 +78,24 @@ public sealed class LucideIconsTests
             Assert.False(LegacyIconMap.TryResolve("/Resources/Images/Actions/not-an-icon.png", out _));
             Assert.False(LegacyIconMap.TryResolve(null, out _));
             Assert.False(LegacyIconMap.TryResolve("   ", out _));
+        });
+    }
+
+    [Fact]
+    public void ActionDefaults_RoundTripWithoutIdentifyingUserBitmaps()
+    {
+        WpfTestHost.Run(() =>
+        {
+            foreach (var source in new[] { LucideIcons.FilePlay, LucideIcons.Link, LucideIcons.Puzzle, LucideIcons.SquareTerminal })
+            {
+                Assert.True((bool)new IsLucideIconConverter().Convert(source, typeof(bool), null!, System.Globalization.CultureInfo.InvariantCulture));
+                Assert.True(LegacyIconMap.TryGetActionDefaultPath(source, out string path));
+                Assert.True(LegacyIconMap.TryResolve(path, out var restored));
+                Assert.Same(source, restored);
+            }
+            var bitmap = new BitmapImage();
+            Assert.False((bool)new IsLucideIconConverter().Convert(bitmap, typeof(bool), null!, System.Globalization.CultureInfo.InvariantCulture));
+            Assert.False(LegacyIconMap.TryGetActionDefaultPath(bitmap, out _));
         });
     }
 
