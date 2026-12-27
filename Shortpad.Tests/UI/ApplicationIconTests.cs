@@ -14,6 +14,27 @@ namespace Shortpad.Tests.UI;
 public sealed class ApplicationIconTests
 {
     [Fact]
+    public void SvgRenderingRemainsUsableAfterNativeBitmapRelease()
+    {
+        WpfTestHost.Run(() =>
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".svg");
+            try
+            {
+                System.IO.File.WriteAllText(path, """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>""");
+                var image = Shortpad.Managers.IconManager.LoadSvgToBitmapImage(path);
+                Assert.Equal(16, image.PixelWidth);
+                Assert.Equal(16, image.PixelHeight);
+                var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+                var pixels = new byte[16 * 16 * 4];
+                converted.CopyPixels(pixels, 16 * 4, 0);
+                Assert.True(pixels[2] > 200 && pixels[3] > 200);
+            }
+            finally { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+        });
+    }
+
+    [Fact]
     public void ExtractsFrozenIconFromBuiltApplication()
     {
         WpfTestHost.Run(() =>

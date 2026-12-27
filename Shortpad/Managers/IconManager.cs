@@ -32,6 +32,9 @@ namespace Shortpad.Managers
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern bool DestroyIcon(IntPtr hIcon);
 
+        [DllImport("gdi32.dll", SetLastError = true)]
+        private static extern bool DeleteObject(IntPtr handle);
+
         // 获取文件图标
         [StructLayout(LayoutKind.Sequential)]
         private struct SHFILEINFO
@@ -719,15 +722,14 @@ namespace Shortpad.Managers
             {
                 using var bitmap = svgDocument.Draw(); // 使用SVG文档创建位图
                 {
-                    BitmapSource bitmapSource = Imaging.CreateBitmapSourceFromHBitmap(
-                        bitmap.GetHbitmap(),  // 获取位图的HBitmap句柄
-                        IntPtr.Zero,         // 默认调色板
-                        Int32Rect.Empty,    // 使用整个源矩形
-                        BitmapSizeOptions.FromEmptyOptions()  // 使用空选项
-                    );
-
-                    // 在绘制上下文中绘制图像
-                    context.DrawImage(bitmapSource, new(new System.Windows.Point(0, 0), new System.Windows.Size(width, height)));
+                    IntPtr handle = bitmap.GetHbitmap();
+                    try
+                    {
+                        BitmapSource bitmapSource = Imaging.CreateBitmapSourceFromHBitmap(
+                            handle, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                        context.DrawImage(bitmapSource, new(new System.Windows.Point(0, 0), new System.Windows.Size(width, height)));
+                    }
+                    finally { DeleteObject(handle); }
                 }
             }
 
