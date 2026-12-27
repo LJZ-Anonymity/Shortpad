@@ -68,8 +68,8 @@ namespace Shortpad
 
         private Action<string, string> _trayIconChangedHandler; // 托盘图标改变事件
         private readonly static HashSet<KeyCode> _downKeys = new(); // 按下的键集合
+        private static readonly object _downKeysGate = new();
         private bool _isOpenKeyClickedOutside = false; // 是否在外部按下了唤出键
-        private KeyCode? _lastKeyCode = null; // 上一个按键码
         private string _previewRunningPath; // 预览运行图标路径
         private RadialInputHost? radial;
         internal void ReloadRadial() => radial?.Reload();
@@ -662,11 +662,8 @@ namespace Shortpad
         // 按键按下事件
         private void Hook_KeyPressed(object sender, KeyboardHookEventArgs e)
         {
-            if (_downKeys.Contains(e.Data.KeyCode))
-                return;
-
-            _downKeys.Add(e.Data.KeyCode);
-            _lastKeyCode = e.Data.KeyCode;
+            lock (_downKeysGate)
+                if (!_downKeys.Add(e.Data.KeyCode)) return;
             AppStateManager.KeyPressStartTime = DateTime.Now;
 
             if (!CanProcessHook()) return;
@@ -678,10 +675,7 @@ namespace Shortpad
         // 按键松开事件
         private void Hook_KeyReleased(object sender, KeyboardHookEventArgs e)
         {
-            _downKeys.Remove(e.Data.KeyCode);
-
-            if (_lastKeyCode == e.Data.KeyCode)
-                _lastKeyCode = null;
+            lock (_downKeysGate) _downKeys.Remove(e.Data.KeyCode);
 
             if (!AppStateManager.KeyPressStartTime.HasValue) return;
 
@@ -702,12 +696,10 @@ namespace Shortpad
         /// </summary>
         private bool IsOtherKeyDown()
         {
-            foreach (var key in _downKeys)
+            lock (_downKeysGate)
             {
-                if (key != KeyCode.VcLeftControl && key != KeyCode.VcRightControl)
-                {
-                    return true;
-                }
+                foreach (var key in _downKeys)
+                    if (key != KeyCode.VcLeftControl && key != KeyCode.VcRightControl) return true;
             }
             return false;
         }
@@ -726,7 +718,11 @@ namespace Shortpad
         /// <summary>
         /// 获取 Ctrl 键状态
         /// </summary>
-        public static bool GetCtrlKeyState() => _downKeys.Contains(KeyCode.VcLeftControl) || _downKeys.Contains(KeyCode.VcRightControl);
+        public static bool GetCtrlKeyState()
+        {
+            lock (_downKeysGate)
+                return _downKeys.Contains(KeyCode.VcLeftControl) || _downKeys.Contains(KeyCode.VcRightControl);
+        }
 
         #endregion
 
@@ -1088,7 +1084,6 @@ namespace Shortpad
         {
             AppStateManager.KeyPressStartTime = null;
             AppStateManager.MousePressStartTime = null;
-            _lastKeyCode = null;
             AppStateManager.PressTimer?.Stop();
         }
 
@@ -1356,6 +1351,7 @@ namespace Shortpad
                 hook.KeyPressed -= OrderedKeyPressed;
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
+                lock (_downKeysGate) _downKeys.Clear();
             }
         }
 
