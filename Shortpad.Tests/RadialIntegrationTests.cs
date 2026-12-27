@@ -9,6 +9,18 @@ namespace Shortpad.Tests;
 
 public sealed class RadialIntegrationTests
 {
+    [Theory]
+    [InlineData(96, 24, false)]
+    [InlineData(96, 25, true)]
+    [InlineData(144, 36, false)]
+    [InlineData(144, 37, true)]
+    public void ActivationRequiresMovementBeyondTheTransparentCenter(double dpi, double physicalDistance, bool expected)
+    {
+        var config = RadialConfiguration.Default();
+        var frame = new RadialCoordinateFrame(new(100, 100), dpi, dpi, 1);
+        Assert.Equal(expected, RadialInputHost.HasMovedOutsideCenter(config, frame, new(100 + physicalDistance, 100)));
+    }
+
     [Fact]
     public void TriggerKeys_AreRestrictedToIndependentFunctionKeys()
     {

@@ -524,7 +524,6 @@ namespace Shortpad
 
         private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
 
-        private readonly HashSet<MouseButton> radialOwnedButtons = new();
         private readonly HashSet<MouseButton> panelOwnedButtons = new();
 
         private static bool IsRadialSuppressible(MouseButton button) =>
@@ -540,48 +539,36 @@ namespace Shortpad
 
         private void OrderedMousePressed(object? sender, MouseHookEventArgs e)
         {
-            bool owned = radial?.MouseButton(e, true) == true;
-            if (!e.IsEventSimulated && owned && IsRadialSuppressible(e.Data.Button))
-            {
-                radialOwnedButtons.Add(e.Data.Button);
-                e.SuppressEvent = true;
-            }
-            else if (!e.IsEventSimulated && !owned &&
+            var route = radial?.MouseButton(e, true) ?? RadialMouseRoute.Pass;
+            if (route != RadialMouseRoute.Pass) return;
+            if (!e.IsEventSimulated &&
                 e.Data.Button is MouseButton.Button4 or MouseButton.Button5 && OwnsPanelSideButton(e.Data.Button))
             {
                 panelOwnedButtons.Add(e.Data.Button);
                 e.SuppressEvent = true;
             }
-            if (!owned)
-            {
-                DateTime time = DateTime.Now;
-                var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
-                inputQueue?.Post(() => Hook_MousePressed(mouse, time));
-            }
+            DateTime time = DateTime.Now;
+            var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+            inputQueue?.Post(() => Hook_MousePressed(mouse, time));
         }
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
         {
-            if (!e.IsEventSimulated && radialOwnedButtons.Remove(e.Data.Button))
-            {
-                radial?.MouseButton(e, false);
-                e.SuppressEvent = true;
-                return;
-            }
             if (!e.IsEventSimulated && panelOwnedButtons.Remove(e.Data.Button))
             {
                 e.SuppressEvent = true;
-                DateTime time = DateTime.Now;
-                var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
-                inputQueue?.Post(() => Hook_MouseReleased(mouse, time));
+                DateTime panelTime = DateTime.Now;
+                var panelMouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+                inputQueue?.Post(() => Hook_MouseReleased(panelMouse, panelTime));
                 return;
             }
-            if (radial?.MouseButton(e, false) != true)
-            {
-                DateTime time = DateTime.Now;
-                var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
-                inputQueue?.Post(() => Hook_MouseReleased(mouse, time));
-            }
+            var route = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;
+            if (route == RadialMouseRoute.Activated && IsRadialSuppressible(e.Data.Button))
+                e.SuppressEvent = true;
+            if (route != RadialMouseRoute.Pass) return;
+            DateTime time = DateTime.Now;
+            var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+            inputQueue?.Post(() => Hook_MouseReleased(mouse, time));
         }
 
         // 鼠标按下事件
@@ -1377,7 +1364,6 @@ namespace Shortpad
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
                 lock (_downKeysGate) _downKeys.Clear();
-                radialOwnedButtons.Clear();
                 panelOwnedButtons.Clear();
             }
         }

@@ -15,7 +15,9 @@ using SharpHook;
 
 namespace Shortpad.Services.Radial;
 
-// Receives ordered events from the application's existing hook. No OS events are suppressed.
+internal enum RadialMouseRoute { Pass, Observed, Activated }
+
+// Receives ordered events from the application's existing hook.
 internal sealed class RadialInputHost : IDisposable
 {
     private readonly object sync = new();
@@ -30,6 +32,11 @@ internal sealed class RadialInputHost : IDisposable
     private bool active, disposed, blockedUntilUp, escapeOwned, reloadWorkerRunning;
     private readonly RadialReleaseWatchdog releaseWatchdog = new();
     private int key;
+    private int pendingKey;
+    private RadialPoint pendingOrigin;
+    private RadialCoordinateFrame pendingFrame;
+    private WindowContextSnapshot? pendingContext;
+    private long pendingTime;
     private long topology, generation, reloadGeneration;
     private RadialMenuWindow? window;
     private DispatcherTimer? watchdog;
@@ -209,6 +216,7 @@ internal sealed class RadialInputHost : IDisposable
             bool trigger = RadialTriggers.IsFunction(config.TriggerKey) && code == ToHookKey(config.TriggerKey);
             if (!trigger)
             {
+                if (down) ClearPending();
                 if (active && down && RadialDesktop.TryCursor(out var cursor))
                 {
                     CancelLocked(cursor);
@@ -218,27 +226,70 @@ internal sealed class RadialInputHost : IDisposable
             }
             if ((e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0 && down)
                 return false;
-            return Trigger(down);
+            if (down)
+            {
+                if (!RadialDesktop.TryCursor(out var point)) return false;
+                Prepare(config.TriggerKey, point);
+                return pendingKey == config.TriggerKey || active;
+            }
+            if (pendingKey == config.TriggerKey) { ClearPending(); return true; }
+            return Trigger(false);
         }
     }
 
-    internal bool MouseButton(MouseHookEventArgs e, bool down)
+    internal RadialMouseRoute MouseButton(MouseHookEventArgs e, bool down)
     {
-        if (e.IsEventSimulated) return false;
+        if (e.IsEventSimulated) return RadialMouseRoute.Pass;
         lock (sync)
         {
-            if (disposed || session == null || config == null) return false;
+            if (disposed || session == null || config == null) return RadialMouseRoute.Pass;
             int button = RadialTriggers.FromMouse(e.Data.Button);
             if (button == 0 || button != config.TriggerKey)
             {
+                if (down) ClearPending();
                 if (active && down && RadialDesktop.TryCursor(out var cursor)) CancelLocked(cursor);
-                return false;
+                return RadialMouseRoute.Pass;
             }
             if (down && (e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0)
-                return false;
-            return Trigger(down, new RadialPoint(e.Data.X, e.Data.Y));
+                return RadialMouseRoute.Pass;
+            var point = new RadialPoint(e.Data.X, e.Data.Y);
+            if (down)
+            {
+                if (active) return RadialMouseRoute.Observed;
+                Prepare(button, point);
+                // Ordinary clicks must reach the application before activation.
+                return pendingKey == button ? RadialMouseRoute.Observed : RadialMouseRoute.Pass;
+            }
+            if (pendingKey == button) { ClearPending(); return RadialMouseRoute.Observed; }
+            return Trigger(false, point) ? RadialMouseRoute.Activated : RadialMouseRoute.Pass;
         }
     }
+
+    private void ClearPending()
+    {
+        pendingKey = 0;
+        pendingContext = null;
+    }
+
+    private void Prepare(int trigger, RadialPoint point)
+    {
+        if (active || pendingKey == trigger || blockedUntilUp || config == null ||
+            Conflicts(trigger) || !RadialDesktop.TryFrame(point, topology, out var coordinates)) return;
+        var current = ReadContext();
+        if (!current.Allowed) return;
+        pendingKey = trigger;
+        pendingOrigin = point;
+        pendingFrame = coordinates;
+        pendingContext = current;
+        pendingTime = Environment.TickCount64;
+    }
+
+    internal static double ActivationRadius(RadialConfiguration config) =>
+        Math.Max(config.Options.DeadZone, RadialGeometry.CenterRadius * config.Diameter / RadialGeometry.ReferenceDiameter);
+
+    internal static bool HasMovedOutsideCenter(RadialConfiguration config, RadialCoordinateFrame origin, RadialPoint point) =>
+        origin.TryRelativeDip(point, out var relative) &&
+        RadialMenuHitTest.TryDistance(default, relative, out var distance) && distance > ActivationRadius(config);
 
     // Called under sync, after identifying the configured physical trigger.
     private bool Trigger(bool down, RadialPoint? mouseEventPoint = null)
@@ -296,6 +347,23 @@ internal sealed class RadialInputHost : IDisposable
         if (e.IsEventSimulated) return;
         lock (sync)
         {
+            if (!active && pendingKey != 0 && session != null && config != null)
+            {
+                var pendingPoint = new RadialPoint(e.Data.X, e.Data.Y);
+                if (Environment.TickCount64 - pendingTime >= config.Options.MaxAgeMs ||
+                    pendingFrame.TopologyRevision != topology)
+                {
+                    ClearPending();
+                    return;
+                }
+                if (!HasMovedOutsideCenter(config, pendingFrame, pendingPoint)) return;
+                int trigger = pendingKey;
+                var origin = pendingOrigin;
+                var expected = pendingContext;
+                ClearPending();
+                if (trigger != config.TriggerKey || expected == null || ReadContext() != expected ||
+                    !Trigger(true, origin)) return;
+            }
             if (!active || session == null || config == null) return;
             var point = new RadialPoint(e.Data.X, e.Data.Y);
             var current = context with { Allowed = RadialDesktop.ForegroundIdentity() == context.WindowIdentity };
@@ -362,11 +430,9 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (!active || session == null || config == null) { CloseVisual(); return; }
             if (!RadialDesktop.TryCursor(out var point)) { StopLocked(); return; }
-            // Right and side-button downs are suppressed by the synchronous hook. Windows may
-            // therefore report it as up through GetAsyncKeyState. Its paired physical
-            // release is tracked by the hook instead; the gesture timeout still applies.
-            bool isDown = key is RadialTriggers.Right or RadialTriggers.X1 or RadialTriggers.X2 ||
-                RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
+            // The initial down is passed through, so the physical state can
+            // also detect a release lost by the hook.
+            bool isDown = RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
             if (releaseWatchdog.Observe(isDown, Environment.TickCount64))
             {
                 // Lost release after a grace period: cancel only, never synthesize execution.
@@ -412,6 +478,7 @@ internal sealed class RadialInputHost : IDisposable
 
     private void StopLocked()
     {
+        ClearPending();
         session?.Disarm();
         session?.ResetAfterVerifiedTriggerUp();
         active = false;
