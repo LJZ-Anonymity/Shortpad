@@ -133,8 +133,11 @@ public sealed class PluginMarketPreview : UserControl
                 card.Child = content;
                 card.Cursor = Cursors.Hand;
                 card.ToolTip = "拖到空白动作格，或右键添加。未安装的插件会自动安装。";
-                var menu = new ContextMenu();
-                var add = new MenuItem { Header = "添加到当前通用面板的首个空位" };
+                var menu = new ContextMenu { Width = 240 };
+                menu.SetResourceReference(StyleProperty, "CustomContextMenuStyle");
+                menu.SetResourceReference(ForegroundProperty, "TextBrush");
+                var add = new MenuItem { Header = "添加到通用面板空位", ToolTip = "使用当前通用面板的首个空位" };
+                add.SetResourceReference(StyleProperty, "CustomMenuItemStyle");
                 add.Click += (_, _) => AddRequested?.Invoke(entry);
                 menu.Items.Add(add);
                 card.ContextMenu = menu;

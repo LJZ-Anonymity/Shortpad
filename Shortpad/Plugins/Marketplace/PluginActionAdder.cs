@@ -1,9 +1,13 @@
 using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Models;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Plugins;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
+using Shortpad.Helpers.Platform;
+using Shortpad.UI.Media;
 
 namespace Shortpad.Plugins.Marketplace;
 
@@ -25,11 +29,12 @@ internal static class PluginActionAdder
         var manifest = PluginManifestReader.Read(path);
         if (manifest?.Id != entry.Plugin.Id) return "插件身份不匹配。";
         if (manifest.MinHostApiVersion > HostProtocol.Version) return "插件需要更新版本的 Shortpad。";
+        string iconPath = await GetIconPathAsync(path, manifest.Id);
         if (!IsValidSlot(table, slot)) return "目标面板或槽位已变更。";
 
         var data = new ButtonData
         {
-            ButtonID = slot, Title = manifest.Name, Location = path,
+            ButtonID = slot, Title = manifest.Name, Location = path, ImagePath = iconPath,
             Description = manifest.Description, ActionType = ActionType.LoadPlugin,
             CreateTime = DateTime.Now, LatestEditTime = DateTime.Now
         };
@@ -41,6 +46,34 @@ internal static class PluginActionAdder
             AppStateManager.NotifyActionPageChanged(table);
         }
         return saved ? "已添加插件动作。" : "目标槽位已有动作。";
+    }
+
+    private static async Task<string> GetIconPathAsync(string path, string expectedId)
+    {
+        ImageSource icon = LucideIcons.Puzzle;
+        try
+        {
+            var metadata = await Task.Run(() => ActionManager.SharedModuleLoader.InspectPluginFile(path));
+            if (metadata.Id == expectedId && metadata.Icon is { Length: > 0 and <= 4194304 } bytes)
+            {
+                using var stream = new MemoryStream(bytes);
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.DecodePixelWidth = 96;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                icon = bitmap;
+            }
+        }
+        catch (Exception)
+        {
+            // Icon inspection is optional. Keep the action usable if the host or decoder fails.
+        }
+        var icons = new IconManager();
+        Directory.CreateDirectory(AppPathHelper.LocalIconsFolder);
+        return icons.SaveIconToFile(icon) ?? "";
     }
 
     private static bool IsValidSlot(string table, int slot)
