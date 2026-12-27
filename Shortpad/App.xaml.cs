@@ -75,6 +75,7 @@ namespace Shortpad
         internal void ReloadRadial() => radial?.Reload();
         private string _previewPausedPath; // 预览暂停图标路径
         private SimpleGlobalHook? hook; // 全局钩子
+        private OrderedInputQueue? inputQueue;
         private TaskbarIcon? taskbarIcon; // 托盘图标
         private static readonly Lazy<HashSet<string>> KnownSystemFontNames = new(
             () => new HashSet<string>(
@@ -489,8 +490,9 @@ namespace Shortpad
             // must not disable the wheel in maximized or fullscreen applications.
             radial ??= new RadialInputHost(Dispatcher, () => !IsBannedFromShortpad() && !TestButtonHoverState.IsHovered);
             radial.Reload();
+            inputQueue = new OrderedInputQueue(ex => AppLog.Error("处理输入事件失败", ex));
             hook = new();
-            // 保持旧处理器在线程池执行，轮盘只消费按顺序到达的物理事件。
+            // 轮盘同步处理抑制，旧处理器按到达顺序在后台执行。
             hook.KeyPressed += OrderedKeyPressed;
             hook.KeyReleased += OrderedKeyReleased;
             hook.MouseMoved += OrderedMouseMoved;
@@ -502,12 +504,18 @@ namespace Shortpad
 
         private void OrderedKeyPressed(object? sender, KeyboardHookEventArgs e)
         {
-            if (radial?.Key(e, true) != true) _ = Task.Run(() => Hook_KeyPressed(this, e));
+            if (radial?.Key(e, true) == true) return;
+            DateTime time = DateTime.Now;
+            KeyCode key = e.Data.KeyCode;
+            inputQueue?.Post(() => Hook_KeyPressed(key, time));
         }
 
         private void OrderedKeyReleased(object? sender, KeyboardHookEventArgs e)
         {
-            if (radial?.Key(e, false) != true) _ = Task.Run(() => Hook_KeyReleased(this, e));
+            if (radial?.Key(e, false) == true) return;
+            DateTime time = DateTime.Now;
+            KeyCode key = e.Data.KeyCode;
+            inputQueue?.Post(() => Hook_KeyReleased(key, time));
         }
 
         private void OrderedMouseMoved(object? sender, MouseHookEventArgs e) => radial?.Move(e);
@@ -540,7 +548,12 @@ namespace Shortpad
                 panelOwnedButtons.Add(e.Data.Button);
                 e.SuppressEvent = true;
             }
-            if (!owned) _ = Task.Run(() => Hook_MousePressed(this, e));
+            if (!owned)
+            {
+                DateTime time = DateTime.Now;
+                var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+                inputQueue?.Post(() => Hook_MousePressed(mouse, time));
+            }
         }
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
@@ -554,14 +567,23 @@ namespace Shortpad
             if (!e.IsEventSimulated && panelOwnedButtons.Remove(e.Data.Button))
             {
                 e.SuppressEvent = true;
-                _ = Task.Run(() => Hook_MouseReleased(this, e));
+                DateTime time = DateTime.Now;
+                var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+                inputQueue?.Post(() => Hook_MouseReleased(mouse, time));
                 return;
             }
-            if (radial?.MouseButton(e, false) != true) _ = Task.Run(() => Hook_MouseReleased(this, e));
+            if (radial?.MouseButton(e, false) != true)
+            {
+                DateTime time = DateTime.Now;
+                var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+                inputQueue?.Post(() => Hook_MouseReleased(mouse, time));
+            }
         }
 
         // 鼠标按下事件
-        private void Hook_MousePressed(object? sender, MouseHookEventArgs e)
+        private readonly record struct LegacyMouseInput(MouseButton Button, int X, int Y);
+
+        private void Hook_MousePressed(LegacyMouseInput e, DateTime time)
         {
             // 按下时若在测试按钮上：清空残留的按下时间并直接忽略本次按下
             if (TestButtonHoverState.IsHovered)
@@ -571,19 +593,19 @@ namespace Shortpad
                 return;
             }
 
-            AppStateManager.MousePressStartTime = DateTime.Now;
+            AppStateManager.MousePressStartTime = time;
             IsMouseClickOutsideMainWindow(e); // 点击落在已显示的 MainWindow 外部则隐藏
             if (!CanProcessHook()) return;
 
             var openMainWindowConditions = AppStateManager.OpenMainWindowConditions;
-            if (LegacyTriggerPolicy.CtrlMouseToggle(ToTriggerButton(e.Data.Button), GetCtrlKeyState(),
+            if (LegacyTriggerPolicy.CtrlMouseToggle(ToTriggerButton(e.Button), GetCtrlKeyState(),
                 TriggerOptions(openMainWindowConditions)))
             {
                 HideOrShowMainWindow();
                 return;
             }
 
-            ProcessMouseButtonPress(e.Data.Button, openMainWindowConditions);
+            ProcessMouseButtonPress(e.Button, openMainWindowConditions);
         }
 
         /// <summary>
@@ -611,7 +633,7 @@ namespace Shortpad
         /// <summary>
         /// 检测鼠标点击是否在MainWindow外部
         /// </summary>
-        private void IsMouseClickOutsideMainWindow(MouseHookEventArgs e)
+        private void IsMouseClickOutsideMainWindow(LegacyMouseInput e)
         {
             _isOpenKeyClickedOutside = false; // 每次按下重置标志位
             var win = AppStateManager.MainWindowInstance;
@@ -621,12 +643,12 @@ namespace Shortpad
             bool isInside = Dispatcher.Invoke(() =>
             {
                 if (win.IsHiddenOrInvisible || !win.IsLoaded) return true;
-                return win.IsPointInsideMainWindowOrMenus(e.Data.X, e.Data.Y);
+                return win.IsPointInsideMainWindowOrMenus(e.X, e.Y);
             });
 
             if (!isInside)
             {
-                _isOpenKeyClickedOutside = IsTriggerKeyForOutside(e.Data.Button, AppStateManager.OpenMainWindowConditions);
+                _isOpenKeyClickedOutside = IsTriggerKeyForOutside(e.Button, AppStateManager.OpenMainWindowConditions);
 
                 if (!_isOpenKeyClickedOutside)
                 {
@@ -644,7 +666,7 @@ namespace Shortpad
         }
 
         // 鼠标松开事件
-        private void Hook_MouseReleased(object? sender, MouseHookEventArgs e)
+        private void Hook_MouseReleased(LegacyMouseInput e, DateTime time)
         {
             AppStateManager.PressTimer?.Stop();
             if (!AppStateManager.MousePressStartTime.HasValue) return;
@@ -653,33 +675,33 @@ namespace Shortpad
             var openMainWindowConditions = AppStateManager.OpenMainWindowConditions;
 
             // 当场计算精确的鼠标按住时长，并立刻清空
-            TimeSpan pressDuration = DateTime.Now - AppStateManager.MousePressStartTime.Value;
+            TimeSpan pressDuration = time - AppStateManager.MousePressStartTime.Value;
             AppStateManager.MousePressStartTime = null;
 
-            ProcessMouseButtonRelease(e.Data.Button, openMainWindowConditions, conventions, pressDuration);
+            ProcessMouseButtonRelease(e.Button, openMainWindowConditions, conventions, pressDuration);
         }
 
         // 按键按下事件
-        private void Hook_KeyPressed(object sender, KeyboardHookEventArgs e)
+        private void Hook_KeyPressed(KeyCode key, DateTime time)
         {
             lock (_downKeysGate)
-                if (!_downKeys.Add(e.Data.KeyCode)) return;
-            AppStateManager.KeyPressStartTime = DateTime.Now;
+                if (!_downKeys.Add(key)) return;
+            AppStateManager.KeyPressStartTime = time;
 
             if (!CanProcessHook()) return;
 
             var openMainWindowConditions = AppStateManager.OpenMainWindowConditions;
-            ProcessControlKeyPress(e.Data.KeyCode, openMainWindowConditions);
+            ProcessControlKeyPress(key, openMainWindowConditions);
         }
 
         // 按键松开事件
-        private void Hook_KeyReleased(object sender, KeyboardHookEventArgs e)
+        private void Hook_KeyReleased(KeyCode key, DateTime time)
         {
-            lock (_downKeysGate) _downKeys.Remove(e.Data.KeyCode);
+            lock (_downKeysGate) _downKeys.Remove(key);
 
             if (!AppStateManager.KeyPressStartTime.HasValue) return;
 
-            TimeSpan pressDuration = DateTime.Now - AppStateManager.KeyPressStartTime.Value;
+            TimeSpan pressDuration = time - AppStateManager.KeyPressStartTime.Value;
             AppStateManager.KeyPressStartTime = null;
 
             if (!CanProcessHook()) return;
@@ -688,7 +710,7 @@ namespace Shortpad
             var openMainWindowConditions = AppStateManager.OpenMainWindowConditions;
 
             if (!IsOtherKeyDown())
-                ProcessControlKeyRelease(e.Data.KeyCode, openMainWindowConditions, conventions, pressDuration);
+                ProcessControlKeyRelease(key, openMainWindowConditions, conventions, pressDuration);
         }
 
         /// <summary>
@@ -1349,9 +1371,13 @@ namespace Shortpad
                 hook.MouseReleased -= OrderedMouseReleased;
                 hook.KeyReleased -= OrderedKeyReleased;
                 hook.KeyPressed -= OrderedKeyPressed;
+                inputQueue?.Stop();
+                inputQueue = null;
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
                 lock (_downKeysGate) _downKeys.Clear();
+                radialOwnedButtons.Clear();
+                panelOwnedButtons.Clear();
             }
         }
 
