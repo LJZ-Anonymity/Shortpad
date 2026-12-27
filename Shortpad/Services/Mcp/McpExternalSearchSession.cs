@@ -47,8 +47,9 @@ internal sealed class McpExternalSearchSession(
         {
             bool executable = authorized(x.Target, true);
             var target = executable ? read(x.Target.Kind, x.Target.Key) : null;
-            return (Target: target ?? x.Target, Executable: executable && target is not null &&
-                target.Kind == x.Target.Kind && target.Key == x.Target.Key && authorized(target, true));
+            bool sameTarget = target is not null && target.Kind == x.Target.Kind && target.Key == x.Target.Key &&
+                target.Identity == x.Target.Identity;
+            return (Target: sameTarget ? target! : x.Target, Executable: executable && sameTarget && authorized(target!, true));
         }).ToArray();
         if (token.IsCancellationRequested || !isLoopback() || !scopeEnabled(kind.Value)) return [];
         lock (gate)
@@ -74,6 +75,7 @@ internal sealed class McpExternalSearchSession(
     {
         if (token.IsCancellationRequested) return new("failed", "cancelled", "请求已取消。");
         if (!isLoopback()) return new("failed", "forbidden", "仅允许本机访问。");
+        if (string.IsNullOrEmpty(id)) return new("failed", "invalid_id", "请重新搜索。");
         (McpExternalTarget Target, long Expires) entry;
         lock (gate)
         {

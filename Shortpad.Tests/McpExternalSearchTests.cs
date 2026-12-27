@@ -12,6 +12,19 @@ namespace Shortpad.Tests;
 public sealed class McpExternalSearchTests
 {
     [Fact]
+    public async Task SearchDoesNotIssueIdForReplacedTarget()
+    {
+        var listed = new McpExternalTarget(McpExternalKind.Window, "key", "old", "Editor");
+        var session = new McpExternalSearchSession(() => true, _ => true,
+            (_, _) => [listed], (_, _) => listed with { Identity = "new", Name = "Other" },
+            (_, _) => true, (_, _) => throw new InvalidOperationException());
+        var result = Assert.Single(session.Search(ScopedSearchQuery.Parse("@Editor"), 8));
+        Assert.False(result.Executable);
+        Assert.Empty(result.ActionId);
+        Assert.Equal("invalid_id", (await session.Run(null!, default)).Code);
+    }
+
+    [Fact]
     public void AccessModesPersistWithoutAllowingExecutionWhenSearchIsOff()
     {
         Assert.StartsWith(System.IO.Path.GetTempPath(), Shortpad.Helpers.Platform.AppPathHelper.AppDataRoot, StringComparison.OrdinalIgnoreCase);
