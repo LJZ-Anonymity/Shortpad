@@ -92,6 +92,11 @@
   }
   search?.addEventListener('input', render);
   platform?.addEventListener('change', render);
+  fetch(new URL('catalog-status.json', base)).then(r => r.ok ? r.json() : null).then(status => {
+    if (!status?.cached || !list) return;
+    const notice = node('p', '', '公开索引暂时不可用，当前显示仓库中保存的插件目录，版本信息可能过期。');
+    list.before(notice);
+  }).catch(() => {});
   fetch(new URL('index.json', base)).then(r => {
     if (!r.ok) throw new Error('index unavailable');
     return r.json();

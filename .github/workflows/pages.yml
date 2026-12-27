@@ -27,10 +27,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Refresh public plugin index
         run: |
-          curl --fail --silent --show-error --location --retry 3 \
+          validate_index() {
+            python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x["schemaVersion"] == 1 and isinstance(x["plugins"], list)' "$1"
+          }
+          if curl --fail --silent --show-error --location --retry 5 --retry-max-time 90 --max-time 20 \
             https://raw.githubusercontent.com/LJZ-Anonymity/Shortpad.PluginRegistry/main/index.json \
-            -o website/index.json
-          python3 -c 'import json; x=json.load(open("website/index.json")); assert x["schemaVersion"] == 1 and isinstance(x["plugins"], list)'
+            -o "$RUNNER_TEMP/plugin-index.json" && validate_index "$RUNNER_TEMP/plugin-index.json"; then
+            cp "$RUNNER_TEMP/plugin-index.json" website/index.json
+            echo '{"cached":false}' > website/catalog-status.json
+          else
+            echo '::warning::Public plugin index unavailable or invalid; publishing the checked-in snapshot.'
+            validate_index website/index.json
+            echo '{"cached":true}' > website/catalog-status.json
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
