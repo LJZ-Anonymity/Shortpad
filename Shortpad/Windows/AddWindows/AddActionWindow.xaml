@@ -13,8 +13,10 @@
     WindowStartupLocation="CenterScreen"
     ResizeMode="CanResize"
     ShowActivated="True"
+    MinHeight="360"
+    MinWidth="650"
     Height="500"
-    Width="780" MinWidth="650" MinHeight="360"
+    Width="780"
     
     MouseDown="AddWindow_MouseDown"
     Loaded="AddWindow_Loaded"
@@ -25,112 +27,118 @@
     </Window.Resources>
 
     <Grid x:Name="MainGrid" Margin="18">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
-        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <ScrollViewer x:Name="ActionFormScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="0,0,18,0">
-            <StackPanel HorizontalAlignment="Stretch">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*"/>
+            <ColumnDefinition Width="220"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer x:Name="ActionFormScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="0,20,18,0">
+            <StackPanel Width="320" MaxWidth="{Binding ViewportWidth, ElementName=ActionFormScroll}" HorizontalAlignment="Center">
                 <TextBlock Text="动作类型" Margin="0,0,0,5"/>
-        <ComboBox x:Name="ChoiceComboBox" SelectedIndex="0" Height="30" SelectionChanged="ChoiceComboBox_SelectionChanged" VerticalContentAlignment="Center">
-            <ComboBoxItem>
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.FilePlay}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="运行程序或打开文件" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-            <ComboBoxItem>
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.Link}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="打开网址" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-            <ComboBoxItem>
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="加载插件" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-            <ComboBoxItem>
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.SquareTerminal}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="执行命令" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-            <ComboBoxItem>
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.LayoutGrid}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="打开动作页" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-            <ComboBoxItem x:Name="TextSnippetItem">
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardList}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="文本片段" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-            <ComboBoxItem x:Name="ActionSequenceItem">
-                <Grid>
-                    <ui:IconImage Source="{x:Static icons:LucideIcons.Files}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
-                    <TextBlock Text="组合动作" Margin="25,0" VerticalAlignment="Center"/>
-                </Grid>
-            </ComboBoxItem>
-        </ComboBox>
+                <ComboBox x:Name="ChoiceComboBox" SelectedIndex="0" Height="30" SelectionChanged="ChoiceComboBox_SelectionChanged" VerticalContentAlignment="Center">
+                    <ComboBoxItem>
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.FilePlay}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="运行程序或打开文件" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                    <ComboBoxItem>
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Link}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="打开网址" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                    <ComboBoxItem>
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="加载插件" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                    <ComboBoxItem>
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.SquareTerminal}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="执行命令" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                    <ComboBoxItem>
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.LayoutGrid}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="打开动作页" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                    <ComboBoxItem x:Name="TextSnippetItem">
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardList}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="文本片段" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                    <ComboBoxItem x:Name="ActionSequenceItem">
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Files}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Text="组合动作" Margin="25,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ComboBoxItem>
+                </ComboBox>
                 <TextBlock Text="动作配置" FontWeight="SemiBold" Margin="0,16,0,5"/>
                 <Grid x:Name="ActionInfoGrid"/>
             </StackPanel>
         </ScrollViewer>
         <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
             <StackPanel>
-        <Button x:Name="ButtonView" Width="78" Height="78" BorderBrush="{DynamicResource ButtonBorderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" BorderThickness="1.5" Click="SelectImage" MouseEnter="ButtonView_MouseEnter" MouseLeave="ButtonView_MouseLeave">
-            <Button.Template>
-                <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" >
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Button.Template>
-            <Grid x:Name="ButtonViewGrid">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Image x:Name="ButtonImage" Width="36" Height="36" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="0">
-                    <Image.Style>
-                        <Style TargetType="Image">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Source, RelativeSource={RelativeSource Self}, Converter={StaticResource IsLucideIcon}}" Value="True">
-                                    <Setter Property="Opacity" Value="0"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Image.Style>
-                </Image>
-                <!-- 仅内置矢量图标使用主题色，提取和自选图标保持原色。 -->
-                <ui:IconImage Width="36" Height="36" Grid.Row="0" HorizontalAlignment="Center" Source="{Binding Source, ElementName=ButtonImage}" Color="{DynamicResource ImageBrush}">
-                    <ui:IconImage.Style>
-                        <Style TargetType="{x:Type ui:IconImage}">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Source, ElementName=ButtonImage, Converter={StaticResource IsLucideIcon}}" Value="True">
-                                    <Setter Property="Visibility" Value="{Binding Visibility, ElementName=ButtonImage}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ui:IconImage.Style>
-                </ui:IconImage>
-                <TextBlock x:Name="ButtonTitle" Visibility="Collapsed" TextWrapping="NoWrap" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="1"/>
-            </Grid>
-        </Button>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,12">
-            <Button Style="{StaticResource ImageButton}" ToolTip="选择已有图标" Click="ManageLocalIcons">
-                <ui:IconImage Source="{x:Static icons:LucideIcons.Image}" Color="{DynamicResource ImageBrush}"/>
-            </Button>
-            <Button Style="{StaticResource ImageButton}" ToolTip="修改图标" Click="ModifyImage">
-                <!--<ui:IconImage Source="{x:Static icons:LucideIcons.Image}" Color="{DynamicResource ImageBrush}"/>-->
-            </Button>
-            <Button Style="{StaticResource ImageButton}" ToolTip="去除图标" Click="DeleteImage">
-                <ui:IconImage Source="{x:Static icons:LucideIcons.X}" Color="{DynamicResource ImageBrush}"/>
-            </Button>
-        </StackPanel>
+                <Button x:Name="ButtonView" Width="78" Height="78" BorderBrush="{DynamicResource ButtonBorderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" BorderThickness="1.5" Click="SelectImage" MouseEnter="ButtonView_MouseEnter" MouseLeave="ButtonView_MouseLeave">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" >
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <Grid x:Name="ButtonViewGrid">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Image x:Name="ButtonImage" Width="36" Height="36" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="0">
+                            <Image.Style>
+                                <Style TargetType="Image">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Source, RelativeSource={RelativeSource Self}, Converter={StaticResource IsLucideIcon}}" Value="True">
+                                            <Setter Property="Opacity" Value="0"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
+                        </Image>
+                        <!-- 仅内置矢量图标使用主题色，提取和自选图标保持原色。 -->
+                        <ui:IconImage Width="36" Height="36" Grid.Row="0" HorizontalAlignment="Center" Source="{Binding Source, ElementName=ButtonImage}" Color="{DynamicResource ImageBrush}">
+                            <ui:IconImage.Style>
+                                <Style TargetType="{x:Type ui:IconImage}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Source, ElementName=ButtonImage, Converter={StaticResource IsLucideIcon}}" Value="True">
+                                            <Setter Property="Visibility" Value="{Binding Visibility, ElementName=ButtonImage}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:IconImage.Style>
+                        </ui:IconImage>
+                        <TextBlock x:Name="ButtonTitle" Visibility="Collapsed" TextWrapping="NoWrap" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.Row="1"/>
+                    </Grid>
+                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,12">
+                    <Button Style="{StaticResource ImageButton}" ToolTip="选择已有图标" Click="ManageLocalIcons">
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Image}" Color="{DynamicResource ImageBrush}"/>
+                    </Button>
+                    <Button Visibility="Collapsed" Style="{StaticResource ImageButton}" ToolTip="修改图标" Click="ModifyImage">
+                        <!--<ui:IconImage Source="{x:Static icons:LucideIcons.Image}" Color="{DynamicResource ImageBrush}"/>-->
+                    </Button>
+                    <Button Style="{StaticResource ImageButton}" ToolTip="去除图标" Click="DeleteImage">
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.X}" Color="{DynamicResource ImageBrush}"/>
+                    </Button>
+                </StackPanel>
                 <TextBlock Text="标题" Margin="0,8,0,5"/>
                 <TextBox x:Name="TitleTextBox" Style="{StaticResource RoundedTextBox}" TextChanged="UpdateTitle"/>
                 <TextBlock Text="功能/用途说明" Margin="0,12,0,5"/>
