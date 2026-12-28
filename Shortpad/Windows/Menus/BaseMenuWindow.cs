@@ -105,6 +105,7 @@ namespace Shortpad.Windows.Menus
         /// 是否正在关闭（防止重复触发关闭动画）
         /// </summary>
         private bool _isClosing;
+        private bool _closeRequested;
         #endregion
 
         #region 动画管理器（内置）
@@ -160,23 +161,17 @@ namespace Shortpad.Windows.Menus
         /// <summary>
         /// 失去焦点时统一处理
         /// </summary>
-        protected virtual void OnWindowDeactivated(object sender, EventArgs e)
+        protected virtual async void OnWindowDeactivated(object sender, EventArgs e)
         {
-            // 延迟执行，避免鼠标点击其他窗口时立即触发
-            Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() =>
+            // A very early deactivation still needs a later check.
+            double remaining = MinDisplayTimeMs - (DateTime.Now - _creationTime).TotalMilliseconds;
+            if (remaining > 0) await Task.Delay(TimeSpan.FromMilliseconds(remaining));
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            await Dispatcher.InvokeAsync(() =>
             {
-                if (!IsActive)
-                {
-                    // 检查菜单是否已经显示了足够长的时间
-                    var displayTime = DateTime.Now - _creationTime;
-                    if (displayTime.TotalMilliseconds < MinDisplayTimeMs)
-                        return; // 菜单显示时间太短，不关闭
-
-                    // 检查焦点是否真的离开了所有菜单
-                    if (!MenuManager.IsFocusOnMenu())
-                        HandleDeactivated();
-                }
-            }));
+                if (!IsActive && IsVisible && !_isClosing && !_closeRequested && !MenuManager.IsFocusOnMenu())
+                    HandleDeactivated();
+            }, DispatcherPriority.Render);
         }
 
         /// <summary>
@@ -213,9 +208,10 @@ namespace Shortpad.Windows.Menus
         /// </summary>
         public void CloseWithAnimation()
         {
-            if (_isClosing) return; // 已经在关闭流程中，避免重复动画
+            if (_isClosing || _closeRequested) return;
+            _closeRequested = true;
 
-            if (AnimationManager != null)
+            if (UseAnimation && AnimationManager != null)
             {
                 AnimationManager.CloseWithFade(); // 动画结束后内部会调用 Close()
             }

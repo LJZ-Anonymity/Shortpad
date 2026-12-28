@@ -38,7 +38,10 @@ namespace Shortpad.Managers
         /// </summary>
         public const double ManageWindowTitleMaxWidth = 60;
 
-        public bool isClosing = false, isDragging, shouldHideTooltip;
+        private readonly HashSet<BaseMenuWindow> _openMainMenus = new();
+        private bool _shuttingDown;
+        public bool isClosing { get => _shuttingDown || _openMainMenus.Count != 0; set => _shuttingDown = value; }
+        public bool isDragging, shouldHideTooltip;
         public const string ButtonDataFormat = "ButtonData";
         private readonly IconManager iconManager = new();
         private readonly ButtonDatabase db2 = new();
@@ -808,7 +811,6 @@ namespace Shortpad.Managers
 
             if (isMainWindow)
             {
-                isClosing = true;
                 BindMainWindowClosingFlag(menu);
             }
 
@@ -820,9 +822,10 @@ namespace Shortpad.Managers
         /// </summary>
         private void BindMainWindowClosingFlag(BaseMenuWindow menu)
         {
+            _openMainMenus.Add(menu);
             void ResetClosingFlag()
             {
-                isClosing = false;
+                _openMainMenus.Remove(menu);
             }
 
             menu.ClosingOrHiding += ResetClosingFlag;
@@ -892,7 +895,6 @@ namespace Shortpad.Managers
                 bool isMainWindow = sourceWindow is MainWindow || sourceWindow is SearchWindow;
                 if (isMainWindow)
                 {
-                    isClosing = true;
                     BindMainWindowClosingFlag(menu);
                 }
 

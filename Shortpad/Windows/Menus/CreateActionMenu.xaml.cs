@@ -26,9 +26,7 @@ namespace Shortpad.Windows.Menus
         private readonly IconManager iconManager = new(); // 图标管理器
         private InternalCommand currentInternalCommand; // 当前内部命令
         private readonly ButtonDatabase db2 = new(); // 设置管理器
-        private bool haveAction = false; // 是否有动作
         private bool hasChanged = false; // 是否已检查
-        private bool close = true; // 是否正在关闭
         #endregion
 
         #region 初始化
@@ -423,8 +421,6 @@ namespace Shortpad.Windows.Menus
         /// </summary>
         private void CloseAndOpenAddWindow(int choice)
         {
-            haveAction = true;
-            close = false;
             base.HideMainWindow();
             Close();
             AddActionWindow addWindow = new(ButtonID, TableName, choice);
@@ -461,31 +457,16 @@ namespace Shortpad.Windows.Menus
         // 点击按钮导入动作数据
         private void ImportActionData(object sender, RoutedEventArgs e)
         {
-            close = false;
             Microsoft.Win32.OpenFileDialog openFileDialog = new(); // 创建文件对话框
             openFileDialog.Filter = "动作数据文件|*.json"; // 设置文件类型
             if (openFileDialog.ShowDialog() == true) // 显示文件对话框并选择文件
                 db2.ImportJsonDataToList(TableName, openFileDialog.FileName, ButtonID); // 导入动作数据
             UpdateUIAfterActionChange(); // 更新UI
-            close = true; // 关闭窗口
             base.Close(); // 关闭窗口
         }
         #endregion
 
         #region 窗口事件处理
-        // 重写基类的失焦处理方法
-        protected override void HandleDeactivated()
-        {
-            if (close) 
-            {
-                if (!haveAction)
-                {
-                    WindowHelper.SetMainWindowFocused(); // 关闭窗口
-                }
-            }
-            // 调用基类方法以触发ClosingOrHiding事件
-            base.HandleDeactivated();
-        }
         #endregion
 
         #region 资源释放
@@ -496,8 +477,6 @@ namespace Shortpad.Windows.Menus
             currentInternalCommand = null; // 清理内部命令
             internalCommandManager.CommandPublished -= InternalCommandManager_CommandPublished; // 解绑事件
             hasChanged = false; // 清理检查状态
-            haveAction = false; // 清理是否有动作
-            close = false; // 清理关闭状态
 
             base.OnClosed(e); // 调用基类的 OnClosed 方法
         }

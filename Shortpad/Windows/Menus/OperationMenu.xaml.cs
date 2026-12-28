@@ -829,7 +829,6 @@ namespace Shortpad.Windows.Menus
         {
             _submenus?.CloseAll();
             if (!close) return;
-            WindowHelper.SetMainWindowFocused();
             base.HandleDeactivated();
         }
 
@@ -867,11 +866,6 @@ namespace Shortpad.Windows.Menus
         {
             _submenus?.Dispose();
             close = false; // 设置关闭标识符，避免已关闭后的延迟失焦回调再次处理
-
-            if (FatherWindow is MainWindow { IsVisible: true })
-            {
-                WindowHelper.SetMainWindowFocused();
-            }
 
             base.OnClosed(e); // 调用基类的 OnClosed 方法
         }

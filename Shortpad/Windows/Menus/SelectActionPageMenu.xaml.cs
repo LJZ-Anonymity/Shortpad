@@ -88,12 +88,6 @@ namespace Shortpad.Windows.Menus
         }
 
         // 重写基类的失焦处理方法
-        protected override void HandleDeactivated()
-        {
-            WindowHelper.SetMainWindowFocused();
-            base.HandleDeactivated();
-        }
-
         // 关闭窗口前释放资源
         protected override void OnClosed(EventArgs e)
         {

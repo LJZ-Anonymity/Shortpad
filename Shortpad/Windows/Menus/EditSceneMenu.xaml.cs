@@ -27,11 +27,5 @@ namespace Shortpad.Windows.Menus
             editSceneWindow.ShowDialog(); // 显示编辑场景窗口
         }
 
-        // 重写基类的失焦处理方法
-        protected override void HandleDeactivated()
-        {
-            base.CloseWithAnimation();
-            base.HandleDeactivated();
-        }
     }
 }
