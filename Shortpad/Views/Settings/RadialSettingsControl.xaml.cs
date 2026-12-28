@@ -644,6 +644,32 @@ public partial class RadialSettingsControl : UserControl
 
     internal bool CanUndo => HasPendingChanges || appliedSinceOpen;
 
+    internal sealed record SaveCheckpoint(RadialConfigurationSnapshot Snapshot, bool AppliedSinceOpen);
+
+    internal SaveCheckpoint? CreateSaveCheckpoint() => HasPendingChanges && snapshot != null
+        ? new(snapshot, appliedSinceOpen) : null;
+
+    internal bool RestoreSaveCheckpoint(SaveCheckpoint checkpoint, out string? error)
+    {
+        error = null;
+        if (snapshot == null || draft == null) return false;
+        try
+        {
+            // Restore only if the file is still the version written by this window.
+            var restored = RadialConfigurationStore.ForCurrentUser().Save(checkpoint.Snapshot.Configuration, snapshot.ETag);
+            snapshot = restored;
+            draft = draft with { Revision = restored.Configuration.Revision };
+            appliedSinceOpen = checkpoint.AppliedSinceOpen;
+            if (Application.Current is App app) app.ReloadRadial();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = "设置保存失败，轮盘回滚失败，请检查轮盘配置：" + ex.Message;
+            return false;
+        }
+    }
+
     internal bool ApplyDraft(out string? error)
     {
         error = null;

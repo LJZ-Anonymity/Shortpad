@@ -89,6 +89,7 @@ namespace Shortpad.Windows.MainWindows
         // 应用设置
         private async void ApplySettings(object sender, RoutedEventArgs e)
         {
+            var radialCheckpoint = _radial?.CreateSaveCheckpoint();
             if (_radial != null && !_radial.ApplyDraft(out var radialError))
             {
                 Navigate(SettingsPageId.Radial);
@@ -101,6 +102,9 @@ namespace Shortpad.Windows.MainWindows
             }
 
             var result = await SaveSettingsAsync(); // 保存设置并获取结果
+            if (!result.settingsWritten && radialCheckpoint != null &&
+                !_radial!.RestoreSaveCheckpoint(radialCheckpoint, out var rollbackError))
+                ShowRadialError(rollbackError);
             SyncPageMemoryAfterSave();
             if (_currentPage == SettingsPageId.Convention) RefreshCurrentSettingsDisplay();
             ShowSaveResultMessage(result); // 显示保存结果信息
@@ -114,7 +118,7 @@ namespace Shortpad.Windows.MainWindows
         /// <summary>
         /// 异步保存设置
         /// </summary>
-        private async Task<(bool autostartSuccess, string? autostartError, bool settingsLoadSuccess)> SaveSettingsAsync()
+        private async Task<(bool autostartSuccess, string? autostartError, bool settingsLoadSuccess, bool settingsWritten)> SaveSettingsAsync()
         {
             return await Task.Run(() =>
             {
@@ -137,9 +141,11 @@ namespace Shortpad.Windows.MainWindows
 
                 try
                 {
+                using var connection = SettingDatabase.OpenConnection();
+                using var transaction = connection.BeginTransaction();
                 if (_settingManager.conventions != null)
                 {
-                    SettingDatabase.ApplyConventionSettings(
+                    ConventionRepository.ApplyConventionSettings(connection, transaction,
                         autostartSuccess
                             ? _settingManager.conventions.AutoStart
                             : originalAutoStart,
@@ -158,12 +164,12 @@ namespace Shortpad.Windows.MainWindows
                     ); // 更新常规设置
 
                     // 标题单独更新：它不参与 ApplyConventionSettings 的参数列表
-                    ConventionRepository.UpdatePanelTitle(_settingManager.conventions.PanelTitle);
+                    ConventionRepository.UpdatePanelTitle(connection, transaction, _settingManager.conventions.PanelTitle);
                 }
 
                 if (_settingManager.openMainWindowConditions != null)
                 {
-                    SettingDatabase.ApplyOpenMainWindowSettings(
+                    OpenMainWindowRepository.ApplyOpenMainWindowSettings(connection, transaction,
                         _settingManager.openMainWindowConditions.OpenMainWindowByMiddleMouseClick,
                         _settingManager.openMainWindowConditions.OpenMainWindowByX1MouseClick,
                         _settingManager.openMainWindowConditions.OpenMainWindowByX2MouseClick,
@@ -180,8 +186,9 @@ namespace Shortpad.Windows.MainWindows
                 var blacklistSetting = AppStateManager.BlacklistSettings;
                 if (blacklistSetting != null)
                 {
-                    BlacklistRepository.UpdateSetting(blacklistSetting);
+                    BlacklistRepository.UpdateSetting(connection, transaction, blacklistSetting);
                 } // 更新黑名单设置
+                transaction.Commit();
                 }
                 catch (Exception)
                 {
@@ -194,10 +201,10 @@ namespace Shortpad.Windows.MainWindows
                         }
                         catch (Exception)
                         {
-                            return (false, "保存失败，启动项回滚也失败，请检查启动应用设置。", false);
+                            return (false, "保存失败，启动项回滚也失败，请检查启动应用设置。", false, false);
                         }
                     }
-                    return (false, "保存设置失败，启动项更改已尽可能恢复。", false);
+                    return (false, "保存设置失败，启动项更改已尽可能恢复。", false, false);
                 }
 
                 bool settingsLoadSuccess = true; // 设置加载成功标志
@@ -211,14 +218,14 @@ namespace Shortpad.Windows.MainWindows
                     settingsLoadSuccess = false; // 设置加载失败
                 }
 
-                return (autostartSuccess, autostartError, settingsLoadSuccess);
+                return (autostartSuccess, autostartError, settingsLoadSuccess, true);
             });
         }
 
         /// <summary>
         /// 显示保存结果消息
         /// </summary>
-        private void ShowSaveResultMessage((bool autostartSuccess, string? autostartError, bool settingsLoadSuccess) result)
+        private void ShowSaveResultMessage((bool autostartSuccess, string? autostartError, bool settingsLoadSuccess, bool settingsWritten) result)
         {
             string message;
             if (!result.autostartSuccess)

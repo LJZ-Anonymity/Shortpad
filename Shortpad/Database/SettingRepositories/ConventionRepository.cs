@@ -74,9 +74,15 @@ namespace Shortpad.Database.SettingRepositories
         /// </summary>
         public static void ApplyConventionSettings(bool autostart, bool shownotification, bool showaddimage, bool hideTooltip, int longPressThreshold, int mouseMovePixels, bool loopPageFlipping, bool rememberLastPage, bool enableMemoryOptimization, string trayIconPathRunning, string trayIconPathPaused, bool useMenuAnimation, bool isDarkTheme)
         {
-            using var connection = OpenConnection(); // 打开数据库连接
-            using var transaction = connection.BeginTransaction(); // 开启事务
-            using var command = new SQLiteCommand(SQLStatements.UpdateConvention, connection); // 创建 SQLiteCommand 对象
+            using var connection = SettingDatabase.OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            ApplyConventionSettings(connection, transaction, autostart, shownotification, showaddimage, hideTooltip, longPressThreshold, mouseMovePixels, loopPageFlipping, rememberLastPage, enableMemoryOptimization, trayIconPathRunning, trayIconPathPaused, useMenuAnimation, isDarkTheme);
+            transaction.Commit();
+        }
+
+        internal static void ApplyConventionSettings(SQLiteConnection connection, SQLiteTransaction transaction, bool autostart, bool shownotification, bool showaddimage, bool hideTooltip, int longPressThreshold, int mouseMovePixels, bool loopPageFlipping, bool rememberLastPage, bool enableMemoryOptimization, string trayIconPathRunning, string trayIconPathPaused, bool useMenuAnimation, bool isDarkTheme)
+        {
+            using var command = new SQLiteCommand(SQLStatements.UpdateConvention, connection, transaction); // 创建 SQLiteCommand 对象
             command.Parameters.AddWithValue("@AutoStart", autostart); // 是否开机自启
             command.Parameters.AddWithValue("@ShowNotification", shownotification); // 是否显示通知
             command.Parameters.AddWithValue("@ShowAddImage", showaddimage); // 是否显示添加图片
@@ -91,7 +97,7 @@ namespace Shortpad.Database.SettingRepositories
             command.Parameters.AddWithValue("@UseMenuAnimation", useMenuAnimation); // 是否启用菜单动画
             command.Parameters.AddWithValue("@IsDarkTheme", isDarkTheme); // 是否启用暗黑主题
             command.ExecuteNonQuery(); // 执行更新命令
-            transaction.Commit(); // 提交事务
+
         }
 
         /// <summary>
@@ -99,14 +105,20 @@ namespace Shortpad.Database.SettingRepositories
         /// </summary>
         public static void UpdatePanelTitle(string panelTitle)
         {
-            using var connection = OpenConnection(); // 打开数据库连接
-            using var transaction = connection.BeginTransaction(); // 开启事务
-            using var command = new SQLiteCommand(SQLStatements.UpdatePanelTitle, connection); // 创建 SQLiteCommand 对象
+            using var connection = SettingDatabase.OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            UpdatePanelTitle(connection, transaction, panelTitle);
+            transaction.Commit();
+        }
+
+        internal static void UpdatePanelTitle(SQLiteConnection connection, SQLiteTransaction transaction, string panelTitle)
+        {
+            using var command = new SQLiteCommand(SQLStatements.UpdatePanelTitle, connection, transaction); // 创建 SQLiteCommand 对象
             // 空标题回退到默认值，避免标题栏出现空白
             command.Parameters.AddWithValue("@PanelTitle",
                 string.IsNullOrWhiteSpace(panelTitle) ? DefaultPanelTitle : panelTitle.Trim());
             command.ExecuteNonQuery(); // 执行更新命令
-            transaction.Commit(); // 提交事务
+
         }
 
         /// <summary>

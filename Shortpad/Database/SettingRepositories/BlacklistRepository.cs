@@ -81,11 +81,17 @@ namespace Shortpad.Database.SettingRepositories
         {
             using var connection = SettingDatabase.OpenConnection();
             using var transaction = connection.BeginTransaction();
+            UpdateSetting(connection, transaction, setting);
+            transaction.Commit();
+        }
+
+        internal static void UpdateSetting(SQLiteConnection connection, SQLiteTransaction transaction, BlacklistSetting setting)
+        {
             using var command = new SQLiteCommand(SQL.UpdateSetting, connection, transaction);
             command.Parameters.AddWithValue("@DisableOnFullScreen", setting.DisableOnFullScreen ? 1 : 0);
             command.Parameters.AddWithValue("@ApplyToExtendedHotkey", setting.ApplyToExtendedHotkey ? 1 : 0);
             command.ExecuteNonQuery();
-            transaction.Commit();
+
         }
 
         #endregion
