@@ -46,6 +46,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly Action<Button, string>? _contextMenu;
         private readonly Action<string>? _bingSearch;
         private readonly bool _activateOnLoad;
+        private readonly Shortpad.Platform.Windows.ForegroundWindowIdentity? _originalWindow;
         private bool _isLoaded = false;
         private bool _isClosing;
         private readonly DebouncedQueryCoordinator<IReadOnlyList<SearchResult<WindowSearchTarget>>> _searchQueries = new();
@@ -66,6 +67,7 @@ namespace Shortpad.Windows.MainWindows
         public SearchWindow() : this(LookupActions, null, null, null, true)
         {
             _searchService = new WindowsSearchService();
+            _originalWindow = Shortpad.Platform.Windows.ForegroundWindow.Capture();
         }
 
         internal SearchWindow(
@@ -576,7 +578,15 @@ namespace Shortpad.Windows.MainWindows
             string tableName = tag.Item1; // 表名
             ButtonData data = tag.Item2; // 按钮数据
             if (_execute != null) await _execute(data, tableName);
-            else await actionManager.DoActionAsync(data, tableName); // 执行动作并传递表名
+            else
+            {
+                if (_originalWindow != null && !AppStateManager.SearchWindowPinned &&
+                    (data.ActionType == ActionType.ActionSequence ||
+                     data.ActionType == ActionType.LoadPlugin && !string.IsNullOrEmpty(data.Data1) ||
+                     data.ActionType == ActionType.TextSnippet && data.Data1 == "paste"))
+                    Close();
+                await actionManager.DoActionAsync(data, tableName, _originalWindow);
+            }
         }
 
         // 右键菜单

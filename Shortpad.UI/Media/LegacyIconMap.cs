@@ -25,6 +25,9 @@ public static class LegacyIconMap
             ["/Resources/Images/Actions/action_execute_command.png"] = LucideIcons.SquareTerminal,
             ["/Resources/Images/Actions/action_start_app.png"] = LucideIcons.AppWindow,
             ["/Resources/Images/Actions/paste_text.png"] = LucideIcons.ClipboardList,
+            ["/Resources/Images/Actions/action_text_snippet.png"] = LucideIcons.ClipboardList,
+            ["/Resources/Images/Actions/action_sequence.png"] = LucideIcons.Files,
+            ["/Resources/Images/Actions/action_open_page.png"] = LucideIcons.LayoutGrid,
             ["/Resources/Images/Buttons/button_add.png"] = LucideIcons.CirclePlus,
             ["/Resources/Images/Buttons/button_add_scene.png"] = LucideIcons.Plus,
             ["/Resources/Images/Buttons/button_close.png"] = LucideIcons.X,
@@ -71,6 +74,9 @@ public static class LegacyIconMap
             _ when ReferenceEquals(source, LucideIcons.Link) => "/Resources/Images/Actions/action_open_web.png",
             _ when ReferenceEquals(source, LucideIcons.Puzzle) => "/Resources/Images/Actions/action_load_plugin.png",
             _ when ReferenceEquals(source, LucideIcons.SquareTerminal) => "/Resources/Images/Actions/action_execute_command.png",
+            _ when ReferenceEquals(source, LucideIcons.ClipboardList) => "/Resources/Images/Actions/action_text_snippet.png",
+            _ when ReferenceEquals(source, LucideIcons.Files) => "/Resources/Images/Actions/action_sequence.png",
+            _ when ReferenceEquals(source, LucideIcons.LayoutGrid) => "/Resources/Images/Actions/action_open_page.png",
             _ => ""
         };
         return path.Length != 0;

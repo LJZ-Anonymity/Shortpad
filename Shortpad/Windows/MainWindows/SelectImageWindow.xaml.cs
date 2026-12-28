@@ -1,329 +1,218 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
 using Shortpad.Helpers.Platform;
 using Shortpad.Helpers.UI;
-using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
-using System.Collections.ObjectModel;
-using System.Windows.Media.Imaging;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Data;
-using System.Diagnostics;
-using System.Windows;
-using System.IO;
+using Shortpad.Managers;
+using Shortpad.UI.Media;
 
-namespace Shortpad.Windows.MainWindows
+namespace Shortpad.Windows.MainWindows;
+
+public partial class SelectImageWindow : Window
 {
-    public partial class SelectImageWindow : Window
+    public ObservableCollection<IconChoice> ImageItems { get; } = new();
+    public string SelectedImagePath { get; private set; } = "";
+    public event EventHandler<string>? ImageConfirmed;
+    private List<IconChoice> local = [];
+    private List<IconChoice> filtered = [];
+    private bool ready;
+    private int loaded;
+
+    public SelectImageWindow()
     {
-        public ObservableCollection<ImageItem> ImageItems { get; set; } = new(); // 图片项集合
-        public string SelectedImagePath { get; private set; } = string.Empty; // 选中的图片路径
-        public event EventHandler<string> ImageConfirmed; // 图片确认事件
-        private ScrollViewer listViewScrollViewer; // 图片列表的 ScrollViewer
-        private int loadedImageCount = 0; // 已加载的图片数量
-        private string[] allImageFiles; // 存储所有图片文件路径
-
-        public SelectImageWindow()
-        {
-            InitializeComponent();
-            AppThemeHelper.AttachWindow(this);
-        }
-
-        // 窗口加载事件
-        private void SelectImageWindow_Loaded(object sender, RoutedEventArgs e)
-        {
-            ImageListView.ItemsSource = ImageItems; // 设置图片列表的数据源
-            listViewScrollViewer = FindScrollViewer(ImageListView); // 查找 ScrollViewer
-            var itemsPanel = FindVisualChild<WrapPanel>(ImageListView); // 查找 WrapPanel
-            listViewScrollViewer.Content = itemsPanel; // 设置 ScrollViewer 的内容为 WrapPanel
-            LoadImagesFromFolder(); // 从文件夹加载图片
-        }
-
-        // 重新计算 WrapPanel 的高度
-        private void UpdateWrapPanelHeight()
-        {
-            if (listViewScrollViewer == null) return; // 如果 ScrollViewer 为空，则返回
-            var itemsPanel = FindVisualChild<WrapPanel>(ImageListView); // 查找 WrapPanel
-            if (itemsPanel == null) return; // 如果 WrapPanel 为空，则返回
-
-            int itemsPerRow = CalculateItemsPerRow(itemsPanel); // 计算每行显示的项数
-            var elements = itemsPanel.Children.OfType<FrameworkElement>(); // 获取 WrapPanel 中的所有项
-            if (elements.Any()) // 如果 WrapPanel 包含项
-            {
-                double rowHeight = elements.Max(e => e.DesiredSize.Height); // 获取每行的最大高度
-                int totalRows = (int)Math.Ceiling((double)itemsPanel.Children.Count / itemsPerRow); // 计算总行数
-                itemsPanel.Height = rowHeight * totalRows; // 设置 WrapPanel 的高度
-            }
-        }
-
-        /// <summary>
-        /// 计算每行显示的项数
-        /// </summary>
-        /// <param name="itemsPanel"> WrapPanel </param>
-        /// <returns> 每行显示的项数 </returns>
-        private int CalculateItemsPerRow(WrapPanel itemsPanel)
-        {
-            double panelWidth = itemsPanel.ActualWidth; // 获取 WrapPanel 的宽度
-            double itemWidth = ((FrameworkElement)itemsPanel.Children[0]).ActualWidth; // 所有项的宽度相同
-            return Math.Max(1, (int)(panelWidth / itemWidth)); // 每行显示的项数
-        }
-
-        // 窗口大小变化时，重新计算 WrapPanel 的高度
-        private void SelectImageWindow_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            UpdateWrapPanelHeight(); // 重新计算 WrapPanel 的高度
-        }
-
-        // 更新滚动条的值
-        private void ListViewScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
-        {
-            VerticalScrollBar.Maximum = e.ExtentHeight - e.ViewportHeight; // 更新滚动条的最大值
-            VerticalScrollBar.ViewportSize = e.ViewportHeight; // 更新滚动条的视窗大小
-            if (listViewScrollViewer != null)
-                VerticalScrollBar.Value = listViewScrollViewer.VerticalOffset; // 更新滚动条的值
-        }
-
-        // 外部滚动条的值变化事件
-        private void ExternalScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            listViewScrollViewer.ScrollToVerticalOffset(e.NewValue); // 更新 ScrollViewer 的位置
-        }
-
-        // 查找 ScrollViewer
-        private ScrollViewer FindScrollViewer(DependencyObject parent)
-        {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++) // 遍历子元素
-            {
-                DependencyObject child = VisualTreeHelper.GetChild(parent, i); // 获取子元素
-                if (child is ScrollViewer)
-                    return (ScrollViewer)child; // 返回 ScrollViewer
-                else
-                {
-                    ScrollViewer scrollViewer = FindScrollViewer(child); // 递归查找
-                    if (scrollViewer != null) // 如果找到 ScrollViewer
-                        return scrollViewer; // 返回 ScrollViewer
-                }
-            }
-            return null; // 未找到返回空
-        }
-
-        // 从文件夹加载图片
-        private void LoadImagesFromFolder()
-        {
-            string folderPath = AppPathHelper.LocalIconsFolder; // 获取文件夹路径
-            if (!Directory.Exists(folderPath))
-            {
-                Directory.CreateDirectory(folderPath); // 创建文件夹
-            }
-
-            allImageFiles = Directory.GetFiles(folderPath, "*.*", SearchOption.TopDirectoryOnly)
-                .Where(file => IsImageFile(file))
-                .ToArray(); // 获取所有图片文件
-
-            LoadInitialImages(); // 加载初始图片
-        }
-
-        /// <summary>
-        /// 检查文件是否为图片文件
-        /// </summary>
-        /// <param name="filePath">文件路径</param>
-        private bool IsImageFile(string filePath)
-        {
-            string extension = Path.GetExtension(filePath).ToLowerInvariant();
-            return new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".ico", ".svg" }.Contains(extension);
-        }
-
-        // 加载初始图片
-        private void LoadInitialImages()
-        {
-            LoadImages(27); // 初始加载27张图片
-            LoadMoreButton.IsEnabled = allImageFiles.Length > 27; // 如果还有更多图片，启用加载更多按钮
-        }
-
-        /// <summary>
-        /// 加载图片
-        /// </summary>
-        /// <param name="maxImagesToLoad">一次加载的最大图片数量</param>
-        private void LoadImages(int maxImagesToLoad)
-        {
-            if (allImageFiles == null || loadedImageCount >= allImageFiles.Length) // 如果已加载所有图片，则返回
-            {
-                LoadMoreButton.IsEnabled = false;
-                return;
-            }
-
-            int remainingImages = allImageFiles.Length - loadedImageCount; // 计算剩余图片数量
-            int imagesToLoad = Math.Min(maxImagesToLoad, remainingImages); // 计算本次加载的图片数量
-            var iconManager = new Shortpad.Managers.IconManager(); // 创建 IconManager 对象
-            for (int i = 0; i < imagesToLoad; i++)
-            {
-                string imagePath = allImageFiles[loadedImageCount + i]; // 获取图片路径
-                FileInfo fileInfo = new(imagePath); // 获取文件信息
-                var imageControl = new Image
-                {
-                    Stretch = Stretch.Uniform
-                };
-
-                // Static images only need a thumbnail in this picker. Keep the original
-                // path for selection, and retain the existing GIF and SVG renderers.
-                string extension = fileInfo.Extension;
-                if (extension.Equals(".gif", StringComparison.OrdinalIgnoreCase) ||
-                    extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
-                    iconManager.SetImageWithGifSupport(imageControl, imagePath, showToast: false);
-                else
-                    imageControl.Source = IconThumbnailLoader.Load(imagePath);
-                var imageItem = new ImageItem
-                {
-                    FilePath = imagePath,
-                    FileName = fileInfo.Name,
-                    ImageControl = imageControl
-                }; // 创建图片项
-                ImageItems.Add(imageItem); // 添加到图片项集合
-            }
-            loadedImageCount += imagesToLoad; // 更新已加载的图片数量
-        }
-
-        /// <summary>
-        /// 加载图片
-        /// </summary>
-        /// <param name="filePath"> 图片文件路径 </param>
-        private BitmapImage LoadImage(string filePath)
-        {
-            try
-            {
-                if (!File.Exists(filePath)) return null; // 如果文件不存在，返回空
-                BitmapImage bi = new BitmapImage(); // 创建 BitmapImage 对象
-                using (FileStream stream = new FileStream(filePath, FileMode.Open, FileAccess.Read))
-                {
-                    bi.BeginInit(); // 开始初始化图片
-                    bi.CacheOption = BitmapCacheOption.OnLoad; // 设置缓存选项
-                    bi.StreamSource = stream; // 设置图片流
-                    bi.EndInit(); // 加载图片
-                }
-                return bi; // 返回图片
-            }
-            catch{ return null; } // 加载失败返回空
-        }
-
-        // 关闭窗口
-        private void CancelSelect(object sender, RoutedEventArgs e) => Close(); // 关闭窗口
-
-        // 选择本地图标
-        private void SelectLocalIcons(object sender, RoutedEventArgs e)
-        {
-            var openFileDialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Filter =
-                "所有支持的文件 (*.png;*.ico;*.svg;*.exe;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.ico;*.svg;*.exe;*.jpg;*.jpeg;*.bmp;*.gif|" +
-                "PNG 图片 (*.png)|*.png|" +
-                "Icon 文件 (*.ico)|*.ico|" +
-                "Exe 文件 (*.exe)|*.exe|" +
-                "Svg 图标 (*.svg)|*.svg|" +
-                "Jpg 文件 (*.jpg)|*.jpg|" +
-                "Jpeg 文件 (*.jpeg)|*.jpeg|" +
-                "Bmp 文件 (*.bmp)|*.bmp|" +
-                "Gif 文件 (*.gif)|*.gif",
-                Multiselect = false, // 不允许多选
-                Title = "选择图片文件"
-            }; // 创建文件选择对话框
-            if (openFileDialog.ShowDialog() == true)
-            {
-                if (openFileDialog.FileNames.Length != 0)
-                {
-                    SelectedImagePath = openFileDialog.FileName; // 设置选中的图片路径
-                    AddIcon(sender, e); // 触发图片确认事件
-                }
-            }
-        }
-
-        // 按下键盘事件
-        private void SelectImageWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (e.Key == System.Windows.Input.Key.S)
-                AddIcon(sender, e); // 按下 S 键添加图标
-        }
-
-        // 添加图标
-        private void AddIcon(object sender, RoutedEventArgs e)
-        {
-            ImageConfirmed?.Invoke(this, SelectedImagePath); // 触发图片确认事件
-            this.Close(); // 关闭窗口
-        }
-
-        // 双击确认图片
-        private void ConfirmImage(object sender, System.Windows.Input.MouseButtonEventArgs e)
-        {
-            var selectedImage = ImageListView.SelectedItem as ImageItem; // 获取选中的图片
-            if (selectedImage != null)
-            {
-                SelectedImagePath = selectedImage.FilePath; // 设置选中的图片路径
-                AddIcon(sender, e); // 触发图片确认事件
-            }
-        }
-
-        // 选择图片
-        private void SelectImage(object sender, SelectionChangedEventArgs e)
-        {
-            var selectedImage = ImageListView.SelectedItem as ImageItem; // 获取选中的图片
-            if (selectedImage != null)
-            {
-                SelectedImagePath = selectedImage.FilePath; // 设置选中的图片路径
-                ConfirmButton.IsEnabled = true; // 启用确认按钮
-            }
-        }
-
-        // 递归查找VisualChild
-        private T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            {
-                DependencyObject child = VisualTreeHelper.GetChild(parent, i); // 获取子元素
-                if (child is T t)
-                    return t; // 返回匹配的子元素
-
-                T foundChild = FindVisualChild<T>(child); // 递归查找
-                if (foundChild != null)
-                    return foundChild; // 返回匹配的子元素
-            }
-            return null; // 未找到返回空
-        }
-
-        // 管理本地图标
-        private void ManageLocalIcons(object sender, RoutedEventArgs e)
-        {
-            AppPathHelper.EnsureDirectoryExists(AppPathHelper.LocalIconsFolder); // 确保目录存在
-            Process.Start(new ProcessStartInfo(AppPathHelper.LocalIconsFolder) { UseShellExecute = true }); // 打开文件夹
-        }
-
-        // 继续加载图片
-        private void LoadImages(object sender, RoutedEventArgs e)
-        {
-            LoadImages(27); // 加载图片
-            UpdateWrapPanelHeight(); // 重新计算 WrapPanel 的高度
-        }
-
-        // 关闭窗口前，释放资源
-        protected override void OnClosed(EventArgs e)
-        {
-            base.OnClosed(e); // 调用基类的 OnClosed 方法
-
-            foreach (var imageItem in ImageItems) // 遍历图片项集合
-                imageItem.ImageControl = null; // 释放图片资源
-            ImageItems.Clear(); // 清空图片项集合
-
-            // 清理事件订阅
-            ImageConfirmed = null; // 清空事件
-
-            // 释放其他资源
-            ImageListView.ItemsSource = null; // 清空 ListView 数据源
-            SelectedImagePath = null; // 清理选中图片路径
-            listViewScrollViewer = null; // 清理 ScrollViewer 引用
-        }
+        InitializeComponent();
+        AppThemeHelper.AttachWindow(this);
+        ImageListView.ItemsSource = ImageItems;
     }
 
-    // 图片项的数据模型
-    public class ImageItem
+    private void SelectImageWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        public string FilePath { get; set; }
-        public string FileName { get; set; }
-        public Image ImageControl { get; set; }  // 用 Image 控件承载，支持 GIF 动图
+        if (ready) return;
+        ready = true;
+        RefreshChoices();
+    }
+
+    private static List<IconChoice> BuiltIns()
+    {
+        (string Name, string Path)[] entries =
+        [
+            ("文件", "Actions/action_open_file"), ("文件夹", "Actions/action_open_folder"),
+            ("运行", "Actions/action_run"), ("网址", "Actions/action_open_web"),
+            ("插件", "Actions/action_load_plugin"), ("命令", "Actions/action_execute_command"),
+            ("文本片段", "Actions/action_text_snippet"), ("组合动作", "Actions/action_sequence"),
+            ("动作页", "Actions/action_open_page"), ("复制", "Actions/action_copy"),
+            ("剪切", "Actions/action_cut"), ("编辑", "Actions/action_edit"),
+            ("导入", "Actions/action_import"), ("粘贴", "Actions/paste_text"),
+            ("全局", "Scenes/scene_global"), ("桌面", "Scenes/scene_desktop"),
+            ("设置", "Windows/window_settings"), ("搜索", "Buttons/button_search")
+        ];
+        return entries.Select(entry =>
+        {
+            string path = "/Resources/Images/" + entry.Path + ".png";
+            LegacyIconMap.TryResolve(path, out var image);
+            return new IconChoice(entry.Name, path, image, true);
+        }).Where(x => x.Preview != null).ToList();
+    }
+
+    private static List<IconChoice> SystemChoices()
+    {
+        (string Name, System.Drawing.Icon Icon)[] icons =
+        [
+            ("应用程序", System.Drawing.SystemIcons.Application), ("信息", System.Drawing.SystemIcons.Information),
+            ("警告", System.Drawing.SystemIcons.Warning), ("错误", System.Drawing.SystemIcons.Error),
+            ("问题", System.Drawing.SystemIcons.Question), ("安全盾牌", System.Drawing.SystemIcons.Shield)
+        ];
+        return icons.Select(x =>
+        {
+            var image = Imaging.CreateBitmapSourceFromHIcon(x.Icon.Handle, Int32Rect.Empty,
+                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+            image.Freeze();
+            return new IconChoice(x.Name, "", image, false);
+        }).ToList();
+    }
+
+    private void RefreshChoices()
+    {
+        if (!ready) return;
+        var localVisibility = CategoryBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        ManageLocalButton.Visibility = RefreshLocalButton.Visibility = localVisibility;
+        IEnumerable<IconChoice> source;
+        if (CategoryBox.SelectedIndex == 0) source = BuiltIns();
+        else if (CategoryBox.SelectedIndex == 2) source = SystemChoices();
+        else
+        {
+            if (local.Count == 0)
+            {
+                string folder = AppPathHelper.LocalIconsFolder;
+                if (Directory.Exists(folder))
+                    local = Directory.EnumerateFiles(folder).Where(IsImageFile)
+                        .Select(p => new IconChoice(Path.GetFileName(p), p)).ToList();
+            }
+            source = local;
+        }
+        string query = SearchBox.Text.Trim();
+        filtered = source.Where(x => x.FileName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+        ImageItems.Clear();
+        loaded = 0;
+        SelectedImagePath = "";
+        ConfirmButton.IsEnabled = false;
+        AppendBatch();
+    }
+
+    private static bool IsImageFile(string path) => Path.GetExtension(path).ToLowerInvariant() is
+        ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".ico" or ".svg";
+    private void AppendBatch()
+    {
+        foreach (var item in filtered.Skip(loaded).Take(60)) ImageItems.Add(item);
+        loaded = ImageItems.Count;
+        LoadMoreButton.Visibility = loaded < filtered.Count ? Visibility.Visible : Visibility.Collapsed;
+    }
+    private void CategoryChanged(object sender, SelectionChangedEventArgs e) => RefreshChoices();
+    private void SearchChanged(object sender, TextChangedEventArgs e) => RefreshChoices();
+    private void LoadImages(object sender, RoutedEventArgs e) => AppendBatch();
+    private void RefreshLocal(object sender, RoutedEventArgs e) { local.Clear(); RefreshChoices(); }
+    private void ManageLocal(object sender, RoutedEventArgs e)
+    {
+        AppPathHelper.EnsureDirectoryExists(AppPathHelper.LocalIconsFolder);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppPathHelper.LocalIconsFolder)
+        { UseShellExecute = true });
+    }
+    private void SelectImage(object sender, SelectionChangedEventArgs e) => ConfirmButton.IsEnabled = ImageListView.SelectedItem is IconChoice;
+    private void ConfirmImage(object sender, System.Windows.Input.MouseButtonEventArgs e) => AddIcon(sender, e);
+    private void AddIcon(object sender, RoutedEventArgs e)
+    {
+        if (ImageListView.SelectedItem is not IconChoice item) return;
+        string path = item.Path;
+        if (string.IsNullOrEmpty(path))
+        {
+            if (item.Preview is null) return;
+            AppPathHelper.EnsureDirectoryExists(AppPathHelper.LocalIconsFolder);
+            path = new IconManager().SaveIconToFile(item.Preview);
+            if (string.IsNullOrEmpty(path)) return;
+        }
+        Complete(path);
+    }
+    private void Complete(string path)
+    {
+        SelectedImagePath = path;
+        ImageConfirmed?.Invoke(this, path);
+        Close();
+    }
+    private void SelectLocalIcons(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "支持的图标|*.png;*.ico;*.svg;*.exe;*.jpg;*.jpeg;*.bmp;*.gif|所有文件|*.*",
+            Title = "选择图片文件"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        string path = dialog.FileName;
+        if (Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            if (ApplicationIconExtractor.Extract(path) is not { } image) return;
+            AppPathHelper.EnsureDirectoryExists(AppPathHelper.LocalIconsFolder);
+            path = new IconManager().SaveIconToFile(image);
+            if (string.IsNullOrEmpty(path)) return;
+        }
+        else if (!IsImageFile(path)) return;
+        Complete(path);
+    }
+    private void CancelSelect(object sender, RoutedEventArgs e) => Close();
+    private void SelectImageWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape) { Close(); e.Handled = true; }
+        else if (e.Key == System.Windows.Input.Key.S && !SearchBox.IsKeyboardFocusWithin && ConfirmButton.IsEnabled)
+        { AddIcon(sender, e); e.Handled = true; }
+    }
+}
+
+public sealed class IconChoice : INotifyPropertyChanged
+{
+    private static readonly SemaphoreSlim Workers = new(4);
+    private ImageSource? preview;
+    private int started;
+    public string FileName { get; }
+    public string Path { get; }
+    public bool IsVector { get; }
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public IconChoice(string name, string path, ImageSource? image = null, bool vector = false)
+    { FileName = name; Path = path; preview = image; IsVector = vector; }
+    public ImageSource? Preview
+    {
+        get
+        {
+            if (preview == null && !string.IsNullOrEmpty(Path) && !IsVector && Interlocked.Exchange(ref started, 1) == 0)
+                _ = LoadAsync();
+            return preview;
+        }
+    }
+    private async Task LoadAsync()
+    {
+        await Workers.WaitAsync();
+        try
+        {
+            var image = await Task.Run(() =>
+            {
+                try
+                {
+                    ImageSource? result = System.IO.Path.GetExtension(Path).Equals(".svg", StringComparison.OrdinalIgnoreCase)
+                        ? IconManager.LoadSvgToBitmapImage(Path) : IconThumbnailLoader.Load(Path);
+                    if (result?.CanFreeze == true && !result.IsFrozen) result.Freeze();
+                    return result;
+                }
+                catch (Exception) { return null; }
+            });
+            if (image != null && image.IsFrozen)
+            {
+                preview = image;
+                PropertyChanged?.Invoke(this, new(nameof(Preview)));
+            }
+        }
+        finally { Workers.Release(); }
     }
 }

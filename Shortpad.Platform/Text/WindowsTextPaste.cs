@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Shortpad.Platform.Windows;
 
 namespace Shortpad.Platform.Text;
 
@@ -20,10 +21,11 @@ public static class WindowsTextPaste
     [DllImport("user32.dll", SetLastError = true)] private static extern nint SendMessageTimeout(
         nint window, uint message, nuint wParam, nint lParam, uint flags, uint timeout, out nuint result);
 
-    public static nint CaptureTarget()
+    public static nint CaptureTarget(ForegroundWindowIdentity? expected = null)
     {
         if (!OperatingSystem.IsWindows()) return 0;
         nint foreground = GetForegroundWindow();
+        if (expected is not null && (foreground.ToInt64() != expected.Handle || ForegroundWindow.Capture() != expected)) return 0;
         uint thread = GetWindowThreadProcessId(foreground, out uint process);
         if (thread == 0 || process == Environment.ProcessId) return 0;
         var info = new GuiInfo { Size = Marshal.SizeOf<GuiInfo>() };
@@ -32,9 +34,9 @@ public static class WindowsTextPaste
         return focusProcess == process ? info.Focus : 0;
     }
 
-    public static bool TryPaste(nint target)
+    public static bool TryPaste(nint target, ForegroundWindowIdentity? expected = null)
     {
-        if (target == 0 || CaptureTarget() != target) return false;
+        if (target == 0 || CaptureTarget(expected) != target) return false;
         return SendMessageTimeout(target, 0x0302, 0, 0, 0x0002, 500, out _) != 0;
     }
 }

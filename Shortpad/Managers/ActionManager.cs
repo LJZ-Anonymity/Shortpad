@@ -48,7 +48,7 @@ namespace Shortpad.Managers
         /// <summary>
         /// 执行动作
         /// </summary>
-        public async Task DoActionAsync(ButtonData data, string tableName)
+        public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
         {
             try
             {
@@ -71,7 +71,7 @@ namespace Shortpad.Managers
                         await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenUri));
                         break;
                     case ActionType.LoadPlugin:
-                        await LoadPluginAsync(data); // 改为异步加载，释放 UI 线程
+                        await LoadPluginAsync(data, target: originalWindow, captureTarget: originalWindow is null);
                         break;
                     case ActionType.OpenActionPage:
                         OpenActionPage(data);
@@ -82,10 +82,10 @@ namespace Shortpad.Managers
                         catch (Exception ex) { ShowToast("命令启动失败：" + ex.Message, ToastType.Error); }
                         break;
                     case ActionType.TextSnippet:
-                        if (!await TextSnippetAction.RunAsync(data)) ShowToast("无法向当前窗口粘贴文本。", ToastType.Warning);
+                        if (!await TextSnippetAction.RunAsync(data, originalWindow)) ShowToast("无法向当前窗口粘贴文本。", ToastType.Warning);
                         break;
                     case ActionType.ActionSequence:
-                        await RunSequenceAsync(data);
+                        await RunSequenceAsync(data, originalWindow);
                         break;
                     default:
                         ShowToast($"未知的动作类型：{data.ActionType}", ToastType.Error);
@@ -107,7 +107,7 @@ namespace Shortpad.Managers
             }
         }
 
-        private async Task RunSequenceAsync(ButtonData data)
+        private async Task RunSequenceAsync(ButtonData data, ForegroundWindowIdentity? originalWindow)
         {
             if (string.IsNullOrWhiteSpace(data.ActionUid)) { ShowToast("组合动作缺少有效标识。", ToastType.Error); return; }
             CancellationTokenSource source;
@@ -118,7 +118,7 @@ namespace Shortpad.Managers
             }
             try
             {
-                var target = ForegroundWindow.Capture();
+                var target = originalWindow ?? ForegroundWindow.Capture();
                 var runner = new ActionSequenceRunner(id =>
                 {
                     var matches = new ButtonDatabase().GetAllButtons().Where(x => x.Data.ActionUid == id).Take(2).ToArray();
@@ -162,7 +162,7 @@ namespace Shortpad.Managers
                     await CommandActionRunner.RunAsync(data);
                     return true;
                 case ActionType.TextSnippet:
-                    return await TextSnippetAction.RunAsync(data);
+                    return await TextSnippetAction.RunAsync(data, originalWindow);
                 case ActionType.LoadPlugin:
                     return File.Exists(data.Location) && await LoadPluginAsync(data, token, originalWindow, captureTarget: false);
                 case ActionType.OpenActionPage:
