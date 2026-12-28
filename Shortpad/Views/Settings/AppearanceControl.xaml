@@ -133,8 +133,8 @@
                 <ScrollViewer x:Name="ScrollViewer" VerticalScrollBarVisibility="Hidden" ScrollChanged="ScrollViewer_ScrollChanged">
                     <StackPanel Margin="8,4,8,12">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <RadioButton x:Name="DefaultAppearanceSettingButton" Content="默认设置" ToolTip="浅色主题配色" Style="{StaticResource Button3}" Margin="0,0,8,0" Foreground="{DynamicResource TextBrush}" Click="DefaultAppearanceSettingButton_Click" IsChecked="True"/>
-                            <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" ToolTip="深色主题配色" Style="{StaticResource Button3}" Margin="0" Foreground="{DynamicResource TextBrush}" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
+                            <RadioButton x:Name="DefaultAppearanceSettingButton" Content="默认设置" ToolTip="浅色主题配色" Style="{StaticResource Button3}" Foreground="{DynamicResource TextBrush}" Click="DefaultAppearanceSettingButton_Click" IsChecked="True"/>
+                            <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" ToolTip="深色主题配色" Style="{StaticResource Button3}" Foreground="{DynamicResource TextBrush}" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
                         </StackPanel>
 
                         <!-- 尺寸 -->
