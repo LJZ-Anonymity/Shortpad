@@ -105,6 +105,7 @@ internal sealed class RadialConfigurationStore(string path)
             throw new InvalidDataException("轮盘配置无效。");
         static bool ValidAction(RadialActionRef? a) => a == null ||
             !string.IsNullOrWhiteSpace(a.Table) && a.ButtonId > 0 &&
+            (string.IsNullOrEmpty(a.ActionUid) || Guid.TryParseExact(a.ActionUid, "N", out _)) &&
             a.Fingerprint is { Length: 64 } && a.Fingerprint.All(Uri.IsHexDigit) &&
             a.Title != null;
         if (config.Global.Any(a => !ValidAction(a))) throw new InvalidDataException("轮盘动作引用无效。");

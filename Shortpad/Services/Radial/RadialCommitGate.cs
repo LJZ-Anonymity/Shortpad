@@ -52,6 +52,7 @@ internal sealed class RadialCommitGate(
         if (!Matches()) return false;
         var data = await lookup(action);
         if (data == null || data.ButtonID != action.ButtonId || data.ActionType == null ||
+            (!string.IsNullOrEmpty(action.ActionUid) && data.ActionUid != action.ActionUid) ||
             RadialLayoutResolver.Fingerprint(data) != action.Fingerprint || !Matches()) return false;
         lock (gate) if (generation != acceptedGeneration) return false;
         return await execute(data, action.Table);

@@ -53,6 +53,7 @@ public partial class RadialSettingsControl : UserControl
     private RadialConfigurationSnapshot? snapshot;
     private RadialConfiguration? draft;
     private List<RadialActionRef> actions = [];
+    private RadialActionCatalog catalog = new([]);
     private RadialMenuSurface? surface;
     private string? editingScene;
     private bool updating;
@@ -173,6 +174,7 @@ public partial class RadialSettingsControl : UserControl
             snapshot = store.Load();
             var config = snapshot.Configuration;
             var cards = ReadActionChoices();
+            config = catalog.Resolve(config);
             var known = actions.ToHashSet();
             var cleaned = RadialLayoutResolver.RemoveInvalid(config, known.Contains);
             config = cleaned; // Opening the editor must not write configuration.
@@ -216,9 +218,12 @@ public partial class RadialSettingsControl : UserControl
 
     private ActionChoice[] ReadActionChoices()
     {
-        var cards = new ButtonDatabase().GetAllButtons().Where(x => x.Data.ActionType != null)
-            .Select(x => new ActionChoice(new(x.TableName, x.Data.ButtonID,
-                RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title), x.Data.ImagePath))
+        var entries = new ButtonDatabase().GetAllButtons();
+        catalog = new(entries);
+        var cards = entries.Where(x => x.Data.ActionType != null)
+            .Select(x => (Action: RadialActionCatalog.Create(x.TableName, x.Data), x.Data.ImagePath))
+            .Where(x => catalog.Resolve(x.Action) != null)
+            .Select(x => new ActionChoice(x.Action, x.ImagePath))
             .OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
         actions = cards.Select(x => x.Action).ToList();
         actionChoices = cards.GroupBy(x => x.Action).ToDictionary(g => g.Key, g => g.First());
@@ -385,10 +390,11 @@ public partial class RadialSettingsControl : UserControl
             var latest = store.Load();
             if (latest.ETag != snapshot.ETag)
                 throw new InvalidOperationException("轮盘配置已在其他窗口更改，请重新操作。");
-            var config = latest.Configuration with
+            var resolved = catalog.Resolve(latest.Configuration);
+            var config = resolved with
             {
-                Global = latest.Configuration.Global.ToArray(),
-                Scenes = latest.Configuration.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
+                Global = resolved.Global.ToArray(),
+                Scenes = resolved.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
             };
             foreach (var (index, mode, action) in changes)
             {
@@ -417,10 +423,11 @@ public partial class RadialSettingsControl : UserControl
     private void SetInlineSnapshot(RadialConfigurationSnapshot value)
     {
         snapshot = value;
-        draft = value.Configuration with
+        var resolved = catalog.Resolve(value.Configuration);
+        draft = resolved with
         {
-            Global = value.Configuration.Global.ToArray(),
-            Scenes = value.Configuration.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
+            Global = resolved.Global.ToArray(),
+            Scenes = resolved.Scenes.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.OrdinalIgnoreCase)
         };
         RenderPreview();
     }
@@ -471,10 +478,7 @@ public partial class RadialSettingsControl : UserControl
         if (action == null && inlineScene && e.Data.GetDataPresent(typeof(ButtonData)) &&
             e.Data.GetData(typeof(ButtonData)) is ButtonData data && data.ActionType != null)
         {
-            string fingerprint = RadialLayoutResolver.Fingerprint(data);
-            string table = editingScene ?? "_global";
-            action = actions.FirstOrDefault(a => a.ButtonId == data.ButtonID && a.Fingerprint == fingerprint &&
-                string.Equals(a.Table, table, StringComparison.OrdinalIgnoreCase));
+            action = actions.FirstOrDefault(a => !string.IsNullOrEmpty(data.ActionUid) && a.ActionUid == data.ActionUid);
         }
         direction = surface == null ? -1 : Hit(e.GetPosition(surface));
         return draft != null && action != null && actions.Contains(action) && direction >= 0;
@@ -690,7 +694,7 @@ public partial class RadialSettingsControl : UserControl
         try
         {
             var known = actions.ToHashSet();
-            draft = RadialLayoutResolver.RemoveInvalid(draft, known.Contains);
+            draft = RadialLayoutResolver.RemoveInvalid(catalog.Resolve(draft), known.Contains);
             var saved = RadialConfigurationStore.ForCurrentUser().Save(draft with
             {
                 Enabled = enabled, TriggerKey = trigger,

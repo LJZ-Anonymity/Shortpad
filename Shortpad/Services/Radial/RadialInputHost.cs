@@ -112,15 +112,18 @@ internal sealed class RadialInputHost : IDisposable
         var next = loaded with { Scenes = new(loaded.Scenes, StringComparer.OrdinalIgnoreCase) };
         if (!next.Enabled || !IsTrigger(next.TriggerKey) || !IsReloadCurrent(request)) return;
         var db = new ButtonDatabase();
+        var entries = db.GetAllButtons();
+        var catalog = new RadialActionCatalog(entries);
+        next = catalog.Resolve(next);
         var bound = next.Global.Concat(next.Scenes.Values.SelectMany(s => s).Select(s => s.Action))
             .OfType<RadialActionRef>().ToHashSet();
         var refs = new HashSet<RadialActionRef>();
         var loadedIcons = new Dictionary<RadialActionRef, ImageSource>();
-        foreach (var x in db.GetAllButtons().Where(x => x.Data.ActionType != null))
+        foreach (var x in entries.Where(x => x.Data.ActionType != null))
         {
             if (!IsReloadCurrent(request)) return;
-            var reference = new RadialActionRef(x.TableName, x.Data.ButtonID,
-                RadialLayoutResolver.Fingerprint(x.Data), x.Data.Title);
+            var reference = RadialActionCatalog.Create(x.TableName, x.Data);
+            if (catalog.Resolve(reference) == null) continue;
             refs.Add(reference);
             if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
         }
