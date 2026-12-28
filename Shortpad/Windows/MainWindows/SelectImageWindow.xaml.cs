@@ -15,6 +15,23 @@ namespace Shortpad.Windows.MainWindows;
 
 public partial class SelectImageWindow : Window
 {
+    public static readonly DependencyProperty TileSizeProperty = DependencyProperty.Register(
+        nameof(TileSize), typeof(double), typeof(SelectImageWindow), new PropertyMetadata(80d));
+    public double TileSize
+    {
+        get => (double)GetValue(TileSizeProperty);
+        private set => SetValue(TileSizeProperty, value);
+    }
+
+    private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged || e.NewSize.Width <= 0 || sender is not System.Windows.Controls.Primitives.UniformGrid grid) return;
+        const double minimumCell = 86; // 80 DIP tile plus item margin and border
+        int columns = Math.Max(1, (int)(e.NewSize.Width / minimumCell));
+        grid.Columns = columns;
+        TileSize = Math.Max(1, e.NewSize.Width / columns - 6);
+    }
+
     public ObservableCollection<IconChoice> ImageItems { get; } = new();
     public string SelectedImagePath { get; private set; } = "";
     public event EventHandler<string>? ImageConfirmed;
@@ -80,7 +97,7 @@ public partial class SelectImageWindow : Window
     {
         if (!ready) return;
         var localVisibility = CategoryBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-        ManageLocalButton.Visibility = RefreshLocalButton.Visibility = localVisibility;
+        SelectFileButton.Visibility = RefreshLocalButton.Visibility = localVisibility;
         IEnumerable<IconChoice> source;
         if (CategoryBox.SelectedIndex == 0) source = BuiltIns();
         else if (CategoryBox.SelectedIndex == 2) source = SystemChoices();
@@ -91,7 +108,7 @@ public partial class SelectImageWindow : Window
                 string folder = AppPathHelper.LocalIconsFolder;
                 if (Directory.Exists(folder))
                     local = Directory.EnumerateFiles(folder).Where(IsImageFile)
-                        .Select(p => new IconChoice(Path.GetFileName(p), p)).ToList();
+                        .Select(p => new IconChoice(Path.GetFileName(p), p, local: true)).ToList();
             }
             source = local;
         }
@@ -179,9 +196,11 @@ public sealed class IconChoice : INotifyPropertyChanged
     public string FileName { get; }
     public string Path { get; }
     public bool IsVector { get; }
+    public bool IsLocal { get; }
+    public bool IsSystem => !IsLocal && !IsVector;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public IconChoice(string name, string path, ImageSource? image = null, bool vector = false)
-    { FileName = name; Path = path; preview = image; IsVector = vector; }
+    public IconChoice(string name, string path, ImageSource? image = null, bool vector = false, bool local = false)
+    { FileName = name; Path = path; preview = image; IsVector = vector; IsLocal = local; }
     public ImageSource? Preview
     {
         get

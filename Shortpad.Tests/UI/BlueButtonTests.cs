@@ -75,8 +75,7 @@ public sealed class BlueButtonTests
                     Assert.NotNull(text);
                     Assert.Equal(Colors.White, ((SolidColorBrush)text!.Foreground).Color);
                     Assert.Equal("选择(S)", text.Text);
-                    var grid = Assert.IsType<Grid>(window.Content);
-                    var legacy = grid.Children.OfType<Button>().Single(b => Equals(b.Content, "取消"));
+                    var legacy = Assert.IsType<Button>(window.FindName("CancelButton"));
                     var expectedBackground = theme == "LightTheme.xaml" ? Colors.White : Color.FromRgb(0x1c, 0x1c, 0x1c);
                     Assert.Equal(expectedBackground, ((SolidColorBrush)legacy.Background).Color);
                 }
