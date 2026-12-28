@@ -1,5 +1,4 @@
 using Shortpad.Helpers.Common;
-using Shortpad.Helpers.Platform;
 using System.IO;
 using Xunit;
 
@@ -7,13 +6,12 @@ namespace Shortpad.Tests;
 
 /// <summary>
 /// 主程序日志的行为回归：会写入、能区分级别、记录异常堆栈。
-/// 数据根目录由 TestEnvironment 指向临时目录。
-/// 这些用例读写共享的日志文件，必须与会清理该目录的用例串行，否则会互相踩。
+/// 测试在测试程序集目录的 logs 下运行，日志用例串行执行。
 /// </summary>
 [Collection(SharedDatabaseCollection.Name)]
 public class AppLogTests
 {
-    private static string LogFile => Path.Combine(AppPathHelper.AppDataRoot, "logs", "Shortpad.log");
+    private static string LogFile => AppLog.CurrentFilePath;
 
     [Fact]
     public void Info_WritesLineWithLevelAndTimestamp()
@@ -62,14 +60,14 @@ public class AppLogTests
     [Fact]
     public void Write_RecreatesMissingLogDirectory()
     {
-        string root = Path.GetFullPath(AppPathHelper.AppDataRoot);
-        string expectedRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "shortpad-tests-root"));
-        Assert.True(string.Equals(expectedRoot, root, StringComparison.OrdinalIgnoreCase));
+        // Never move a production log directory if this test is launched from an unexpected location.
+        Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "Shortpad.Tests.dll")));
+        string root = Path.GetFullPath(AppContext.BaseDirectory);
 
         AppLog.Info("before directory removal");
         Assert.True(File.Exists(LogFile));
 
-        string logDirectory = Path.Combine(root, "logs");
+        string logDirectory = AppLog.DirectoryPath;
         string savedDirectory = Path.Combine(root, $"logs-saved-{Guid.NewGuid():N}");
         string recoveredDirectory = Path.Combine(root, $"logs-recovered-{Guid.NewGuid():N}");
         Directory.Move(logDirectory, savedDirectory);
@@ -90,12 +88,11 @@ public class AppLogTests
     }
 
     [Fact]
-    public void LogDirectory_IsUnderAppDataRoot()
+    public void LogDirectory_IsUnderProgramDirectory()
     {
         AppLog.Info("路径检查");
 
-        // 日志必须落在应用自己的数据目录，不能散落到工作目录
-        Assert.StartsWith(AppPathHelper.AppDataRoot, LogFile, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "logs", "Shortpad.log"), LogFile);
         Assert.True(File.Exists(LogFile));
     }
 }

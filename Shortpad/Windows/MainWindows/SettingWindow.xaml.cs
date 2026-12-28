@@ -2,6 +2,7 @@ using Shortpad.Views.Settings.Integration.Plugins;
 using Shortpad.Views.Settings.Integration.Mcp;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Helpers.Platform;
+using Shortpad.Helpers.Common;
 using Shortpad.Contracts.Models;
 using System.Windows.Threading;
 using System.Windows.Controls;
@@ -218,8 +219,9 @@ namespace Shortpad.Windows.MainWindows
                 } // 更新黑名单设置
                 transaction.Commit();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    AppLog.Error("保存设置失败", ex);
                     if (rollbackAutoStart != null)
                     {
                         try
@@ -227,8 +229,9 @@ namespace Shortpad.Windows.MainWindows
                             rollbackAutoStart();
                             ConventionRepository.UpdateAutoStart(originalAutoStart);
                         }
-                        catch (Exception)
+                        catch (Exception rollbackError)
                         {
+                            AppLog.Error("恢复启动项失败", rollbackError);
                             if (_settingManager.conventions != null) _settingManager.conventions.AutoStart = originalAutoStart;
                             return new SettingsSaveResult(autostartSuccess, autostartError, false, false,
                                 "保存失败，启动项回滚也失败，请检查启动应用设置。");
@@ -245,8 +248,9 @@ namespace Shortpad.Windows.MainWindows
                     AppStateManager.LoadSettings(); // 刷新弹出面板设置
                     if (Application.Current is App app) app.ReloadRadial();
                 }
-                catch
+                catch (Exception ex)
                 {
+                    AppLog.Error("重新加载设置失败", ex);
                     settingsLoadSuccess = false; // 设置加载失败
                 }
 
@@ -353,6 +357,7 @@ namespace Shortpad.Windows.MainWindows
                 new(SettingsPageId.Appearance, "基础设置", "外观", "主题 颜色 字体 背景 圆角", LucideIcons.Shirt, () => new AppearanceControl(this)),
                 new(SettingsPageId.Mcp, "插件与集成", "MCP", "AI Codex Claude Cursor 连接 权限", LucideIcons.Link, () => new McpControl(), false),
                 new(SettingsPageId.Plugins, "插件与集成", "插件管理", "插件 工具 扩展", LucideIcons.Puzzle, () => new PluginManagementControl()),
+                new(SettingsPageId.Logs, "关于", "日志", "运行 诊断 错误 警告 记录", LucideIcons.File, () => new LogControl(), false),
                 new(SettingsPageId.About, "关于", "关于 Shortpad", "版本 隐私 许可 备份 数据", LucideIcons.Info, () => new AboutShortpadControl(this), false)
             };
             _pageView = new ListCollectionView(_pages);
@@ -434,7 +439,7 @@ namespace Shortpad.Windows.MainWindows
         {
             if (!_rememberPage || _currentPage is not { } id) return;
             try { ConventionRepository.RecordLastPage((int)id); }
-            catch (Exception ex) { Debug.WriteLine("保存设置页面失败：" + ex.Message); }
+            catch (Exception ex) { AppLog.Error("保存设置页面失败", ex); }
         }
 
         private void SyncPageMemoryAfterSave()

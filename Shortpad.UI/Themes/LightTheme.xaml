@@ -22,6 +22,9 @@
     <SolidColorBrush x:Key="SliderBrush" Color="{StaticResource BorderColor}"/>
     <SolidColorBrush x:Key="ImageBrush" Color="{StaticResource BlackColor}"/>
     <SolidColorBrush x:Key="DeleteIconBrush" Color="#FFD32F2F"/>
+    <SolidColorBrush x:Key="LogInfoBrush" Color="#FF175CD3"/>
+    <SolidColorBrush x:Key="LogWarningBrush" Color="#FF9A4D00"/>
+    <SolidColorBrush x:Key="LogErrorBrush" Color="#FFC62828"/>
 
     <!-- 查找应用窗口 -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF1F1F1F"/>

@@ -12,6 +12,7 @@ namespace Shortpad.Windows.MainWindows
         Appearance = 151,
         About = 161,
         Privacy = 162,
+        Logs = 171,
         Mcp = 211,
         Plugins = 311
     }
@@ -29,6 +30,7 @@ namespace Shortpad.Windows.MainWindows
             151 => SettingsPageId.Appearance,
             161 => SettingsPageId.About,
             162 => SettingsPageId.Privacy,
+            171 => SettingsPageId.Logs,
             211 => SettingsPageId.Mcp,
             311 => SettingsPageId.Plugins,
             _ => SettingsPageId.Convention

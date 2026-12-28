@@ -1,10 +1,9 @@
-using Shortpad.Helpers.Platform;
 using System.IO;
 
 namespace Shortpad.Helpers.Common
 {
     /// <summary>
-    /// 主程序日志。写入应用数据目录下的 logs，按大小轮转。
+    /// 主程序日志。写入程序目录下的 logs，按大小轮转。
     /// 只记录诊断所需上下文，不记录访问令牌或动作参数。
     /// </summary>
     public static class AppLog
@@ -13,6 +12,9 @@ namespace Shortpad.Helpers.Common
         private const int MaxArchivedFiles = 3;
 
         private static readonly object _lock = new();
+
+        internal static string DirectoryPath => Path.Combine(AppContext.BaseDirectory, "logs");
+        internal static string CurrentFilePath => Path.Combine(DirectoryPath, "Shortpad.log");
 
         public static void Init()
         {
@@ -81,7 +83,7 @@ namespace Shortpad.Helpers.Common
 
         private static string EnsureLogFileLocked()
         {
-            string dir = Path.Combine(AppPathHelper.AppDataRoot, "logs");
+            string dir = DirectoryPath;
             Directory.CreateDirectory(dir);
             return Path.Combine(dir, "Shortpad.log");
         }
