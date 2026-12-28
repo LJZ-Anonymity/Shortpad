@@ -552,10 +552,12 @@ namespace Shortpad.Database.Core
         public void ImportJsonDataToList(string tableName, string jsonFilePath, int buttonID)
         {
             string json = File.ReadAllText(jsonFilePath); // 读取 JSON 文件
-            ButtonData data = JsonSerializer.Deserialize<ButtonData>(json); // 反序列化 JSON 数据
-            using var connection = OpenConnection(); // 打开数据库连接
+            ButtonData data = JsonSerializer.Deserialize<ButtonData>(json)
+                ?? throw new InvalidDataException("动作文件内容为空。");
             ButtonData newData = new ButtonData
             {
+                // An imported action is a new local action, even when replacing an occupied slot.
+                ActionUid = Guid.NewGuid().ToString("N"),
                 ButtonID = buttonID,
                 Title = data.Title,
                 Location = data.Location,

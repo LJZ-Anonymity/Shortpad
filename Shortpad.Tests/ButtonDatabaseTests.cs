@@ -48,6 +48,28 @@ public sealed class ButtonDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void Import_CreatesNewIdentityEvenWhenReplacingAnExistingAction()
+    {
+        var db = CreateDatabase();
+        Insert(db, 100, "原动作");
+        Insert(db, 101, "导出来源");
+        var original = db.GetButtonDataByID(100, Table);
+        var source = db.GetButtonDataByID(101, Table);
+        string file = Path.Combine(_folder, "action.json");
+        File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(source));
+
+        db.ImportJsonDataToList(Table, file, 100);
+        var imported = db.GetButtonDataByID(100, Table);
+        Assert.Equal(source.Title, imported.Title);
+        Assert.True(Guid.TryParseExact(imported.ActionUid, "N", out _));
+        Assert.NotEqual(original.ActionUid, imported.ActionUid);
+        Assert.NotEqual(source.ActionUid, imported.ActionUid);
+
+        db.ImportJsonDataToList(Table, file, 102);
+        Assert.NotEqual(imported.ActionUid, db.GetButtonDataByID(102, Table).ActionUid);
+    }
+
+    [Fact]
     public void ActionIdentity_SurvivesEditMoveAndSwap_ButCopyGetsNewIdentity()
     {
         var db = CreateDatabase();

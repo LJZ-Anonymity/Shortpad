@@ -420,7 +420,13 @@ namespace Shortpad.Windows.Menus
         private void CopyActionID_Click(object sender, RoutedEventArgs e)
         {
             ButtonData data = db2.GetButtonDataByID(ButtonID, TableName); // 获取按钮数据
-            Clipboard.SetText($"{data.ButtonID}"); // 复制文本到剪贴板
+            if (data == null || !Guid.TryParseExact(data.ActionUid, "N", out _))
+            {
+                actionManager.ShowToast("动作标识无效。", ToastType.Error);
+                base.Close();
+                return;
+            }
+            Clipboard.SetText(data.ActionUid);
             actionManager.ShowToast("动作ID已复制。", ToastType.Success); // 弹出消息提醒
             base.Close(); // 关闭窗口
         }
