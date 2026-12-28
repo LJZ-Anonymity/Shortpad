@@ -697,8 +697,17 @@ namespace Shortpad.Managers
             {
                 string svgContent = File.ReadAllText(filePath);// 读取SVG文件内容
                 var svgDocument = SvgDocument.FromSvg<SvgDocument>(svgContent);// 解析SVG内容为SvgDocument
-                var bitmapSource = RenderSvgToBitmapSource(svgDocument);
-                var bitmapImage = ConvertBitmapSourceToBitmapImage(bitmapSource);
+                // GetHbitmap can discard alpha. Keep SVG transparency for themed masks.
+                using var bitmap = svgDocument.Draw();
+                using var stream = new MemoryStream();
+                bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+                stream.Position = 0;
+                var bitmapImage = new BitmapImage();
+                bitmapImage.BeginInit();
+                bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
+                bitmapImage.StreamSource = stream;
+                bitmapImage.EndInit();
+                bitmapImage.Freeze();
                 return bitmapImage;
             }
             catch (Exception ex)

@@ -495,7 +495,9 @@ namespace Shortpad.Managers
             double imageSize = buttonSize / 2.0;
             var source = LoadIconSource(buttonInformation.ImagePath, imageSize);
             FrameworkElement image;
-            if (IsLucideIconConverter.IsBuiltIn(source))
+            if (IsLucideIconConverter.IsBuiltIn(source) ||
+                string.Equals(System.IO.Path.GetExtension(buttonInformation.ImagePath), ".svg", StringComparison.OrdinalIgnoreCase)
+                && IsMonochromeIcon(source))
             {
                 var themed = new IconImage { Source = source, Width = imageSize, Height = imageSize,
                     HorizontalAlignment = HorizontalAlignment.Center };
@@ -519,6 +521,21 @@ namespace Shortpad.Managers
             return image;
         }
 
+        // Preserve the colors of multicolor SVGs and extracted application icons.
+        private static bool IsMonochromeIcon(ImageSource source)
+        {
+            if (source is not BitmapSource bitmap || bitmap.PixelWidth > 1024 || bitmap.PixelHeight > 1024)
+                return false;
+            var pixels = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+            int stride = pixels.PixelWidth * 4;
+            byte[] data = new byte[stride * pixels.PixelHeight];
+            pixels.CopyPixels(data, stride, 0);
+            for (int i = 0; i < data.Length; i += 4)
+                if (data[i + 3] > 16 && (Math.Abs(data[i] - data[i + 1]) > 12 ||
+                    Math.Abs(data[i + 1] - data[i + 2]) > 12)) return false;
+            return true;
+        }
+
         /// <summary>
         /// 以显示尺寸的 2 倍解码图标，并加入内存缓存
         /// </summary>
@@ -532,12 +549,18 @@ namespace Shortpad.Managers
 
             if (_iconCache.TryGetValue(key, out var cached)) return cached;
 
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelWidth = px;
-            bmp.UriSource = new Uri(path);
-            bmp.EndInit();
+            BitmapImage bmp;
+            if (string.Equals(Path.GetExtension(path), ".svg", StringComparison.OrdinalIgnoreCase))
+                bmp = IconManager.LoadSvgToBitmapImage(path);
+            else
+            {
+                bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = px;
+                bmp.UriSource = new Uri(path);
+                bmp.EndInit();
+            }
             bmp.Freeze(); // 冻结后支持跨线程使用
 
             // 并发下可能已有同键条目，保留先到的那个即可
