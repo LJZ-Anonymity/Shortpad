@@ -128,8 +128,8 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 ## 插件 Id 与数据目录
 
 - 插件 Id 只允许字母数字与 `.` / `-` 分隔，且不能是 `.` 或 `..`。
-- 扩展数据目录必须落在给定根目录内，越界时抛异常而不是静默降级。
-- 路径约定：`Local` 用于数据库/缓存，`Roaming` 用于配置 JSON，两端都通过 `HostProtocol.GetExtensionDataDirectory` 计算，避免各写一份。
+- 插件数据目录必须落在给定根目录内，越界时抛异常。
+- 主程序传入应用数据目录下的 `PluginData`，宿主通过 `HostProtocol.GetPluginDataDirectory` 定位各插件目录。
 
 上述规则均有测试覆盖，修改前请先看 `HostProtocolTests`。
 
@@ -162,4 +162,4 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 
 协议 5 使用 `Shortpad.Contracts.Plugins.IPluginModule` 和 `IPluginHostContext`，宿主产物为 `Shortpad.PluginHost.exe`。旧二进制需要按新契约重新编译。数据库中的 `LoadExtension` 仍按 `LoadPlugin` 读取，动作枚举数值和插件 Id 保持稳定。
 
-插件 DLL 放在程序目录的 `Plugins` 下。旧 `Extensions` 安装目录需先迁移至 `Plugins`，并同步更新 LoadPlugin 动作的 Location。插件数据仍保存在 `ExtensionData/<Id>`，备份归档沿用该名称。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`。插件管理中的禁用状态保存在应用数据目录的 `PluginSettings/disabled.json`，禁用优先于面板和 MCP 加载。
+插件 DLL 放在程序目录的 `Plugins` 下，数据保存在应用数据目录的 `PluginData/<Id>`，备份归档使用相同名称。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`。插件管理中的禁用状态保存在 `PluginSettings/disabled.json`，禁用优先于面板和 MCP 加载。旧数据目录不自动迁移。

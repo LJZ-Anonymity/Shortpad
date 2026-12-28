@@ -26,9 +26,7 @@ namespace Shortpad.Contracts.Constants
         public const string ErrorInvalidMenu = "ERR_INVALID_MENU";
 
         // ── 数据目录约定 ───────────────────────────────────────────────
-        // Local  : %LocalAppData%\Shortpad\ExtensionData\<Id>\   （数据库/缓存）
-        // Roaming: %AppData%\Shortpad\ExtensionData\<Id>\        （配置 JSON）
-        // 客户端与宿主都通过下面的辅助方法计算，保证路径一致。
+        // 客户端传入 PluginData 根目录，宿主通过以下方法定位每个插件的数据。
 
         [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*$")]
         private static partial System.Text.RegularExpressions.Regex ValidPluginIdRegex();
@@ -43,7 +41,7 @@ namespace Shortpad.Contracts.Constants
         public static string GetPluginDataDirectory(string pluginDataRoot, string pluginId)
         {
             if (string.IsNullOrWhiteSpace(pluginDataRoot))
-                throw new ArgumentException("扩展数据根目录不能为空", nameof(pluginDataRoot));
+                throw new ArgumentException("插件数据根目录不能为空", nameof(pluginDataRoot));
 
             string validId = ValidatePluginId(pluginId);
             string rootFull = Path.GetFullPath(pluginDataRoot)
@@ -53,7 +51,7 @@ namespace Shortpad.Contracts.Constants
             if (!targetFull.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(targetFull, rootFull, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"扩展数据目录越界: {targetFull}");
+                throw new InvalidOperationException($"插件数据目录越界: {targetFull}");
             }
 
             return targetFull;

@@ -123,7 +123,7 @@ public class HostProtocolTests
     }
 
     [Fact]
-    public void ExtensionDataDirectory_RejectsEmptyRoot()
+    public void PluginDataDirectory_RejectsEmptyRoot()
     {
         Assert.ThrowsAny<ArgumentException>(() => HostProtocol.GetPluginDataDirectory("", "demo"));
     }

@@ -68,12 +68,12 @@ namespace Shortpad.Helpers.Platform
         public static string TempDataFolder => Path.Combine(AppDataRoot, "TempData");
 
         /// <summary>
-        /// 扩展数据文件夹路径
+        /// 插件数据文件夹路径
         /// </summary>
-        public static string PluginDataFolder => Path.Combine(AppDataRoot, "ExtensionData");
+        public static string PluginDataFolder => Path.Combine(AppDataRoot, "PluginData");
 
         /// <summary>
-        /// 扩展文件夹路径
+        /// 插件文件夹路径
         /// </summary>
         public static string PluginFolder => Path.Combine(ProgramRoot, "Plugins");
 

@@ -10,7 +10,7 @@ namespace Shortpad.Managers
 {
     /// <summary>
     /// 带版本与校验的配置备份格式：
-    /// manifest.json 记录格式版本与每个数据文件的 SHA-256；Database、Images、ExtensionData
+    /// manifest.json 记录格式版本与每个数据文件的 SHA-256；Database、Images、PluginData
     /// 下的文件按相对路径打包。数据库中的本机数据根路径在导出时替换为占位符，
     /// 导入时再替换成当前数据根，保证备份可以换机迁移。
     /// </summary>
@@ -25,7 +25,7 @@ namespace Shortpad.Managers
         private const string PendingRootName = ".pending-restore";
         private const string MarkerFileName = "pending.json";
         private const long MaxManifestBytes = 8 * 1024 * 1024;
-        private static readonly string[] ManagedDirectories = { "Images", "ExtensionData", "PluginSettings" };
+        private static readonly string[] ManagedDirectories = { "Images", "PluginData", "PluginSettings" };
         private static readonly string[] RequiredDatabases = { "ActionPage.db", "Button.db", "Setting.db" };
         private static readonly string[] SettingTables =
         {
@@ -347,7 +347,7 @@ namespace Shortpad.Managers
             rollbackOk = true;
             string rollbackRoot = Path.Combine(pendingRoot, "rollback-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(rollbackRoot);
-            string[] directories = { "Database", "Images", "ExtensionData", "PluginSettings" };
+            string[] directories = { "Database", "Images", "PluginData", "PluginSettings" };
             var oldMoved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var newPlaced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var emptyCreated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -712,7 +712,7 @@ namespace Shortpad.Managers
             if (requireAllowedPrefix)
             {
                 string top = parts[0];
-                if (top != "Database" && top != "Images" && top != "ExtensionData" && top != "PluginSettings")
+                if (top != "Database" && top != "Images" && top != "PluginData" && top != "PluginSettings")
                     throw new InvalidDataException($"备份文件包含不允许的目录：{path}");
                 if (top == "Database" && (parts.Length != 2 || !RequiredDatabases.Contains(parts[1])))
                     throw new InvalidDataException($"备份文件包含不允许的数据库文件：{path}");

@@ -11,7 +11,7 @@ namespace Shortpad.Contracts.Plugins
         /// <summary>与 IPluginModule.Id 一致</summary>
         string PluginId { get; }
 
-        /// <summary>插件数据目录（AppDataRoot\ExtensionData\&lt;Id&gt;），已创建</summary>
+        /// <summary>插件数据目录（AppDataRoot\PluginData\&lt;Id&gt;），已创建</summary>
         string DataDirectory { get; }
 
         /// <summary>宿主 API 版本，便于扩展做向后兼容判断</summary>

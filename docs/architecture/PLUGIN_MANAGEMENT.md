@@ -3,8 +3,7 @@
 ## 目录与加载
 
 - 插件 DLL 放在 Shortpad 程序目录的 `Plugins` 下。选择插件时默认打开该目录。
-- 旧安装目录 `Extensions` 已迁移至 `Plugins`。其他机器迁移时需同时修改面板中 LoadPlugin 动作的路径。
-- 插件数据仍存放在应用数据目录的 `ExtensionData/<Id>`，保留原有数据位置。
+- 插件数据存放在应用数据目录的 `PluginData/<Id>`。旧数据目录不自动迁移。
 - 插件通过独立的 `Shortpad.PluginHost` 加载。管理页选中插件时，通过临时宿主读取信息，不调用 ActivateAsync。读取元数据仍会加载插件代码，只安装可信插件。
 
 ## 管理页

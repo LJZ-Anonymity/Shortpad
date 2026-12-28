@@ -57,7 +57,7 @@ public sealed class ConfigArchiveTests : IDisposable
         Assert.Contains(exported.Files, file => file.Path == "Database/Button.db");
         Assert.Contains(exported.Files, file => file.Path == "Database/Setting.db");
         Assert.Contains(exported.Files, file => file.Path == "Images/logo.png");
-        Assert.Contains(exported.Files, file => file.Path == "ExtensionData/sample/config.json");
+        Assert.Contains(exported.Files, file => file.Path == "PluginData/sample/config.json");
         Assert.Contains(exported.Files, file => file.Path == "PluginSettings/disabled.json");
 
         using (var zip = ZipFile.OpenRead(archive))
@@ -82,7 +82,7 @@ public sealed class ConfigArchiveTests : IDisposable
             Assert.True(ConfigArchiveService.ApplyPendingRestoreIfAny(target));
 
             Assert.Equal("新配置", File.ReadAllText(Path.Combine(target, "Images", "logo.png")));
-            Assert.Equal("{\"enabled\":true}", File.ReadAllText(Path.Combine(target, "ExtensionData", "sample", "config.json")));
+            Assert.Equal("{\"enabled\":true}", File.ReadAllText(Path.Combine(target, "PluginData", "sample", "config.json")));
             Assert.Equal("[\"one.dll\"]", File.ReadAllText(Path.Combine(target, "PluginSettings", "disabled.json")));
             Assert.False(File.Exists(Path.Combine(target, "Images", "only-old.txt")));
             Assert.True(File.Exists(Path.Combine(target, "logs", "old.log")));
@@ -212,7 +212,7 @@ public sealed class ConfigArchiveTests : IDisposable
         string databaseDir = Path.Combine(root, "Database");
         Directory.CreateDirectory(databaseDir);
         Directory.CreateDirectory(Path.Combine(root, "Images"));
-        Directory.CreateDirectory(Path.Combine(root, "ExtensionData", "sample"));
+        Directory.CreateDirectory(Path.Combine(root, "PluginData", "sample"));
         Directory.CreateDirectory(Path.Combine(root, "logs"));
         Directory.CreateDirectory(Path.Combine(root, "TempData"));
         Directory.CreateDirectory(Path.Combine(databaseDir, "Backups"));
@@ -224,7 +224,7 @@ public sealed class ConfigArchiveTests : IDisposable
         File.WriteAllText(Path.Combine(root, "Images", "tray-running.png"), content);
         File.WriteAllText(Path.Combine(root, "Images", "tray-paused.png"), content);
         File.WriteAllText(Path.Combine(root, "Images", "only-old.txt"), content);
-        File.WriteAllText(Path.Combine(root, "ExtensionData", "sample", "config.json"), "{\"enabled\":true}");
+        File.WriteAllText(Path.Combine(root, "PluginData", "sample", "config.json"), "{\"enabled\":true}");
         File.WriteAllText(Path.Combine(root, "logs", "old.log"), "log");
         File.WriteAllText(Path.Combine(root, "TempData", "temp.tmp"), "tmp");
         File.WriteAllText(Path.Combine(databaseDir, "Backups", "old.db"), "backup");
