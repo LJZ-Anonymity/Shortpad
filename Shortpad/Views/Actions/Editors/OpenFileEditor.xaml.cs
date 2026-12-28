@@ -29,10 +29,17 @@ namespace Shortpad.Views.Actions.Editors
         private bool _wasConvertLnkButtonVisible = false; // 转换lnk按钮之前的可见性状态
         public FindAppsWindow findAppsWindow; // FindAppsWindow 的引用
         private bool isLoading = true; // 是否正在加载
+        private IReadOnlyList<FileTarget> targets = [];
 
         #region IActionEditor
         public ActionType GetActionType() => DetermineActionType();
-        public string GetLocation() => TargetInput.Text;
+        public string GetLocation()
+        {
+            if (targets.Count == 0) return TargetInput.Text;
+            var current = targets.ToArray();
+            current[0] = current[0] with { Path = TargetInput.Text.Trim() };
+            return FileTargets.Encode(current);
+        }
         public string GetData1() => (RunasAdministrator.IsChecked == true).ToString();
         public string GetData2() => (TryToOpenExitingWindow.IsChecked == true).ToString();
         public string GetData3() => (WindowStateComboBox.SelectedIndex != -1
@@ -190,31 +197,21 @@ namespace Shortpad.Views.Actions.Editors
             UpdateConvertLnkButtonVisibility();
         }
 
+        private void ManageTargetsClick(object sender, RoutedEventArgs e)
+        {
+            var current = targets.Count == 0 ? new[] { new FileTarget(TargetInput.Text ?? "") } : targets.ToArray();
+            if (current.Length > 0) current[0] = current[0] with { Path = TargetInput.Text ?? "" };
+            var dialog = new FileTargetsWindow(current) { Owner = _addWindow };
+            if (dialog.ShowDialog() != true) return;
+            targets = dialog.Targets;
+            TargetInput.Text = targets[0].Path;
+            _addWindow.UpdateSaveAvailability(ActionType.OpenFile, TargetInput.Text);
+        }
+
         // 移除控件清理资源
         private void OpenFile_Unloaded(object sender, RoutedEventArgs e)
         {
             CleanupResources();
-        }
-
-        // 调整窗口高度
-        private void LocationTextBox_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            if (isLoading) return; // 防止在加载过程中调整大小
-            double heightChange = e.NewSize.Height - e.PreviousSize.Height; // 计算文本框高度变化量
-            AdjustWindowAndGridLayout(heightChange); // 调整窗口和Grid布局
-        }
-
-        /// <summary>
-        /// 调整窗口高度和Grid1的上边距
-        /// </summary>
-        /// <param name="heightChange">高度变化量（正数表示增加，负数表示减少）</param>
-        private void AdjustWindowAndGridLayout(double heightChange)
-        {
-            if (isLoading || _addWindow == null) return; // 防止在加载过程中调整大小
-            _addWindow.Height += heightChange; // 调整窗口高度
-            Thickness grid1Margin = Grid1.Margin; // 获取当前的Margin
-            Thickness newMargin = new Thickness(93, grid1Margin.Top + heightChange, 0, 0); // 创建一个新的Margin对象，只修改Top属性
-            Grid1.Margin = newMargin; // 将新的Margin赋给Grid1
         }
 
         /// <summary>
@@ -344,7 +341,6 @@ namespace Shortpad.Views.Actions.Editors
         private static readonly HashSet<ActionType> LoadButtonInfoActionTypes = new()
         {
             ActionType.OpenFile,
-            ActionType.OpenFiles,
             ActionType.OpenUwpApp,
             ActionType.OpenUri
         }; // 将来新增的文件相关动作类型可以在这里添加
@@ -360,7 +356,8 @@ namespace Shortpad.Views.Actions.Editors
                 _addWindow.ButtonTitle.Text = buttonData.Title; // 设置按钮标题
             }
             _addWindow.TitleTextBox.Text = buttonData.Title; // 设置标题
-            TargetInput.Text = buttonData.Location; // 设置地址
+            targets = buttonData.ActionType == ActionType.OpenFile ? FileTargets.Decode(buttonData.Location) : [];
+            TargetInput.Text = targets.Count > 0 ? targets[0].Path : buttonData.Location;
         }
 
         /// <summary>
@@ -423,14 +420,12 @@ namespace Shortpad.Views.Actions.Editors
         private ActionType DetermineActionType()
         {
             string location = TargetInput.Text?.Trim() ?? string.Empty;
+            if (targets.Count > 1 || targets.Any(t => !string.IsNullOrEmpty(t.Arguments) || !string.IsNullOrEmpty(t.WorkingDirectory)))
+                return ActionType.OpenFile;
 
             // 0. URI 协议命令优先：weixin://、steam://、ms-settings:// 等
             if (IsUriProtocol(location))
                 return ActionType.OpenUri;
-
-            // 1. 多个文件
-            if (location.Contains(";"))
-                return ActionType.OpenFiles;
 
             // 2. 系统命令 / Shell 命名空间 / 窗口句柄
             if (IsSystemCommand(location) ||
@@ -529,7 +524,6 @@ namespace Shortpad.Views.Actions.Editors
             if (isLoading) return;
             if (_wasConvertLnkButtonVisible != isNowVisible)
             {
-                AdjustWindowAndGridLayout(isNowVisible ? 23 : -23); // 调整布局
                 _wasConvertLnkButtonVisible = isNowVisible; // 更新状态
             }
         }

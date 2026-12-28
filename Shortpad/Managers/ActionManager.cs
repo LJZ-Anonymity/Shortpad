@@ -51,13 +51,14 @@ namespace Shortpad.Managers
                 switch (data.ActionType)
                 {
                     case ActionType.OpenFile:
-                        await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenFile));
+                        foreach (var target in FileTargets.Decode(data.Location))
+                            await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
+                            {
+                                Location = target.Path, Arguments = target.Arguments, WorkingDirectory = target.WorkingDirectory
+                            });
                         break;
                     case ActionType.OpenWebsite:
                         await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenWebsite));
-                        break;
-                    case ActionType.OpenFiles:
-                        await OpenFilesAsync(data);
                         break;
                     case ActionType.OpenUwpApp:
                         await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenUwpApp));
@@ -102,16 +103,6 @@ namespace Shortpad.Managers
             if (!result.Success)
             {
                 ShowToast($"打开失败：{result.ErrorMessage}", ToastType.Error);
-            }
-        }
-
-        private async Task OpenFilesAsync(ButtonData data)
-        {
-            foreach (string file in data.Location.Split(';'))
-            {
-                if (string.IsNullOrWhiteSpace(file)) continue;
-                var req = ToLaunchRequest(new ButtonData { Location = file }, LaunchKind.OpenFile);
-                await RunLauncherAsync(req);
             }
         }
 

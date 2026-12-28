@@ -8,10 +8,7 @@
     
     Loaded="OnLoaded"
 >
-    <Grid>
-        <Label Content="命令" Margin="122,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-        <StackPanel Width="272" Margin="161,16,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-            <local:ActionTargetInput x:Name="TargetInput" InputWidth="232" ButtonText="选择..." MaxInputHeight="130" InputScrollBar="Auto" InputTextChanged="CommandChanged" MenuHeight="35">
+    <StackPanel Margin="0,4,8,4"><TextBlock Text="命令" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputWidth="232" ButtonText="选择..." MaxInputHeight="130" InputScrollBar="Auto" InputTextChanged="CommandChanged" MenuHeight="35">
                 <local:ActionTargetInput.MenuContent>
                     <Border Background="{DynamicResource PopupSurfaceBrush}" CornerRadius="3" Margin="3">
                         <Button Style="{StaticResource MenuButton}" Click="PasteCommand">
@@ -22,9 +19,5 @@
                         </Button>
                     </Border>
                 </local:ActionTargetInput.MenuContent>
-            </local:ActionTargetInput>
-            <CheckBox x:Name="AdminBox" Content="用管理员身份运行" Margin="0,8,0,0" ToolTip="在原生终端中以管理员权限运行，系统可能要求确认。"/>
-            <TextBlock Margin="4,5,0,0" FontSize="11" TextWrapping="Wrap" x:Name="Hint" Foreground="{DynamicResource TextSecondaryBrush}" Text="输入单行命令。Windows 中可使用 powershell -Command &quot;命令&quot;。"/>
-        </StackPanel>
-    </Grid>
+            </local:ActionTargetInput><CheckBox x:Name="AdminBox" Content="用管理员身份运行" Margin="0,8,0,0"/><TextBlock x:Name="Hint" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Text="输入单行命令。Windows 中可使用 powershell -Command &quot;命令&quot;。" Margin="0,5,0,0"/></StackPanel>
 </UserControl>

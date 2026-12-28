@@ -15,9 +15,7 @@
     Unloaded="OpenWebsite_Unloaded"
     Loaded="OpenWebsite_Loaded"
 >
-    <Grid>
-        <Label Content="网址" Margin="122,15,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="34"/>
-        <local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Margin="161,15,0,0" Text="https://" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" MenuHeight="35">
+    <StackPanel Margin="0,4,8,4"><TextBlock Text="网址" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Text="https://" InputTextChanged="LocationTextBox_TextChanged" MenuHeight="35">
                 <local:ActionTargetInput.MenuContent>
                     <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
@@ -35,11 +33,8 @@
                 </Border>
             </Grid>
                 </local:ActionTargetInput.MenuContent>
-            </local:ActionTargetInput>
-        <Grid x:Name="Grid1" Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Height="249" Width="493">
-            <Label Margin="116,35,0,0" Content="浏览器" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <Button x:Name="GetWebsiteIconButton" Content="获取网站图标" Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="167,5,0,0" VerticalAlignment="Top" Width="85" Height="25" Click="GetWebsiteIconButton_Click"/>
-            <ComboBox x:Name="BrowserComboBox" Margin="167,35,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Width="138" Height="25" SelectedIndex="0" VerticalContentAlignment="Center" SelectionChanged="BrowserComboBox_SelectionChanged">
+            </local:ActionTargetInput><Button x:Name="GetWebsiteIconButton" Content="获取网站图标" Style="{StaticResource WhiteButton}" Padding="10,0" HorizontalAlignment="Left" Margin="0,8,0,0" Click="GetWebsiteIconButton_Click"/>
+  <TextBlock Text="浏览器" Margin="0,12,0,5"/><ComboBox x:Name="BrowserComboBox" Height="25" SelectedIndex="0" VerticalContentAlignment="Center" SelectionChanged="BrowserComboBox_SelectionChanged">
                 <ComboBoxItem>
                     <TextBlock Text="(系统默认浏览器)" Margin="5,0"/>
                 </ComboBoxItem>
@@ -67,12 +62,5 @@
                 <ComboBoxItem>
                     <TextBlock Text="自定义浏览器程序" Margin="5,0"/>
                 </ComboBoxItem>
-            </ComboBox>
-            <Grid x:Name="UserControlGrid" Margin="0,65,0,0" Visibility="Collapsed">
-                <Label Content="自定义浏览器" HorizontalAlignment="Left" Margin="80,4,0,0" VerticalAlignment="Top"/>
-                <TextBox x:Name="BrowserLocation" Style="{StaticResource RoundedTextBox}" HorizontalAlignment="Left" Margin="167,4,0,0" TextWrapping="Wrap" VerticalAlignment="Top" Width="312"/>
-                <Label Content="使用自定义浏览器时，指定该浏览器的完整路径" HorizontalAlignment="Left" Margin="167,29,0,0" VerticalAlignment="Top" FontSize="11"/>
-            </Grid>
-        </Grid>
-    </Grid>
+            </ComboBox><StackPanel x:Name="UserControlGrid" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock Text="自定义浏览器路径"/><TextBox x:Name="BrowserLocation" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap"/><TextBlock Text="填写浏览器的完整路径" FontSize="11"/></StackPanel></StackPanel>
 </UserControl>

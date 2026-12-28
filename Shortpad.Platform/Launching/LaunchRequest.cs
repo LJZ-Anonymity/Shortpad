@@ -22,5 +22,6 @@
 
         /// <summary>工作目录，可为 null</summary>
         public string? WorkingDirectory { get; init; }
+        public string? Arguments { get; init; }
     }
 }

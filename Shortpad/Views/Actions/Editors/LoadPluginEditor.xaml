@@ -15,9 +15,7 @@
     Unloaded="LoadPlugin_Unloaded"
     Loaded="LoadPlugin_Loaded"
 >
-    <Grid>
-        <Label Content="插件路径" HorizontalAlignment="Left" Margin="100,15,0,0" VerticalAlignment="Top"/>
-        <local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Margin="162,15,0,0" InputTextChanged="LocationTextBox_TextChanged" InputSizeChanged="LocationTextBox_SizeChanged" LostKeyboardFocus="TargetInput_LostKeyboardFocus" MenuHeight="62">
+    <StackPanel Margin="0,4,8,4"><TextBlock Text="插件路径" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputWidth="231" InputTextChanged="LocationTextBox_TextChanged" LostKeyboardFocus="TargetInput_LostKeyboardFocus" MenuHeight="62">
                 <local:ActionTargetInput.MenuContent>
                     <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="3" BorderThickness="0" CornerRadius="3">
@@ -43,18 +41,5 @@
                 </Border>
             </Grid>
                 </local:ActionTargetInput.MenuContent>
-            </local:ActionTargetInput>
-        <Grid Name="Grid1" Margin="0,45,0,0">
-            <TextBlock Name="NameTextBlock" Text="未知" Margin="162,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <TextBlock Text="版本：" Margin="121,70,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <TextBlock Name="VersionTextBlock" Text="未知" Margin="162,70,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <ScrollViewer Margin="162,100,20,20">
-                <TextBlock Name="DescriptionTextBlock" Text="未知" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            </ScrollViewer>
-            <TextBlock Text="描述：" Margin="121,100,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <TextBlock Text="作者：" Margin="121,40,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <TextBlock Name="AuthorTextBlock" Text="未知" HorizontalAlignment="Left" Margin="162,40,0,0" VerticalAlignment="Top"/>
-            <TextBlock Text="名称：" Margin="121,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-        </Grid>
-    </Grid>
+            </local:ActionTargetInput><StackPanel x:Name="Grid1" Margin="0,12,0,0"><TextBlock Text="插件信息" FontWeight="SemiBold"/><TextBlock Text="名称"/><TextBlock x:Name="NameTextBlock" Text="未知"/><TextBlock Text="版本" Margin="0,6,0,0"/><TextBlock x:Name="VersionTextBlock" Text="未知"/><TextBlock Text="作者" Margin="0,6,0,0"/><TextBlock x:Name="AuthorTextBlock" Text="未知"/><TextBlock Text="描述" Margin="0,6,0,0"/><TextBlock x:Name="DescriptionTextBlock" Text="未知" TextWrapping="Wrap"/></StackPanel></StackPanel>
 </UserControl>

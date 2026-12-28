@@ -99,7 +99,6 @@ namespace Shortpad.Windows.Menus
         private void AdjustUIForButtonType(ButtonData buttonData)
         {
             if (buttonData.ActionType != ActionType.OpenFile &&
-                buttonData.ActionType != ActionType.OpenFiles &&
                 buttonData.ActionType != ActionType.LoadPlugin)
             {
                 MainStackPanel.Children.Remove(OpenLocation); // 移除打开文件或文件夹按钮
@@ -447,11 +446,12 @@ namespace Shortpad.Windows.Menus
                 switch (buttonData.ActionType)
                 {
                     case ActionType.OpenFile:
+                        var targets = FileTargets.Decode(buttonData.Location);
+                        if (targets.Count > 1) OpenMultiplePathsInExplorer(targets.Select(t => t.Path));
+                        else if (targets.Count == 1) OpenFileInExplorer(targets[0].Path);
+                        break;
                     case ActionType.LoadPlugin:
                         OpenFileInExplorer(buttonData.Location);
-                        break;
-                    case ActionType.OpenFiles:
-                        OpenMultiplePathsInExplorer(buttonData.Location);
                         break;
                     default:
                         actionManager.ShowToast($"不支持此动作类型：{buttonData.ActionType}", ToastType.Error);
@@ -496,9 +496,9 @@ namespace Shortpad.Windows.Menus
         /// 在资源管理器中打开多个文件或文件夹
         /// </summary>
         /// <param name="paths">文件或文件夹路径字符串，用分号分隔</param>
-        private void OpenMultiplePathsInExplorer(string paths)
+        private void OpenMultiplePathsInExplorer(IEnumerable<string> paths)
         {
-            var pathList = paths.Split(';').Select(p => p.Trim()).Where(p => !string.IsNullOrEmpty(p)).ToList();
+            var pathList = paths.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
 
             if (pathList.Count == 0)
             {

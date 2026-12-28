@@ -78,7 +78,6 @@ namespace Shortpad.Windows.AddWindows
         {
             InitializeTitle(); // 初始化标题
             SetDefaultImage(); // 设置默认图标
-            SetWindowHeight(ChoiceComboBox.SelectedIndex); // 设置窗口高度
             isLoading = false; // 加载完成
         }
 
@@ -154,7 +153,6 @@ namespace Shortpad.Windows.AddWindows
             {
                 case ActionType.OpenUri:
                 case ActionType.OpenFile:
-                case ActionType.OpenFiles:
                 case ActionType.OpenUwpApp:
                     ChoiceComboBox.SelectedIndex = 0;
                     ActionInfoGrid.Children.Add(new OpenFileEditor(this)); // 添加 OpenFile 控件到布局中
@@ -170,6 +168,10 @@ namespace Shortpad.Windows.AddWindows
                 case ActionType.ExecuteCommand:
                     ChoiceComboBox.SelectedIndex = 3;
                     ActionInfoGrid.Children.Add(new CommandEditor(this));
+                    break;
+                case ActionType.OpenActionPage:
+                    ChoiceComboBox.SelectedIndex = 4;
+                    ActionInfoGrid.Children.Add(new ActionPageEditor(this));
                     break;
                 default:
                     break; // 其他情况
@@ -399,43 +401,24 @@ namespace Shortpad.Windows.AddWindows
             {
                 case 0:
                     ActionInfoGrid.Children.Add(new OpenFileEditor(this)); // 添加控件
-                    SetWindowHeight(0); // 设置窗口高度
                     break; // 编辑动作
                 case 1:
                     ActionInfoGrid.Children.Add(new OpenWebsiteEditor(this)); // 添加控件
-                    SetWindowHeight(1); // 设置窗口高度
                     break; // 选择应用程序
                 case 2:
                     ActionInfoGrid.Children.Add(new LoadPluginEditor(this)); // 添加 LoadPlugin 控件到布局中
-                    SetWindowHeight(0); // 设置窗口高度
                     break; // 加载插件
                 case 3:
                     ActionInfoGrid.Children.Add(new CommandEditor(this));
-                    SetWindowHeight(0);
+                    break;
+                case 4:
+                    ActionInfoGrid.Children.Add(new ActionPageEditor(this));
                     break;
                 default:
                     {
                         var toast = new ToastManager(); // 创建 ToastManager 实例
                         toast.Show("功能开发中，敬请期待！", ToastType.Common); // 显示提示消息
                     }
-                    break; // 其他情况
-            }
-        }
-
-        /// <summary>
-        /// 根据选择的选项设置窗口高度
-        /// </summary>
-        private void SetWindowHeight(int choice)
-        {
-            switch (choice)
-            {
-                case 0:
-                    this.Height = 450; // 打开文件的窗口高度
-                    break; // 打开文件
-                case 1:
-                    this.Height = 370; // 打开网址的窗口高度
-                    break; // 打开网站
-                default:
                     break; // 其他情况
             }
         }
@@ -534,6 +517,9 @@ namespace Shortpad.Windows.AddWindows
                     break;
                 case 3:
                     SetDefaultVectorImage(LucideIcons.SquareTerminal);
+                    break;
+                case 4:
+                    SetDefaultVectorImage(LucideIcons.LayoutGrid);
                     break;
                 default:
                     SetButtonImage(DEFAULT_IMAGE_PATH);

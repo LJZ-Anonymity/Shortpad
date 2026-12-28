@@ -142,7 +142,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             var set = new HashSet<ActionType>();
             if (OpenFileEnabled) set.Add(ActionType.OpenFile);
             if (OpenWebsiteEnabled) set.Add(ActionType.OpenWebsite);
-            if (OpenFilesEnabled) set.Add(ActionType.OpenFiles);
             if (OpenUwpAppEnabled) set.Add(ActionType.OpenUwpApp);
             if (OpenUriEnabled) set.Add(ActionType.OpenUri);
             if (LoadPluginEnabled) set.Add(ActionType.LoadPlugin);
@@ -163,7 +162,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 var allowedSet = record.AllowedActionTypes ?? new HashSet<ActionType>();
                 _openFileEnabled = allowedSet.Contains(ActionType.OpenFile);
                 _openWebsiteEnabled = allowedSet.Contains(ActionType.OpenWebsite);
-                _openFilesEnabled = allowedSet.Contains(ActionType.OpenFiles);
                 _openUwpAppEnabled = allowedSet.Contains(ActionType.OpenUwpApp);
                 _openUriEnabled = allowedSet.Contains(ActionType.OpenUri);
                 _loadPluginEnabled = allowedSet.Contains(ActionType.LoadPlugin);
@@ -175,7 +173,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 OnPropertyChanged(nameof(RateLimitPerMinute));
                 OnPropertyChanged(nameof(OpenFileEnabled));
                 OnPropertyChanged(nameof(OpenWebsiteEnabled));
-                OnPropertyChanged(nameof(OpenFilesEnabled));
                 OnPropertyChanged(nameof(OpenUwpAppEnabled));
                 OnPropertyChanged(nameof(OpenUriEnabled));
                 OnPropertyChanged(nameof(LoadPluginEnabled));
@@ -196,7 +193,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             var allowedActionTypes = new HashSet<ActionType>();
             if (OpenFileEnabled) allowedActionTypes.Add(ActionType.OpenFile);
             if (OpenWebsiteEnabled) allowedActionTypes.Add(ActionType.OpenWebsite);
-            if (OpenFilesEnabled) allowedActionTypes.Add(ActionType.OpenFiles);
             if (OpenUwpAppEnabled) allowedActionTypes.Add(ActionType.OpenUwpApp);
             if (OpenUriEnabled) allowedActionTypes.Add(ActionType.OpenUri);
             if (LoadPluginEnabled) allowedActionTypes.Add(ActionType.LoadPlugin);
@@ -350,18 +346,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             }
         }
 
-        private bool _openFilesEnabled;
-        public bool OpenFilesEnabled
-        {
-            get => _openFilesEnabled;
-            set
-            {
-                if (value && !_openFilesEnabled && !ApplyTypeDefault(ActionType.OpenFiles)) { OnPropertyChanged(); return; }
-                if (SetProperty(ref _openFilesEnabled, value))
-                    OnPermissionChanged();
-            }
-        }
-
         private bool _openUwpAppEnabled = true;
         public bool OpenUwpAppEnabled
         {
@@ -422,7 +406,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 var set = new HashSet<ActionType>();
                 if (OpenFileEnabled) set.Add(ActionType.OpenFile);
                 if (OpenWebsiteEnabled) set.Add(ActionType.OpenWebsite);
-                if (OpenFilesEnabled) set.Add(ActionType.OpenFiles);
                 if (OpenUwpAppEnabled) set.Add(ActionType.OpenUwpApp);
                 if (OpenUriEnabled) set.Add(ActionType.OpenUri);
                 if (LoadPluginEnabled) set.Add(ActionType.LoadPlugin);
@@ -811,14 +794,12 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             SetExternalAccess(McpExternalKind.Window, 0);
             _openFileEnabled = false;
             _openWebsiteEnabled = false;
-            _openFilesEnabled = false;
             _openUwpAppEnabled = false;
             _openUriEnabled = false;
             _loadPluginEnabled = false;
 
             OnPropertyChanged(nameof(OpenFileEnabled));
             OnPropertyChanged(nameof(OpenWebsiteEnabled));
-            OnPropertyChanged(nameof(OpenFilesEnabled));
             OnPropertyChanged(nameof(OpenUwpAppEnabled));
             OnPropertyChanged(nameof(OpenUriEnabled));
             OnPropertyChanged(nameof(LoadPluginEnabled));

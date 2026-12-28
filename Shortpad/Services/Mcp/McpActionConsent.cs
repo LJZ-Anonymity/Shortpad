@@ -25,7 +25,7 @@ internal static class McpActionConsent
     }
 
     internal static bool IsSupported(ActionType type) => type is ActionType.OpenFile or ActionType.OpenWebsite
-        or ActionType.OpenFiles or ActionType.OpenUwpApp or ActionType.OpenUri or ActionType.LoadPlugin;
+        or ActionType.OpenUwpApp or ActionType.OpenUri or ActionType.LoadPlugin;
 }
 
 public sealed record McpConsentItem(string Uid, string Fingerprint, string Name, ActionType Type, bool Granted, string Status);

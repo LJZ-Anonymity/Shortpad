@@ -301,7 +301,7 @@ namespace Shortpad.Managers
         /// </summary>
         private void ProcessMultipleFileDrop(Button button, string[] filePaths, double buttonSize, double titleMaxWidth, string tableName)
         {
-            string filePath = string.Join(";", filePaths);
+            string filePath = FileTargets.Encode(filePaths.Select(p => new FileTarget(p)).ToArray());
             ImageSource iconSource = IconManager.GetIcon(filePaths[0]);
             string iconPath = "";
             if (iconSource != null)
@@ -323,7 +323,7 @@ namespace Shortpad.Managers
                 Data2 = true.ToString(),
                 Data3 = 0.ToString(),
                 Description = $"打开以{fileName}为首的多个文件:",
-                ActionType = ActionType.OpenFiles,
+                ActionType = ActionType.OpenFile,
             };
             ActionSaveHelper.SaveAction(buttonData, tableName, notify: false);
             RefreshButtonDisplay(button, buttonData, buttonSize, titleMaxWidth);

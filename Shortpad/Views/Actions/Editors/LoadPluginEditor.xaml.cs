@@ -112,15 +112,6 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
         }
     }
 
-    private void LocationTextBox_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (_initializing || _addWindow is null) return;
-        double change = e.NewSize.Height - e.PreviousSize.Height;
-        _addWindow.Height += change;
-        var margin = Grid1.Margin;
-        Grid1.Margin = new Thickness(0, margin.Top + change, 0, 0);
-    }
-
     private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_addWindow is null) return;

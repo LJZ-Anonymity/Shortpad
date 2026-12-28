@@ -95,20 +95,6 @@ namespace Shortpad.Views.Actions.Editors
         // 关闭控件释放资源
         private void OpenWebsite_Unloaded(object sender, RoutedEventArgs e) => CleanupResources();
 
-        // 调整窗口高度
-        private void LocationTextBox_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            if (isLoading) return; // 防止在加载过程中调整大小
-            if (_addWindow != null)
-            {
-                double heightChange = e.NewSize.Height - e.PreviousSize.Height; // 计算文本框高度变化量
-                _addWindow.Height += heightChange; // 调整窗口高度
-                Thickness currentMargin = Grid1.Margin; // 获取当前的Margin
-                Thickness newMargin = new Thickness(0, currentMargin.Top + heightChange, 0, 0); // 创建一个新的Margin对象，只修改Top属性
-                Grid1.Margin = newMargin; // 将新的Margin赋给Grid1
-            }
-        }
-
         #endregion
 
         #region 业务逻辑

@@ -154,7 +154,6 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             switch (displayName)
             {
                 case "打开文件/文件夹": _viewModel.OpenFileEnabled = enabled; break;
-                case "打开多个文件": _viewModel.OpenFilesEnabled = enabled; break;
                 case "执行 URI 协议": _viewModel.OpenUriEnabled = enabled; break;
                 case "加载插件": _viewModel.LoadPluginEnabled = enabled; break;
             }

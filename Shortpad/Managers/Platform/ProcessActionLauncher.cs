@@ -123,6 +123,8 @@ namespace Shortpad.Managers.Platform
             if (string.IsNullOrWhiteSpace(fileName)) return;
 
             ParseCommandLine(fileName, out string actualFileName, out string arguments);
+            arguments = req.Arguments ?? arguments;
+            workingDirectory = string.IsNullOrWhiteSpace(req.WorkingDirectory) ? workingDirectory : req.WorkingDirectory;
             string operation = req.RunAsAdmin ? "runas" : "open";
             int nShowCmd = req.WindowStyle switch
             {

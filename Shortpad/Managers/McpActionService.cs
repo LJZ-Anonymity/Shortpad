@@ -74,7 +74,7 @@ namespace Shortpad.Managers
                 data.Data2, data.Data3, data.Description, data.CreateTime, data.LatestEditTime, type, table, pluginGrant
             });
             return new(new ActionInfo(data.ButtonID, data.Title, table, type),
-                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) &&
+                Convert.ToHexString(SHA256.HashData(bytes)), Allowed(type) && IsFileTargetAllowed(data) &&
                 (type != ActionType.LoadPlugin || !string.IsNullOrEmpty(pluginGrant)) &&
                 (type == ActionType.LoadPlugin && _verifiedGrant != null ? _verifiedGrant(data, plugin) : _isActionGranted(data)), data.Description);
         }
@@ -245,7 +245,7 @@ namespace Shortpad.Managers
                 return new ActionRunResult(false, $"动作类型 '{actionType}' 不允许通过 MCP 执行。");
             }
 
-            if (!Allowed(actionType) || !_isActionGranted(data))
+            if (!Allowed(actionType) || !IsFileTargetAllowed(data) || !_isActionGranted(data))
             {
                 _onCallLogged?.Invoke(data.Title, "拦截", $"动作类型 '{actionType}' 未在设置中启用");
                 return new ActionRunResult(false, $"动作类型 '{actionType}' 当前未在 MCP 设置中启用。");
@@ -269,7 +269,6 @@ namespace Shortpad.Managers
         {
             ActionType.OpenFile or
             ActionType.OpenWebsite or
-            ActionType.OpenFiles or
             ActionType.OpenUwpApp or
             ActionType.OpenUri => false,
 
@@ -278,5 +277,19 @@ namespace Shortpad.Managers
 
             _ => true
         };
+
+        // Multiple targets and explicit launch arguments previously required a
+        // separate high-risk permission. Do not grant them via the ordinary type.
+        internal static bool IsFileTargetAllowed(ButtonData data)
+        {
+            if (data.ActionType != ActionType.OpenFile) return true;
+            try
+            {
+                var targets = FileTargets.Decode(data.Location);
+                return targets.Count == 1 && string.IsNullOrEmpty(targets[0].Arguments) &&
+                    string.IsNullOrEmpty(targets[0].WorkingDirectory);
+            }
+            catch (Exception) { return false; }
+        }
     }
 }
