@@ -1,0 +1,67 @@
+.theme-switch {
+  cursor: pointer;
+  font-size: 14px;
+  min-width: 100px;
+  border-radius: 12px;
+}
+.theme-switch:focus-visible {
+  outline: 3px solid #4d7cf7;
+  outline-offset: 3px;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --ink: #20242c;
+  --muted: #535e70;
+  --paper: #f5f7fb;
+  --line: #dce2ec;
+  --dark: #f5f7fb;
+  --accent: #326cf3;
+}
+html[data-theme="light"] .header,
+html[data-theme="light"] footer {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-theme="light"] .header { border-bottom: 1px solid var(--line); }
+html[data-theme="light"] nav { color: var(--muted); }
+html[data-theme="light"] .source,
+html[data-theme="light"] select,
+html[data-theme="light"] input {
+  background: #fff;
+  color: var(--ink);
+  border-color: #c8d1e0;
+}
+html[data-theme="light"] .hero {
+  color: var(--ink);
+  background: radial-gradient(ellipse at 78% 42%, #dce7ff 0, transparent 52%), var(--paper);
+}
+html[data-theme="light"] .hero:before {
+  background-image: linear-gradient(#b3c6eb 1px, transparent 1px),
+    linear-gradient(90deg, #b3c6eb 1px, transparent 1px);
+}
+html[data-theme="light"] .hero-copy > p,
+html[data-theme="light"] .hero-meta,
+html[data-theme="light"] .market-hero p,
+html[data-theme="light"] .footer-inner .brand { color: var(--muted); }
+html[data-theme="light"] .secondary { color: var(--ink); border-color: #b8c5da; }
+html[data-theme="light"] .secondary:hover { background: #e5edff; }
+html[data-theme="light"] .feature,
+html[data-theme="light"] .plugin-card,
+html[data-theme="light"] .steps article { background: #fff; }
+html[data-theme="light"] .market,
+html[data-theme="light"] .market-note { background: #e9eef8; }
+html[data-theme="light"] .feature-icon,
+html[data-theme="light"] .plugin-fallback,
+html[data-theme="light"] .tag {
+  background: #e5edff;
+  color: #315ac2;
+}
+html[data-theme="light"] .text-link,
+html[data-theme="light"] .plugin-links a,
+html[data-theme="light"] .kicker,
+html[data-theme="light"] .steps span { color: #315ac2; }
+html[data-theme="light"] .text-link:hover { color: #2447a1; }
+html[data-theme="light"] .market-hero { color: var(--ink); }
+html[data-theme="light"] .settings-shot figcaption { color: var(--muted); }

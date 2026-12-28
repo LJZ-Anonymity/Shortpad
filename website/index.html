@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#202124">
+  <script src="theme.js"></script>
   <meta name="description" content="Shortpad 是一个开源桌面快捷操作工具。用面板、轮盘和插件组织日常动作。">
   <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="themes.css">
   <title>Shortpad — 桌面快捷操作工具</title>
 </head>
 <body>
@@ -14,6 +16,11 @@
     <div class="nav wrap">
       <a class="brand" href="#top" aria-label="Shortpad 首页"><img src="assets/mark.svg?v=2" alt="" width="34" height="34">Shortpad<span class="brand-dot">.</span></a>
       <nav aria-label="主导航"><a href="#features">功能</a><a href="plugins/">插件市场</a><a href="#guide">快速开始</a></nav>
+      <select class="theme-switch" aria-label="网站主题">
+        <option value="system">跟随系统</option>
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+      </select>
       <a class="source" href="https://github.com/LJZ-Anonymity/Shortpad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1-4-2-6-2m12 5v-4a3.5 3.5 0 0 0-1-3c3-.3 6-1.5 6-7a5 5 0 0 0-1.5-3.5A5 5 0 0 0 18.5 1S17.3.7 15 2.5a13 13 0 0 0-7 0C5.7.7 4.5 1 4.5 1a5 5 0 0 0 0 3.5A5 5 0 0 0 3 8c0 5.5 3 6.7 6 7a3.5 3.5 0 0 0-1 3v4"/></svg>GitHub</a>
     </div>
   </header>
