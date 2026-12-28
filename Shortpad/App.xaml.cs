@@ -66,6 +66,8 @@ namespace Shortpad
         private const string DEFAULT_STYLE = "common";
         private const string TASKBAR_STYLE = "taskbar";
         private const string DESKTOP_STYLE = "desktop";
+        private MouseDownDecision _mouseTimerDecision;
+        private bool _mouseLongPressEnabled;
 
         private Action<string, string> _trayIconChangedHandler; // 托盘图标改变事件
         private readonly static HashSet<KeyCode> _downKeys = new(); // 按下的键集合
@@ -704,6 +706,8 @@ namespace Shortpad
         private void Hook_MouseReleased(LegacyMouseInput e, DateTime time)
         {
             AppStateManager.PressTimer?.Stop();
+            _mouseTimerDecision = MouseDownDecision.None;
+            _mouseLongPressEnabled = false;
             if (!AppStateManager.MousePressStartTime.HasValue) return;
 
             var conventions = AppStateManager.Conventions;
@@ -799,25 +803,19 @@ namespace Shortpad
             }
             var conventions = AppStateManager.Conventions;
             var openMainWindowConditions = AppStateManager.OpenMainWindowConditions;
-            ProcessLongPressAndMouseMove(conventions, openMainWindowConditions);
+            ProcessLongPressAndMouseMove(conventions);
         }
 
         /// <summary>
         /// 处理长按和鼠标移动
         /// </summary>
         /// <param name="conventions"> 设置 </param>
-        /// <param name="conditions"> 设置 </param>
-        private void ProcessLongPressAndMouseMove(Convention conventions, OpenMainWindow conditions)
+        private void ProcessLongPressAndMouseMove(Convention conventions)
         {
-            if (conditions.OpenMainWindowByMiddleMouseClickLonger ||
-                conditions.OpenMainWindowByRightMouseClickLonger)
-            {
-                ProcessLongPress(conventions); // 处理长按事件
-            }
-            else if (conditions.OpenMainWindowByRightMouseClick_Move)
-            {
+            if (_mouseTimerDecision == MouseDownDecision.PrepareWithMoveTimer)
                 ProcessMouseMove(conventions); // 处理鼠标移动事件
-            }
+            if (_mouseLongPressEnabled && AppStateManager.MousePressStartTime.HasValue)
+                ProcessLongPress(conventions);
         }
 
         /// <summary>
@@ -833,24 +831,13 @@ namespace Shortpad
                 if (LegacyTriggerPolicy.LongPress(duration.TotalMilliseconds, conventions.LongPressThreshold))
                 {
                     HideOrShowMainWindow();
+                    _mouseTimerDecision = MouseDownDecision.None;
                     AppStateManager.MousePressStartTime = null; // 清空防止重复触发
                     AppStateManager.PressTimer.Stop();
                     return;
                 }
             }
 
-            // 检查键盘长按
-            if (AppStateManager.KeyPressStartTime.HasValue)
-            {
-                TimeSpan duration = DateTime.Now - AppStateManager.KeyPressStartTime.Value;
-                if (LegacyTriggerPolicy.LongPress(duration.TotalMilliseconds, conventions.LongPressThreshold))
-                {
-                    HideOrShowMainWindow();
-                    AppStateManager.KeyPressStartTime = null; // 清空防止重复触发
-                    AppStateManager.PressTimer.Stop();
-                    return;
-                }
-            }
         }
 
         /// <summary>
@@ -870,6 +857,9 @@ namespace Shortpad
             if (LegacyTriggerPolicy.MouseMoved(distance, conventions.MouseMovePixels)) // 如果移动距离大于设置像素值
             {
                 HideOrShowMainWindow();
+                _mouseTimerDecision = MouseDownDecision.None;
+                AppStateManager.MousePressStartTime = null;
+                AppStateManager.PressTimer.Stop();
             }
         }
 
@@ -907,16 +897,22 @@ namespace Shortpad
         /// </summary>
         private void ProcessMouseButtonPress(MouseButton button, OpenMainWindow conditions)
         {
-            switch (LegacyTriggerPolicy.MouseDown(ToTriggerButton(button), TriggerOptions(conditions)))
+            AppStateManager.PressTimer.Stop();
+            _mouseTimerDecision = LegacyTriggerPolicy.MouseDown(ToTriggerButton(button), TriggerOptions(conditions));
+            _mouseLongPressEnabled = LegacyTriggerPolicy.MouseLongPressEnabled(ToTriggerButton(button), TriggerOptions(conditions));
+            switch (_mouseTimerDecision)
             {
                 case MouseDownDecision.PrepareWithMoveTimer:
                     RecordMousePosition();
-                    _ = PrepareMainWindowAsync(startTimer: true);
+                    AppStateManager.PressTimer.Start();
+                    _ = PrepareMainWindowAsync();
                     break;
                 case MouseDownDecision.PrepareWithTimer:
-                    _ = PrepareMainWindowAsync(startTimer: true);
+                    AppStateManager.PressTimer.Start();
+                    _ = PrepareMainWindowAsync();
                     break;
                 case MouseDownDecision.Prepare:
+                    if (_mouseLongPressEnabled) AppStateManager.PressTimer.Start();
                     _ = PrepareMainWindowAsync();
                     break;
             }
@@ -1036,19 +1032,12 @@ namespace Shortpad
 
         /// <summary>
         /// 准备主窗口：决定场景类型、定位、兜底创建实例。不显示
-        /// startTimer=true 时启动长按计时器（用于长按/移动打开场景）
         /// 可在任意线程调用，返回时已回到 UI 线程。
         /// </summary>
-        private async Task<MainWindow?> PrepareMainWindowAsync(bool startTimer = false, int? forceCondition = null, bool manual = false)
+        private async Task<MainWindow?> PrepareMainWindowAsync(int? forceCondition = null, bool manual = false)
         {
             long generation = CurrentInputGeneration;
             if (!manual && !IsInputCurrent(generation)) return null;
-            if (startTimer)
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    if (IsInputCurrent(generation)) AppStateManager.PressTimer.Start();
-                });
-
             string windowType = await Task.Run(() => DetermineWindowType() ?? DEFAULT_STYLE)
                 .ConfigureAwait(false);
 
@@ -1152,6 +1141,8 @@ namespace Shortpad
         /// </summary>
         private void ResetInteractionState()
         {
+            _mouseTimerDecision = MouseDownDecision.None;
+            _mouseLongPressEnabled = false;
             AppStateManager.KeyPressStartTime = null;
             AppStateManager.MousePressStartTime = null;
             AppStateManager.PressTimer?.Stop();

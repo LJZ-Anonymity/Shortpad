@@ -7,6 +7,17 @@ namespace Shortpad.Tests;
 public sealed class InputRoutingTests
 {
     [Fact]
+    public void LongPressAndMove_AreScopedToThePressedButton()
+    {
+        var options = new LegacyTriggerOptions(false, true, false, true, false, false, false, false, false);
+        Assert.True(LegacyTriggerPolicy.MouseLongPressEnabled(TriggerMouseButton.Middle, options));
+        Assert.False(LegacyTriggerPolicy.MouseLongPressEnabled(TriggerMouseButton.Right, options));
+        Assert.Equal(MouseDownDecision.PrepareWithMoveTimer, LegacyTriggerPolicy.MouseDown(TriggerMouseButton.Right, options));
+        options = options with { RightLong = true };
+        Assert.True(LegacyTriggerPolicy.MouseLongPressEnabled(TriggerMouseButton.Right, options));
+    }
+
+    [Fact]
     public void WindowContext_IsDeniedUntilPublished_AndInvalidationClearsIdentity()
     {
         var store = new WindowContextSnapshotStore();

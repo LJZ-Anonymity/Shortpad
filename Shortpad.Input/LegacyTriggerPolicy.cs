@@ -32,6 +32,9 @@ namespace Shortpad.Input
         internal static bool MouseRelease(TriggerMouseButton button, LegacyTriggerOptions o, double elapsedMs, double thresholdMs) =>
             elapsedMs <= thresholdMs && IsOutsideTrigger(button, o);
 
+        internal static bool MouseLongPressEnabled(TriggerMouseButton button, LegacyTriggerOptions o) =>
+            button == TriggerMouseButton.Right && o.RightLong || button == TriggerMouseButton.Middle && o.MiddleLong;
+
         internal static bool PrepareOnCtrl(bool isCtrl, bool windowHidden, LegacyTriggerOptions o) =>
             isCtrl && windowHidden && (o.CtrlMiddle || o.CtrlRight || o.Ctrl);
 
