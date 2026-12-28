@@ -239,10 +239,12 @@ public partial class RadialSettingsControl : UserControl
         UpdateInlineSlotInfo();
     }
 
-    internal void SetInlinePreviewHeight(double availableHeight)
+    internal void SetInlinePreviewSize(double availableWidth, double availableHeight)
     {
-        if (!inlineScene || !double.IsFinite(availableHeight) || availableHeight <= 0) return;
-        PreviewViewbox.MaxHeight = Math.Clamp(availableHeight - 90, 280, 720);
+        if (!inlineScene || !double.IsFinite(availableWidth) || !double.IsFinite(availableHeight) ||
+            availableWidth <= 0 || availableHeight <= 0) return;
+        double size = Math.Max(1, Math.Min(availableWidth - 36, availableHeight - 120));
+        PreviewViewbox.MaxWidth = PreviewViewbox.MaxHeight = size;
     }
 
     private void UpdateInlineSlotInfo()

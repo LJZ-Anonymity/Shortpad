@@ -34,6 +34,8 @@ namespace Shortpad.Windows.MainWindows
         private string type; // 场景类型
 
         private RadialSettingsControl? inlineRadial;
+        private bool radialExpanded, narrowLayout;
+        private double actionColumnWidth = 320;
 
         private void InitializeInlineRadial()
         {
@@ -41,12 +43,39 @@ namespace Shortpad.Windows.MainWindows
             inlineRadial = new RadialSettingsControl();
             inlineRadial.EditScene(type);
             InlineRadialHost.Content = inlineRadial;
-            inlineRadial.SetInlinePreviewHeight(RadialEditorPanel.ActualHeight);
+            inlineRadial.SetInlinePreviewSize(RadialEditorPanel.ActualWidth, RadialEditorPanel.ActualHeight);
         }
 
         private void RadialEditorPanel_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            inlineRadial?.SetInlinePreviewHeight(e.NewSize.Height);
+            inlineRadial?.SetInlinePreviewSize(e.NewSize.Width, e.NewSize.Height);
+        }
+
+        private void ExpandRadialClick(object sender, RoutedEventArgs e)
+        {
+            if (!radialExpanded && ActionAreaColumn.Width.IsAbsolute && ActionAreaColumn.Width.Value > 0)
+                actionColumnWidth = ActionAreaColumn.Width.Value;
+            radialExpanded = !radialExpanded;
+            UpdateResponsiveLayout();
+        }
+
+        private void RadialSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            if (ActionAreaColumn.ActualWidth > 0) actionColumnWidth = ActionAreaColumn.ActualWidth;
+        }
+
+        private void UpdateResponsiveLayout()
+        {
+            if (ActionAreaColumn == null || ActualWidth <= 0) return;
+            narrowLayout = ActualWidth < 1050;
+            ActionAreaColumn.Width = radialExpanded ? new GridLength(0) : new GridLength(actionColumnWidth);
+            RadialSplitterColumn.Width = new GridLength(radialExpanded || narrowLayout ? 0 : 8);
+            RadialAreaColumn.Width = narrowLayout && !radialExpanded ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            ActionAreaPanel.Visibility = radialExpanded ? Visibility.Collapsed : Visibility.Visible;
+            RadialEditorPanel.Visibility = narrowLayout && !radialExpanded ? Visibility.Collapsed : Visibility.Visible;
+            RadialSplitter.Visibility = radialExpanded || narrowLayout ? Visibility.Collapsed : Visibility.Visible;
+            ShowRadialButton.Visibility = narrowLayout ? Visibility.Visible : Visibility.Collapsed;
+            ExpandRadialButton.Content = radialExpanded ? "显示动作页" : "扩大轮盘";
         }
         private System.Windows.Threading.DispatcherTimer? _dragScrollTimer;
         private double _dragViewportX;
@@ -239,6 +268,7 @@ namespace Shortpad.Windows.MainWindows
         {
             InitAppearanceBrushes(); // 加载 Appearance 颜色
             InitializeComponent(); // 初始化窗口
+            SizeChanged += (_, _) => UpdateResponsiveLayout();
             ScrollViewer.AddHandler(DragDrop.PreviewDragOverEvent, new DragEventHandler(DragScrollOver), true);
             ScrollViewer.AddHandler(DragDrop.PreviewDragLeaveEvent, new DragEventHandler((_, _) => StopDragScroll()), true);
             AddHandler(DragDrop.PreviewDropEvent, new DragEventHandler((_, _) => StopDragScroll()), true);
@@ -563,7 +593,6 @@ namespace Shortpad.Windows.MainWindows
         private void LoadCanvas(string style)
         {
             MainListView.Items.Clear(); // 清空总列表视图
-            UpdateActionAreaHeight(style);
             if (!db2.TableExists(style)) return; // 如果不存在按钮数据表，则返回
             var actionPageData = db3.GetSceneData(style); // 获取动作页数据
             var dataById = ReadButtonSnapshot(style);
@@ -572,9 +601,6 @@ namespace Shortpad.Windows.MainWindows
                 MainListView.Items.Add(GenerateCanvas(i, style, dataById)); // 生成动作页
             }
         }
-
-        private void UpdateActionAreaHeight(string scene) =>
-            ActionAreaRow.Height = new GridLength(scene != "_global" && db2.TableExists(scene) ? 336 : 271);
 
         // One database read per refresh, including empty slots and all pages.
         private Dictionary<int, ButtonData> ReadButtonSnapshot(string table) =>
@@ -826,7 +852,6 @@ namespace Shortpad.Windows.MainWindows
             }
 
             MainListView.Items.Add(GenerateCanvas(canvasCount, type));
-            UpdateActionAreaHeight(type);
 
             NotifySceneListChanged(type);
         }

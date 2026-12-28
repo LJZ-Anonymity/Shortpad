@@ -115,11 +115,12 @@
                ToolTip="将窗口最大化可以方便排序动作页。双击此处可切换按钮背景。"/>
 
         <Grid Margin="239,31,11,10">
-            <Grid.RowDefinitions>
-                <RowDefinition x:Name="ActionAreaRow" Height="330"/>
-                <RowDefinition Height="*" MinHeight="120"/>
-            </Grid.RowDefinitions>
-            <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ActionAreaColumn" Width="320" MinWidth="0"/>
+                <ColumnDefinition x:Name="RadialSplitterColumn" Width="8"/>
+                <ColumnDefinition x:Name="RadialAreaColumn" Width="*" MinWidth="0"/>
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="ActionAreaPanel" Grid.Column="0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="14"/>
@@ -161,10 +162,15 @@
             </StackPanel>
         </Button>
         <CheckBox x:Name="AutoReturnToFirstPageCheckBox" Content="自动返回第一页" Margin="4,6,0,0" VerticalAlignment="Center" ToolTip="在后面的页执行完动作后是否自动返回到第一页" HorizontalAlignment="Left" Click="AutoReturnToFirstPageCheckBox_Click"/>
+        <Button x:Name="ShowRadialButton" Content="查看轮盘" Style="{StaticResource WhiteButton}" Margin="4,6,0,0" Click="ExpandRadialClick" Visibility="Collapsed"/>
                 </WrapPanel>
             </Grid>
-        <Grid x:Name="RadialEditorPanel" Grid.Row="1" Margin="0,8,0,0" SizeChanged="RadialEditorPanel_SizeChanged">
-            <ContentControl x:Name="InlineRadialHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <GridSplitter x:Name="RadialSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="{DynamicResource BorderBrush}" ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" ShowsPreview="True" DragCompleted="RadialSplitter_DragCompleted"/>
+        <Grid x:Name="RadialEditorPanel" Grid.Column="2" Margin="6,0,0,0" SizeChanged="RadialEditorPanel_SizeChanged">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Button x:Name="ExpandRadialButton" Content="扩大轮盘" HorizontalAlignment="Right" Margin="0,0,0,4" Style="{StaticResource WhiteButton}" Click="ExpandRadialClick"/>
+            <ContentControl x:Name="InlineRadialHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         </Grid>
         </Grid>
         <Popup x:Name="EditActionPagePopup" PopupAnimation="Fade" Height="137" Width="180" AllowsTransparency="True" StaysOpen="False">
