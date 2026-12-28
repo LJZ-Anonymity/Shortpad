@@ -10,6 +10,7 @@ using Shortpad.Database.Core;
 using Shortpad.Managers;
 using Shortpad.Plugins;
 using Shortpad.Models;
+using Shortpad.Helpers.Common;
 using System.Windows;
 using System.IO;
 using System;
@@ -50,6 +51,7 @@ namespace Shortpad.Managers
         /// </summary>
         public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
         {
+            ActivityLog.ActionTriggered(data);
             try
             {
                 switch (data.ActionType)
@@ -71,26 +73,37 @@ namespace Shortpad.Managers
                         await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenUri));
                         break;
                     case ActionType.LoadPlugin:
-                        await LoadPluginAsync(data, target: originalWindow, captureTarget: originalWindow is null);
+                        if (!await LoadPluginAsync(data, target: originalWindow, captureTarget: originalWindow is null))
+                            ActivityLog.ActionFailed(data.ActionType, "插件启动未成功");
                         break;
                     case ActionType.OpenActionPage:
                         OpenActionPage(data);
                         break;
                     case ActionType.ExecuteCommand:
                         try { await CommandActionRunner.RunAsync(data); }
-                        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { ShowToast("已取消管理员运行。", ToastType.Common); }
-                        catch (Exception ex) { ShowToast("命令启动失败：" + ex.Message, ToastType.Error); }
+                        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { AppLog.Info("用户取消管理员运行"); ShowToast("已取消管理员运行。", ToastType.Common); }
+                        catch (Exception ex) { ActivityLog.ActionFailed(data.ActionType, ex.GetType().Name); ShowToast("命令启动失败：" + ex.Message, ToastType.Error); }
                         break;
                     case ActionType.TextSnippet:
-                        if (!await TextSnippetAction.RunAsync(data, originalWindow)) ShowToast("无法向当前窗口粘贴文本。", ToastType.Warning);
+                        if (!await TextSnippetAction.RunAsync(data, originalWindow))
+                        {
+                            ActivityLog.ActionFailed(data.ActionType, "文本操作未成功");
+                            ShowToast("无法向当前窗口粘贴文本。", ToastType.Warning);
+                        }
                         break;
                     case ActionType.ActionSequence:
                         await RunSequenceAsync(data, originalWindow);
                         break;
                     default:
+                        ActivityLog.ActionFailed(data.ActionType, "未知类型");
                         ShowToast($"未知的动作类型：{data.ActionType}", ToastType.Error);
                         break;
                 }
+            }
+            catch (Exception ex)
+            {
+                ActivityLog.ActionFailed(data.ActionType, ex.GetType().Name);
+                throw;
             }
             finally
             {
@@ -102,7 +115,7 @@ namespace Shortpad.Managers
                         var db = new ButtonDatabase();
                         db.IncreaseActionUsedTimes(data.ButtonID, tableName);
                     }
-                    catch { } // 忽略数据库操作异常，避免影响主流程
+                    catch (Exception ex) { AppLog.Warn("更新动作使用次数失败：" + ex.GetType().Name); }
                 });
             }
         }
@@ -137,6 +150,25 @@ namespace Shortpad.Managers
         }
 
         private async Task<bool> ExecuteSequenceChildAsync(SequenceAction child, CancellationToken token,
+            ForegroundWindowIdentity? originalWindow)
+        {
+            token.ThrowIfCancellationRequested();
+            ActivityLog.ActionTriggered(child.Data);
+            try
+            {
+                bool result = await ExecuteSequenceChildCoreAsync(child, token, originalWindow);
+                if (!result) ActivityLog.ActionFailed(child.Data.ActionType, "组合子动作未成功");
+                return result;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                ActivityLog.ActionFailed(child.Data.ActionType, ex.GetType().Name);
+                throw;
+            }
+        }
+
+        private async Task<bool> ExecuteSequenceChildCoreAsync(SequenceAction child, CancellationToken token,
             ForegroundWindowIdentity? originalWindow)
         {
             token.ThrowIfCancellationRequested();
@@ -182,6 +214,13 @@ namespace Shortpad.Managers
             var result = await _launcher.LaunchAsync(req);
             if (!result.Success)
             {
+                ActivityLog.ActionFailed(req.Kind switch
+                {
+                    LaunchKind.OpenFile => ActionType.OpenFile,
+                    LaunchKind.OpenWebsite => ActionType.OpenWebsite,
+                    LaunchKind.OpenUwpApp => ActionType.OpenUwpApp,
+                    _ => ActionType.OpenUri
+                }, "启动请求失败");
                 ShowToast($"打开失败：{result.ErrorMessage}", ToastType.Error);
             }
         }

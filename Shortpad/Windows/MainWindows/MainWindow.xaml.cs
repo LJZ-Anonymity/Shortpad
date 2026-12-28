@@ -571,6 +571,7 @@ namespace Shortpad.Windows.MainWindows
         public void ShowWindowSilently()
         {
             if (_isShutdown) return;
+            bool opening = _isSilentlyHidden || !IsVisible;
             bool firstShow = !IsVisible;
             if (firstShow)
             {
@@ -585,6 +586,7 @@ namespace Shortpad.Windows.MainWindows
 
             Opacity = 1;
             IsHitTestVisible = true;
+            if (opening) Shortpad.Helpers.Common.ActivityLog.WindowShown(nameof(MainWindow));
         }
 
         private static void SetButtonAnimationPlaying(Button button, bool playing)

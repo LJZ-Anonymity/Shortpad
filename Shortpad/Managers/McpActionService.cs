@@ -106,6 +106,7 @@ namespace Shortpad.Managers
                     var latest = ReadSnapshot(info.ButtonId, info.TableName);
                     return latest is not null && latest.Allowed && latest.Fingerprint == expected.Fingerprint;
                 }
+                Shortpad.Helpers.Common.ActivityLog.ActionTriggered(data);
                 bool ok = _verifiedDispatch is not null
                     ? await _verifiedDispatch(plugin, Authorized)
                     : await Task.Run(() => ActionManager.SharedModuleLoader.LoadVerifiedModule(plugin.Path, plugin.Hash, plugin.Id, Authorized), ct);

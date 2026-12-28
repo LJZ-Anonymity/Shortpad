@@ -136,6 +136,7 @@ namespace Shortpad
             }
 
             AppLog.Init();
+            Shortpad.Helpers.Common.ActivityLog.RegisterWindows();
             AppLog.Info($"程序启动，版本 {VersionHelper.CurrentVersion}");
 
             // UI 线程上的未处理异常默认会直接结束进程且不留痕迹，这里记录后再交回系统处理
