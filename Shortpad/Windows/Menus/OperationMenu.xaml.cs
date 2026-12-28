@@ -853,12 +853,12 @@ namespace Shortpad.Windows.Menus
             ]);
             _submenus.Register(OtherFunction,
             [
-                new("导出动作", Shortpad.UI.Media.LucideIcons.File, ExportAction_Click),
+                new("导出动作", Shortpad.UI.Media.LucideIcons.FileOutput, ExportAction_Click),
                 new("查看信息", Shortpad.UI.Media.LucideIcons.Info, CheckImformation_Click),
                 new("复制", Shortpad.UI.Media.LucideIcons.Files, null,
                 [
-                    new("动作ID", Shortpad.UI.Media.LucideIcons.File, CopyActionID_Click),
-                    new("动作名称", Shortpad.UI.Media.LucideIcons.File, CopyActionName_Click)
+                    new("动作ID", Shortpad.UI.Media.LucideIcons.Fingerprint, CopyActionID_Click),
+                    new("动作名称", Shortpad.UI.Media.LucideIcons.Type, CopyActionName_Click)
                 ], ShowChildrenIndicator: false)
             ]);
         }

@@ -537,7 +537,7 @@ namespace Shortpad.Windows.AddWindows
                     SetDefaultVectorImage(LucideIcons.ClipboardList);
                     break;
                 case 6:
-                    SetDefaultVectorImage(LucideIcons.Files);
+                    SetDefaultVectorImage(LucideIcons.Workflow);
                     break;
                 default:
                     SetButtonImage(DEFAULT_IMAGE_PATH);

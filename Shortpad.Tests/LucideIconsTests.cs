@@ -24,7 +24,7 @@ public sealed class LucideIconsTests
                 .Where(property => property.PropertyType == typeof(DrawingImage))
                 .ToList();
 
-            Assert.Equal(51, properties.Count);
+            Assert.Equal(57, properties.Count);
             foreach (var property in properties)
             {
                 var vector = Assert.IsType<DrawingImage>(property.GetValue(null));
@@ -100,7 +100,7 @@ public sealed class LucideIconsTests
     {
         WpfTestHost.Run(() =>
         {
-            foreach (var source in new[] { LucideIcons.FilePlay, LucideIcons.Link, LucideIcons.Puzzle, LucideIcons.SquareTerminal })
+            foreach (var source in new[] { LucideIcons.FilePlay, LucideIcons.Link, LucideIcons.Puzzle, LucideIcons.SquareTerminal, LucideIcons.Files, LucideIcons.Workflow })
             {
                 Assert.True(IsLucideIconConverter.IsBuiltIn(source));
                 Assert.True((bool)new IsLucideIconConverter().Convert(source, typeof(bool), null!, System.Globalization.CultureInfo.InvariantCulture));

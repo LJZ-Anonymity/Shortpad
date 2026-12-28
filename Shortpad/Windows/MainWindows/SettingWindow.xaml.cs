@@ -354,10 +354,10 @@ namespace Shortpad.Windows.MainWindows
                 new(SettingsPageId.Radial, "基础设置", "轮盘菜单", "八方向 触发 动作 场景", LucideIcons.Radar, GetRadialPage),
                 new(SettingsPageId.FunctionShortcuts, "基础设置", "功能快捷键", "全局 快捷键", LucideIcons.Keyboard, () => new FunctionShortcutKeysControl(this), Hidden: true),
                 new(SettingsPageId.Blacklist, "基础设置", "黑名单", "禁用 应用 全屏 白名单", LucideIcons.Ban, () => new BlacklistControl(this)),
-                new(SettingsPageId.Appearance, "基础设置", "外观", "主题 颜色 字体 背景 圆角", LucideIcons.Shirt, () => new AppearanceControl(this)),
+                new(SettingsPageId.Appearance, "基础设置", "外观", "主题 颜色 字体 背景 圆角", LucideIcons.Palette, () => new AppearanceControl(this)),
                 new(SettingsPageId.Mcp, "插件与集成", "MCP", "AI Codex Claude Cursor 连接 权限", LucideIcons.Link, () => new McpControl(), false),
                 new(SettingsPageId.Plugins, "插件与集成", "插件管理", "插件 工具 扩展", LucideIcons.Puzzle, () => new PluginManagementControl()),
-                new(SettingsPageId.Logs, "关于", "日志", "运行 诊断 错误 警告 记录", LucideIcons.File, () => new LogControl(), false),
+                new(SettingsPageId.Logs, "关于", "日志", "运行 诊断 错误 警告 记录", LucideIcons.ScrollText, () => new LogControl(), false),
                 new(SettingsPageId.About, "关于", "关于 Shortpad", "版本 隐私 许可 备份 数据", LucideIcons.Info, () => new AboutShortpadControl(this), false)
             };
             _pageView = new ListCollectionView(_pages);

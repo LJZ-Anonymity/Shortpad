@@ -13,6 +13,34 @@ namespace Shortpad.UI.Media;
 /// </summary>
 public static class LucideIcons
 {
+    // Lucide icons (ISC); see THIRD_PARTY_LICENSES.md.
+    public static DrawingImage Palette { get; } = Create(
+        Geometry.Parse("M12 22a10 10 0 1 1 10-10c0 2.8-2.2 5-5 5h-1.8a2 2 0 0 0-1.6 3.2A1.2 1.2 0 0 1 12 22z"),
+        new EllipseGeometry(new Point(7.5, 10.5), 0.5, 0.5),
+        new EllipseGeometry(new Point(10, 7), 0.5, 0.5),
+        new EllipseGeometry(new Point(15, 7), 0.5, 0.5),
+        new EllipseGeometry(new Point(17.5, 10.5), 0.5, 0.5));
+
+    public static DrawingImage ScrollText { get; } = Create(
+        Geometry.Parse("M8 3h11a3 3 0 0 1 3 3v2h-5V6a3 3 0 0 0-6 0v12a3 3 0 0 1-6 0v-2H2v2a3 3 0 0 0 3 3h12"),
+        Geometry.Parse("M14 8h1 M14 12h4 M14 16h4"));
+
+    public static DrawingImage FileOutput { get; } = Create(
+        Geometry.Parse("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6"),
+        Geometry.Parse("M8 15h8 M13 12l3 3-3 3"));
+
+    public static DrawingImage Fingerprint { get; } = Create(
+        Geometry.Parse("M2 12a10 10 0 0 1 20 0 M5 16c1-2 1-3 1-4a6 6 0 0 1 12 0c0 4-1 7-2 9"),
+        Geometry.Parse("M8 20c3-4 3-6 3-8a1 1 0 0 1 2 0c0 4-1 7-3 10 M20 15c0 3-1 5-2 7"));
+
+    public static DrawingImage Type { get; } = Create(
+        Geometry.Parse("M4 7V4h16v3 M9 20h6 M12 4v16"));
+
+    public static DrawingImage Workflow { get; } = Create(
+        new RectangleGeometry(new Rect(3, 3, 7, 6), 1, 1),
+        new RectangleGeometry(new Rect(14, 15, 7, 6), 1, 1),
+        Geometry.Parse("M6.5 9v5a4 4 0 0 0 4 4H14 M17.5 15v-5a4 4 0 0 0-4-4H10"));
+
     // Preserve the SVG's 24 x 24 viewBox, 2-unit rounded stroke and transparent fill.
     // The opaque black stroke also serves as the mask used by IconImage.
     public static DrawingImage Plus { get; } = Create(

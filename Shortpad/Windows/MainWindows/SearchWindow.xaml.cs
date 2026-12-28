@@ -9,6 +9,7 @@ using Shortpad.Services.Search;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
 using Shortpad.UI.Converters;
+using Shortpad.UI.Media;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using System.ComponentModel;
@@ -454,11 +455,12 @@ namespace Shortpad.Windows.MainWindows
             Shortpad.Models.AppInfo? appInfo = null, bool isAction = false)
         {
             Grid grid = new();
-            var image = CreateImage(data.ImagePath, icon, isAction);
+            var image = CreateImage(data.ImagePath, icon, isAction, appInfo != null);
             if (appInfo != null && image is Image bitmap)
                 bitmap.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding(nameof(Shortpad.Models.AppInfo.Icon))
                 {
-                    Source = appInfo
+                    Source = appInfo,
+                    TargetNullValue = LucideIcons.AppWindow
                 });
             grid.Children.Add(image);
             grid.Children.Add(CreateSearchResultTextBlock(data)); // 添加标题文本块
@@ -478,7 +480,7 @@ namespace Shortpad.Windows.MainWindows
         /// 创建图像
         /// </summary>
         /// <param name="imagePath"> 图像路径 </param>
-        private FrameworkElement CreateImage(string imagePath, ImageSource? icon = null, bool isAction = false)
+        private FrameworkElement CreateImage(string imagePath, ImageSource? icon = null, bool isAction = false, bool bindAppIcon = false)
         {
             ImageSource? source = icon;
             try
@@ -492,10 +494,9 @@ namespace Shortpad.Windows.MainWindows
 
             if (source == null)
             {
-                try { source = new BitmapImage(new Uri("pack://application:,,,/Resources/Images/States/app_enabled.png")); }
-                catch { }
+                source = isAction ? LucideIcons.File : LucideIcons.AppWindow;
             }
-            if (isAction && IsLucideIconConverter.IsBuiltIn(source))
+            if (!bindAppIcon && IsLucideIconConverter.IsBuiltIn(source))
             {
                 var themed = new IconImage { Source = source, Margin = new Thickness(10), Height = 32, Width = 32,
                     HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };

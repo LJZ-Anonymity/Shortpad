@@ -4,6 +4,7 @@ Shortpad 第三方组件与许可
 本文件列出主程序运行时实际引用的第三方 NuGet 组件及许可信息。
 仅用于测试、不随主程序分发的包（Microsoft.NET.Test.Sdk、xunit、xunit.runner.visualstudio）不在此列。
 图标与界面资源的第三方声明见仓库中的 THIRD_PARTY_LICENSES.md。
+Lucide 图标采用 ISC 许可，部分源自 Feather（MIT）。图标映射和许可正文见 THIRD_PARTY_LICENSES.md。
 Shortpad 应用标识使用项目内生成的几何图形。运行和暂停状态分别使用蓝色与灰色版本。
 
 第三方组件清单

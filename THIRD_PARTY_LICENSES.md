@@ -64,6 +64,17 @@
 
 ### 原生矢量图标
 
+新增界面使用的 Lucide 矢量资源如下，均由 `LucideIcons` 提供。
+
+| Lucide 图标名 | WPF 矢量资源 | 用途 |
+| :--- | :--- | :--- |
+| `palette` | `LucideIcons.Palette` | 外观设置 |
+| `scroll-text` | `LucideIcons.ScrollText` | 日志设置 |
+| `file-output` | `LucideIcons.FileOutput` | 导出动作 |
+| `fingerprint` | `LucideIcons.Fingerprint` | 复制动作 ID |
+| `type` | `LucideIcons.Type` | 复制动作名称 |
+| `workflow` | `LucideIcons.Workflow` | 组合动作 |
+
 - 上表图标来自 Lucide 官方 SVG（[lucide-icons/lucide](https://github.com/lucide-icons/lucide/tree/main/icons)），按官方路径转换为 WPF `Geometry`。
 - 订住按钮保留自绘造型，SVG 位于 `Shortpad.UI/Media/Icons`，由 `PanelPinIcons` 加载。原 PNG 保留作绘制参考，不再打包；旧路径仍可通过 `LegacyIconMap` 解析。应用状态图标和 WPF 窗口图标保留位图。
 - 保留的 Lucide 许可证与 Feather 来源 MIT 许可证如下。
