@@ -1,0 +1,80 @@
+name: Release package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check version
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          [xml]$project = Get-Content -Raw Shortpad/Shortpad.csproj
+          $version = ([string]$project.Project.PropertyGroup.FileVersion).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid FileVersion: $version" }
+          $info = Get-Content -Raw Shortpad/VersionInfo.json | ConvertFrom-Json
+          if ($info.LatestVersion -ne $version) { throw 'VersionInfo and FileVersion differ' }
+          if ($env:EVENT_NAME -eq 'push') {
+            if ($env:REF_NAME -ne "v$version") { throw 'Tag must match FileVersion' }
+            if (!(Test-Path -LiteralPath "docs/releases/$version.md" -PathType Leaf)) { throw 'Release notes missing' }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build and test
+        shell: pwsh
+        run: |
+          & msbuild Shortpad.sln /restore /m:1 /p:BuildInParallel=false /p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & dotnet test Shortpad.Tests/Shortpad.Tests.csproj --configuration Release --no-build --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish self-contained Windows x64
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'shortpad-publish'
+          & msbuild Shortpad/Shortpad.csproj /restore /t:Publish /m:1 /p:BuildInParallel=false /p:Configuration=Release /p:PublishProfile=FolderProfile "/p:PublishDir=$dir/"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify and package
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          & ./.github/scripts/package-release.ps1 -PublishDir (Join-Path $env:RUNNER_TEMP 'shortpad-publish') -OutputDir (Join-Path $env:RUNNER_TEMP 'shortpad-package') -Version $env:RELEASE_VERSION
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shortpad-${{ steps.version.outputs.version }}-win-x64
+          path: ${{ runner.temp }}/shortpad-package/*
+          if-no-files-found: error
+
+      - name: Create draft release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'shortpad-package'
+          $zip = Join-Path $dir "Shortpad-$env:RELEASE_VERSION-win-x64.zip"
+          & gh release create $env:RELEASE_TAG $zip "$zip.sha256" --draft --verify-tag --title "Shortpad $env:RELEASE_VERSION" --notes-file "docs/releases/$env:RELEASE_VERSION.md"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
