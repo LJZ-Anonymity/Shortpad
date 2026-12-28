@@ -521,6 +521,9 @@ internal static class Program
                     await ext.ActivateAsync(context).ConfigureAwait(true);
                     return new HostResult(true);
 
+                case "plugin-action":
+                    return await InvokePluginActionAsync(ext, envelope.Payload);
+
                 case "deactivate":
                     await ext.DeactivateAsync().ConfigureAwait(true);
                     return new HostResult(true);
@@ -539,6 +542,16 @@ internal static class Program
             HostLog.Write($"[命令执行异常] Type={envelope.Type}: {ex}");
             return new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
         }
+    }
+
+    private static async Task<HostResult> InvokePluginActionAsync(IPluginModule ext, JsonElement? payload)
+    {
+        if (ext is not IPluginActions actions || payload is null)
+            return new(false, "插件不支持此动作。");
+        var request = payload.Value.Deserialize<PluginActionInvocation>();
+        if (request is null)
+            return new(false, "插件动作参数无效。");
+        return await PluginActionDispatcher.InvokeAsync(actions, request) ? new(true) : new(false, "插件动作未完成。");
     }
 
     private static HostResult GetMenuItems(IPluginModule ext)
@@ -608,7 +621,10 @@ internal static class Program
                 Description: ext.Description ?? string.Empty,
                 HasContextMenu: ext.HasContextMenu,
                 Icon: ext.IconData,
-                MinHostApiVersion: ext.MinHostApiVersion);
+                MinHostApiVersion: ext.MinHostApiVersion)
+            {
+                Actions = ext is IPluginActions actions ? PluginActionDispatcher.Validate(actions.GetActions()) : null
+            };
 
             return new HostResult(true, null, null, meta);
         }

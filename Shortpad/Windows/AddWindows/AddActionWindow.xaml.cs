@@ -173,6 +173,14 @@ namespace Shortpad.Windows.AddWindows
                     ChoiceComboBox.SelectedIndex = 4;
                     ActionInfoGrid.Children.Add(new ActionPageEditor(this));
                     break;
+                case ActionType.TextSnippet:
+                    ChoiceComboBox.SelectedIndex = 5;
+                    ActionInfoGrid.Children.Add(new TextSnippetEditor(this));
+                    break;
+                case ActionType.ActionSequence:
+                    ChoiceComboBox.SelectedIndex = 6;
+                    ActionInfoGrid.Children.Add(new ActionSequenceEditor(this));
+                    break;
                 default:
                     break; // 其他情况
             }
@@ -414,6 +422,12 @@ namespace Shortpad.Windows.AddWindows
                 case 4:
                     ActionInfoGrid.Children.Add(new ActionPageEditor(this));
                     break;
+                case 5:
+                    ActionInfoGrid.Children.Add(new TextSnippetEditor(this));
+                    break;
+                case 6:
+                    ActionInfoGrid.Children.Add(new ActionSequenceEditor(this));
+                    break;
                 default:
                     {
                         var toast = new ToastManager(); // 创建 ToastManager 实例
@@ -520,6 +534,12 @@ namespace Shortpad.Windows.AddWindows
                     break;
                 case 4:
                     SetDefaultVectorImage(LucideIcons.LayoutGrid);
+                    break;
+                case 5:
+                    SetDefaultVectorImage(LucideIcons.ClipboardList);
+                    break;
+                case 6:
+                    SetDefaultVectorImage(LucideIcons.Files);
                     break;
                 default:
                     SetButtonImage(DEFAULT_IMAGE_PATH);

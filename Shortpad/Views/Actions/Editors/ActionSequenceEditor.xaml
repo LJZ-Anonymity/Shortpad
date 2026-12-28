@@ -1,0 +1,17 @@
+<UserControl x:Class="Shortpad.Views.Actions.Editors.ActionSequenceEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="OnLoaded">
+    <StackPanel Margin="0,4,8,4">
+        <TextBlock Text="选择已有动作" Margin="0,0,0,5"/>
+        <TextBox x:Name="Filter" Style="{StaticResource RoundedTextBox}" TextChanged="FilterChanged"/>
+        <ListBox x:Name="Available" DisplayMemberPath="Label" Height="115" Margin="0,5,0,0"/>
+        <Button Content="添加到组合" Style="{StaticResource WhiteButton}" Padding="10,0" HorizontalAlignment="Left" Margin="0,5,0,10" Click="AddClick"/>
+        <TextBlock Text="执行顺序" Margin="0,0,0,5"/>
+        <ListBox x:Name="Ordered" DisplayMemberPath="Label" Height="120"/>
+        <WrapPanel Margin="0,5,0,0">
+            <Button Content="删除" Style="{StaticResource WhiteButton}" Padding="10,0" Click="RemoveClick" Margin="0,0,5,0"/>
+            <Button Content="上移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="UpClick" Margin="0,0,5,0"/>
+            <Button Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick"/>
+        </WrapPanel>
+        <TextBlock Text="按顺序触发；失败即停止，再次触发组合可取消后续步骤。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0"/>
+    </StackPanel>
+</UserControl>

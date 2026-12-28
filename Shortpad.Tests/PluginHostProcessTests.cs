@@ -12,7 +12,7 @@ using System.Text.Json;
 namespace Shortpad.Tests;
 
 // The only module loaded by the protocol test. It has no external side effects.
-public sealed class FakePlugin : IPluginModule
+public sealed class FakePlugin : IPluginModule, IPluginActions
 {
     public string Id => "com.shortpad.tests.fake";
     public string Name => "Fake";
@@ -24,6 +24,8 @@ public sealed class FakePlugin : IPluginModule
     public int MinHostApiVersion => HostProtocol.Version;
     public Task ActivateAsync(IPluginHostContext context) => Task.CompletedTask;
     public Task DeactivateAsync() => Task.CompletedTask;
+    public IReadOnlyList<PluginActionDefinition> GetActions() => [new("test", "Test")];
+    public Task<bool> InvokeActionAsync(PluginActionInvocation invocation) => Task.FromResult(invocation.ActionId == "test");
 }
 
 /// <summary>
@@ -170,6 +172,9 @@ public class PluginHostProcessTests
             else
             {
                 Assert.Equal(HostProtocol.ErrorMenuUnsupported, (await Send("menu-items")).ErrorCode);
+                Assert.Equal("test", Assert.Single((await Send("metadata")).Metadata!.Actions!).Id);
+                Assert.True((await Send("plugin-action", new PluginActionInvocation("test", null, null))).Ok);
+                Assert.False((await Send("plugin-action", new PluginActionInvocation("unknown", null, null))).Ok);
             }
             Assert.True((await Send("deactivate")).Ok);
             Assert.True((await Send("shutdown")).Ok);

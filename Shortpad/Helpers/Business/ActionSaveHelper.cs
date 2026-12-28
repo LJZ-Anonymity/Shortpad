@@ -40,7 +40,7 @@ namespace Shortpad.Helpers.Business
                 Title = title,
                 Description = description,
                 ImagePath = savedIconPath,
-                Location = editor.GetActionType() == ActionType.ExecuteCommand
+                Location = editor.GetActionType() is ActionType.ExecuteCommand or ActionType.TextSnippet or ActionType.ActionSequence
                     ? editor.GetLocation() : ButtonManager.ProcessLocation(editor.GetLocation()),
                 ActionType = editor.GetActionType(),
                 Data1 = editor.GetData1(),

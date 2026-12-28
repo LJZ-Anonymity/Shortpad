@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Hosting;
 using Shortpad.Contracts.Models;
+using Shortpad.Contracts.Plugins;
 using System.Threading.Tasks;
 using System.Diagnostics;
 using Shortpad.Managers;
@@ -51,23 +52,27 @@ namespace Shortpad.Plugins
         /// 加载并激活扩展；若宿主进程已在运行且连接正常，则直接向其发送 activate 指令
         /// </summary>
         public void LoadModule(string modulePath)
+            => TryLoadModule(modulePath);
+
+        internal bool TryLoadModule(string modulePath, PluginActionInvocation? invocation = null)
         {
-            if (_isShuttingDown) return;
+            if (_isShuttingDown) return false;
 
             if (!_lifecycleGate.Wait(GateWaitTimeout))
             {
                 _toast.Show("插件正在加载或卸载，请稍后再试", ToastType.Warning);
-                return;
+                return false;
             }
 
             try
             {
-                if (_isShuttingDown) return;
-                LoadModuleCore(modulePath);
+                if (_isShuttingDown) return false;
+                return LoadModuleCore(modulePath, invocation);
             }
             catch (Exception ex)
             {
                 _toast.Show($"加载或激活模块时出错：{Brief(ex.Message, "未知错误")}", ToastType.Error);
+                return false;
             }
             finally
             {
@@ -291,19 +296,19 @@ namespace Shortpad.Plugins
         /// 调用方需已持有 _lifecycleGate。
         /// 复用校验：进程存活、连接正常、模块文件时间戳一致，三者全满足才复用。
         /// </summary>
-        private void LoadModuleCore(string modulePath)
+        private bool LoadModuleCore(string modulePath, PluginActionInvocation? invocation)
         {
             string moduleKey = NormalizeHostKey(modulePath);
             string pluginRoot = GetDefaultPluginRoot();
             if (!IsPathUnderRoot(moduleKey, pluginRoot))
             {
                 _toast.Show($"插件模块不在插件目录内（{pluginRoot}），已取消加载", ToastType.Warning);
-                return;
+                return false;
             }
             if (!PluginAvailabilityStore.Current.IsEnabled(moduleKey))
             {
                 _toast.Show("此插件已被禁用，请在插件管理中启用。", ToastType.Warning);
-                return;
+                return false;
             }
 
             PluginHostHandle? existing = GetHost(moduleKey);
@@ -316,8 +321,8 @@ namespace Shortpad.Plugins
                 {
                     try
                     {
-                        ActivateHandle(existing);
-                        return;
+                        ActivateHandle(existing, invocation);
+                        return true;
                     }
                     catch (Exception ex) when (ex is IOException or ObjectDisposedException)
                     {
@@ -328,7 +333,8 @@ namespace Shortpad.Plugins
                 DiscardHost(moduleKey, existing);
             }
 
-            StartNewHost(moduleKey, modulePath);
+            StartNewHost(moduleKey, modulePath, invocation: invocation);
+            return true;
         }
 
         /// <summary>
@@ -336,7 +342,8 @@ namespace Shortpad.Plugins
         /// moduleKey 是登记表键（完整路径），displayName 仅用于日志 / toast。
         /// 任何一步失败都会清理进程和管道，并撤销登记。
         /// </summary>
-        private void StartNewHost(string moduleKey, string modulePath, string? hash = null, string? id = null, Func<bool>? authorized = null)
+        private void StartNewHost(string moduleKey, string modulePath, string? hash = null, string? id = null, Func<bool>? authorized = null,
+            PluginActionInvocation? invocation = null)
         {
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
@@ -365,7 +372,7 @@ namespace Shortpad.Plugins
                 registered = true;
 
                 if (authorized is not null && !authorized()) throw new UnauthorizedAccessException("插件授权已撤回。");
-                ActivateHandle(handle);
+                ActivateHandle(handle, invocation);
                 handle.Ready = true;
                 NotifyPluginStateChanged();
             }
@@ -485,9 +492,10 @@ namespace Shortpad.Plugins
         /// <summary>
         /// 向宿主发送 activate 并等待响应；失败抛异常，交由调用方决定是否重建。
         /// </summary>
-        private void ActivateHandle(PluginHostHandle handle)
+        private void ActivateHandle(PluginHostHandle handle, PluginActionInvocation? invocation = null)
         {
-            var activateResult = SendCommand(handle, new HostCommand("activate"));
+            var activateResult = SendCommand(handle, invocation is null ? new HostCommand("activate") :
+                new HostCommand("plugin-action", JsonSerializer.SerializeToElement(invocation)));
             if (!activateResult.Ok)
             {
                 throw new InvalidOperationException(Brief(activateResult.Error, "激活失败"));

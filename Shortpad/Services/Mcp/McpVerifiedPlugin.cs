@@ -29,7 +29,8 @@ internal static class McpPluginVerification
 
     internal static McpVerifiedPlugin? Describe(ButtonData data)
     {
-        if (data.ActionType != ActionType.LoadPlugin || string.IsNullOrWhiteSpace(data.Location)) return null;
+        if (data.ActionType != ActionType.LoadPlugin || string.IsNullOrWhiteSpace(data.Location) ||
+            !string.IsNullOrEmpty(data.Data1) || !string.IsNullOrEmpty(data.Data2) || !string.IsNullOrEmpty(data.Data3)) return null;
         try
         {
             string root = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginFolder);

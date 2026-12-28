@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Shortpad.Contracts.Models;
+using Shortpad.Contracts.Plugins;
 using Shortpad.Managers;
 using Shortpad.Models;
 using Shortpad.Plugins;
@@ -18,6 +19,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
     private string? _selectedPath;
     private int _inspectionVersion;
     private bool _initializing = true;
+    private sealed record ActionOption(string Id, string Name, string? Hint);
 
     public LoadPluginEditor(AddActionWindow addWindow)
     {
@@ -27,8 +29,8 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
 
     public ActionType GetActionType() => ActionType.LoadPlugin;
     public string GetLocation() => _selectedPath ?? "";
-    public string GetData1() => "";
-    public string GetData2() => "";
+    public string GetData1() => (PluginActionBox.SelectedItem as ActionOption)?.Id ?? "";
+    public string GetData2() => string.IsNullOrEmpty(GetData1()) ? "" : PluginArgument.Text;
     public string GetData3() => "";
 
     private void LoadPlugin_Loaded(object sender, RoutedEventArgs e)
@@ -88,6 +90,23 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             VersionTextBlock.Text = module.Version;
             AuthorTextBlock.Text = module.Author;
             DescriptionTextBlock.Text = module.Description;
+            var options = new List<ActionOption> { new("", "激活插件", null) };
+            if (module.Actions is not null)
+                options.AddRange(module.Actions.Select(a => new ActionOption(a.Id, a.Name, a.ArgumentHint)));
+            var initial = !setDefaults ? _addWindow.InitialActionData : null;
+            string wanted = initial?.Data1 ?? "";
+            if (!string.IsNullOrEmpty(wanted) && options.All(a => a.Id != wanted))
+            {
+                _selectedPath = null;
+                ActionOptions.Visibility = Visibility.Collapsed;
+                _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, "");
+                new ToastManager().Show("原插件操作已不存在，请重新选择插件。", ToastType.Warning);
+                return;
+            }
+            PluginActionBox.ItemsSource = options;
+            PluginActionBox.SelectedItem = options.First(a => a.Id == wanted);
+            PluginArgument.Text = initial?.Data2 ?? "";
+            ActionOptions.Visibility = options.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (setDefaults)
             {
                 _addWindow.TitleTextBox.Text = module.Name;
@@ -110,6 +129,14 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             NameTextBlock.Text = VersionTextBlock.Text = AuthorTextBlock.Text = DescriptionTextBlock.Text = "未知";
             new ToastManager().Show("插件信息加载失败：" + ex.Message, ToastType.Error);
         }
+    }
+
+    private void PluginActionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var option = PluginActionBox?.SelectedItem as ActionOption;
+        bool needsArgument = !string.IsNullOrEmpty(option?.Hint);
+        if (PluginArgument != null) PluginArgument.Visibility = needsArgument ? Visibility.Visible : Visibility.Collapsed;
+        if (ArgumentHint != null) ArgumentHint.Text = option?.Hint ?? "";
     }
 
     private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)

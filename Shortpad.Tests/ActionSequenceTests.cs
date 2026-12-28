@@ -1,0 +1,62 @@
+using Shortpad.Contracts.Models;
+using Shortpad.Services.Actions;
+using Xunit;
+
+namespace Shortpad.Tests;
+
+public sealed class ActionSequenceTests
+{
+    private static string Id() => Guid.NewGuid().ToString("N");
+    private static ButtonData Sequence(string id, params string[] children) => new()
+    {
+        ActionUid = id, ActionType = ActionType.ActionSequence,
+        Location = ActionSequenceFormat.Encode(children)
+    };
+
+    [Fact]
+    public async Task RunsInOrderAndStopsAtRejectedChild()
+    {
+        var a = Id(); var b = Id(); var c = Id();
+        var seen = new List<string>();
+        var runner = new ActionSequenceRunner(id => new(new ButtonData
+            { ActionUid = id, ActionType = ActionType.LoadPlugin }, "test"),
+            (child, _) => { seen.Add(child.Data.ActionUid); return Task.FromResult(child.Data.ActionUid != b); });
+        Assert.False(await runner.RunAsync(Sequence(Id(), a, b, c), default));
+        Assert.Equal(new[] { a, b }, seen);
+    }
+
+    [Fact]
+    public async Task RejectsMissingChangedAndCyclicReferences()
+    {
+        var root = Id(); var child = Id();
+        var nested = Sequence(child, root);
+        var runner = new ActionSequenceRunner(id => id == child ? new(nested, "test") :
+            id == root ? new(Sequence(root, child), "test") : null,
+            (_, _) => throw new InvalidOperationException("No leaf should run"));
+        Assert.False(await runner.RunAsync(Sequence(root, child), default));
+        Assert.False(await runner.RunAsync(Sequence(Id(), Id()), default));
+        var changed = new ActionSequenceRunner(_ => new(new ButtonData { ActionUid = Id() }, "test"),
+            (_, _) => throw new InvalidOperationException());
+        Assert.False(await changed.RunAsync(Sequence(Id(), Id()), default));
+    }
+
+    [Fact]
+    public async Task CancellationPreventsDispatch()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var runner = new ActionSequenceRunner(_ => throw new InvalidOperationException(),
+            (_, _) => throw new InvalidOperationException());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(Sequence(Id(), Id()), source.Token));
+    }
+
+    [Fact]
+    public void FormatRejectsInvalidOrExcessiveReferences()
+    {
+        Assert.Throws<ArgumentException>(() => ActionSequenceFormat.Encode([]));
+        Assert.Throws<ArgumentException>(() => ActionSequenceFormat.Encode(["command"]));
+        Assert.Throws<ArgumentException>(() => ActionSequenceFormat.Encode(Enumerable.Repeat(Id(), 101)));
+        var ids = new[] { Id(), Id() };
+        Assert.Equal(ids, ActionSequenceFormat.Decode(ActionSequenceFormat.Encode(ids)));
+    }
+}

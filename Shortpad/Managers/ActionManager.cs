@@ -3,6 +3,8 @@ using Shortpad.Windows.MainWindows;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Services.Actions;
+using Shortpad.Contracts.Plugins;
+using Shortpad.Platform.Windows;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
@@ -35,6 +37,8 @@ namespace Shortpad.Managers
         }
 
         private readonly ModuleLoader _moduleLoader;
+        private static readonly object SequenceLock = new();
+        private static readonly Dictionary<string, CancellationTokenSource> RunningSequences = new(StringComparer.Ordinal);
 
         public void ShowToast(string message, ToastType type)
         {
@@ -77,6 +81,12 @@ namespace Shortpad.Managers
                         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { ShowToast("已取消管理员运行。", ToastType.Common); }
                         catch (Exception ex) { ShowToast("命令启动失败：" + ex.Message, ToastType.Error); }
                         break;
+                    case ActionType.TextSnippet:
+                        if (!await TextSnippetAction.RunAsync(data)) ShowToast("无法向当前窗口粘贴文本。", ToastType.Warning);
+                        break;
+                    case ActionType.ActionSequence:
+                        await RunSequenceAsync(data);
+                        break;
                     default:
                         ShowToast($"未知的动作类型：{data.ActionType}", ToastType.Error);
                         break;
@@ -94,6 +104,76 @@ namespace Shortpad.Managers
                     }
                     catch { } // 忽略数据库操作异常，避免影响主流程
                 });
+            }
+        }
+
+        private async Task RunSequenceAsync(ButtonData data)
+        {
+            if (string.IsNullOrWhiteSpace(data.ActionUid)) { ShowToast("组合动作缺少有效标识。", ToastType.Error); return; }
+            CancellationTokenSource source;
+            lock (SequenceLock)
+            {
+                if (RunningSequences.TryGetValue(data.ActionUid, out var running)) { running.Cancel(); return; }
+                RunningSequences[data.ActionUid] = source = new();
+            }
+            try
+            {
+                var target = ForegroundWindow.Capture();
+                var runner = new ActionSequenceRunner(id =>
+                {
+                    var matches = new ButtonDatabase().GetAllButtons().Where(x => x.Data.ActionUid == id).Take(2).ToArray();
+                    return matches.Length == 1 ? new(matches[0].Data, matches[0].TableName) : null;
+                }, (child, token) => ExecuteSequenceChildAsync(child, token, target));
+                ShowToast("组合动作已启动，再次触发可取消。", ToastType.Common);
+                bool ok = await Task.Run(() => runner.RunAsync(data, source.Token), source.Token);
+                if (!ok) ShowToast("组合动作已停止，请检查动作、权限或循环引用。", ToastType.Warning);
+            }
+            catch (OperationCanceledException) { ShowToast("组合动作已取消。", ToastType.Common); }
+            catch (Exception ex) { ShowToast("组合动作失败：" + ex.Message, ToastType.Error); }
+            finally
+            {
+                lock (SequenceLock) { RunningSequences.Remove(data.ActionUid); source.Dispose(); }
+            }
+        }
+
+        private async Task<bool> ExecuteSequenceChildAsync(SequenceAction child, CancellationToken token,
+            ForegroundWindowIdentity? originalWindow)
+        {
+            token.ThrowIfCancellationRequested();
+            var data = child.Data;
+            switch (data.ActionType)
+            {
+                case ActionType.OpenFile:
+                    foreach (var target in FileTargets.Decode(data.Location))
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var result = await _launcher.LaunchAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
+                        { Location = target.Path, Arguments = target.Arguments, WorkingDirectory = target.WorkingDirectory }, token);
+                        if (!result.Success) return false;
+                    }
+                    return true;
+                case ActionType.OpenWebsite:
+                case ActionType.OpenUwpApp:
+                case ActionType.OpenUri:
+                    var kind = data.ActionType == ActionType.OpenWebsite ? LaunchKind.OpenWebsite :
+                        data.ActionType == ActionType.OpenUwpApp ? LaunchKind.OpenUwpApp : LaunchKind.OpenUri;
+                    return (await _launcher.LaunchAsync(ToLaunchRequest(data, kind), token)).Success;
+                case ActionType.ExecuteCommand:
+                    await CommandActionRunner.RunAsync(data);
+                    return true;
+                case ActionType.TextSnippet:
+                    return await TextSnippetAction.RunAsync(data);
+                case ActionType.LoadPlugin:
+                    return File.Exists(data.Location) && await LoadPluginAsync(data, token, originalWindow, captureTarget: false);
+                case ActionType.OpenActionPage:
+                    if (Application.Current?.Dispatcher is not { } dispatcher) return false;
+                    return await dispatcher.InvokeAsync(() =>
+                    {
+                        if (AppStateManager.MainWindowInstance == null || !int.TryParse(data.Data2, out _)) return false;
+                        OpenActionPage(data);
+                        return true;
+                    }).Task;
+                default: return false;
             }
         }
 
@@ -125,17 +205,23 @@ namespace Shortpad.Managers
         }
 
         // 将 LoadPlugin 改为异步执行
-        private async Task LoadPluginAsync(ButtonData data)
+        private async Task<bool> LoadPluginAsync(ButtonData data, CancellationToken token = default,
+            ForegroundWindowIdentity? target = null, bool captureTarget = true)
         {
             string dllPath = data.Location;
             if (string.IsNullOrEmpty(dllPath) || !File.Exists(dllPath))
             {
                 ShowToast($"扩展文件不存在: {dllPath}", ToastType.Error);
-                return;
+                return false;
             }
-
-            // 把阻塞的 LoadModule 扔到后台线程执行
-            await Task.Run(() => _moduleLoader.LoadModule(dllPath));
+            PluginActionInvocation? invocation = null;
+            if (!string.IsNullOrWhiteSpace(data.Data1))
+            {
+                if (captureTarget) target = ForegroundWindow.Capture();
+                invocation = new(data.Data1, data.Data2, target is null ? null :
+                    new PluginWindowTarget(target.Handle, target.ProcessId, target.ProcessStartUtcTicks));
+            }
+            return await Task.Run(() => _moduleLoader.TryLoadModule(dllPath, invocation), token);
         }
 
         private void OpenActionPage(ButtonData data)

@@ -1,4 +1,6 @@
-﻿namespace Shortpad.Contracts.Hosting
+using Shortpad.Contracts.Plugins;
+
+namespace Shortpad.Contracts.Hosting
 {
     /// <summary>
     /// 扩展 manifest 的传输快照。
@@ -14,5 +16,8 @@
         bool HasContextMenu,
         byte[]? Icon,
         int MinHostApiVersion
-    );
+    )
+    {
+        public IReadOnlyList<PluginActionDefinition>? Actions { get; init; }
+    }
 }

@@ -12,7 +12,9 @@
         OpenUri = 4,
         LoadPlugin = 5,
         OpenActionPage = 6,
-        ExecuteCommand = 7
+        ExecuteCommand = 7,
+        TextSnippet = 8,
+        ActionSequence = 9
     }
 
     public static class ActionTypeNames
