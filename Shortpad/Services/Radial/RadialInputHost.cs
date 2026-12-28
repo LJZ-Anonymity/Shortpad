@@ -124,22 +124,9 @@ internal sealed class RadialInputHost : IDisposable
             refs.Add(reference);
             if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
         }
-        var cleaned = RadialLayoutResolver.RemoveInvalid(next, refs.Contains);
-        if (!ReferenceEquals(cleaned, next))
-        {
-            try { next = store.Save(cleaned, snapshot.ETag).Configuration; }
-            catch (InvalidOperationException)
-            {
-                Reload();
-                return;
-            }
-            catch (Exception ex)
-            {
-                // Continue with safe empty slots even if the cleanup cannot be saved.
-                AppLog.Error("保存轮盘失效动作清理结果失败", ex);
-                next = cleaned;
-            }
-        }
+        // A runtime reload must never erase saved bindings. A temporarily missing
+        // action is filtered by Resolve until the next reload can validate it.
+        // The editor owns persistent changes.
         lock (sync)
         {
             if (disposed || request != reloadGeneration) return;

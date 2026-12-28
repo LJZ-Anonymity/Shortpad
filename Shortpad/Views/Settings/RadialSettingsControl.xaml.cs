@@ -356,7 +356,7 @@ public partial class RadialSettingsControl : UserControl
         NotifyDraftChanged();
     }
 
-    private void SaveInlineSlots((int Index, RadialSlotMode Mode, RadialActionRef? Action)[] changes)
+    private void SaveInlineSlots((int Index, RadialSlotMode Mode, RadialActionRef? Action)[] changes, bool revealGlobal = false)
     {
         if (snapshot == null || draft == null) return;
         var store = RadialConfigurationStore.ForCurrentUser();
@@ -380,6 +380,8 @@ public partial class RadialSettingsControl : UserControl
                     slots[index] = new(mode, action);
                 }
             }
+            if (revealGlobal && editingScene == null)
+                RevealGlobalSlots(config, changes.Where(c => c.Mode == RadialSlotMode.Action).Select(c => c.Index));
             var saved = store.Save(config, latest.ETag);
             SetInlineSnapshot(saved);
             if (Application.Current is App app) app.ReloadRadial();
@@ -496,20 +498,49 @@ public partial class RadialSettingsControl : UserControl
 
     private void SwapSlots(int from, int to)
     {
-        if (previewLayout == null) return;
+        if (draft == null || previewLayout == null || from == to ||
+            from < 0 || to < 0 || from >= previewLayout.Slots.Count || to >= previewLayout.Slots.Count) return;
         var first = previewLayout.Slots[from];
         var second = previewLayout.Slots[to];
+        if (first == null || !actions.Contains(first) || second != null && !actions.Contains(second)) return;
         var changes = new[]
         {
             (from, second == null ? RadialSlotMode.Disabled : RadialSlotMode.Action, second),
             (to, first == null ? RadialSlotMode.Disabled : RadialSlotMode.Action, first)
         };
-        if (inlineScene) SaveInlineSlots(changes);
+        if (inlineScene) SaveInlineSlots(changes, revealGlobal: true);
         else
         {
-            SetSlot(changes[0].Item1, changes[0].Item2, changes[0].Item3);
-            SetSlot(changes[1].Item1, changes[1].Item2, changes[1].Item3);
+            // Apply both ends to the same draft before publishing the new preview.
+            // An inherited source must be explicitly disabled in this scene.
+            if (editingScene == null)
+            {
+                draft.Global[from] = second;
+                draft.Global[to] = first;
+                RevealGlobalSlots(draft, changes.Where(c => c.Item2 == RadialSlotMode.Action).Select(c => c.Item1));
+            }
+            else
+            {
+                if (!draft.Scenes.TryGetValue(editingScene, out var slots))
+                    draft.Scenes[editingScene] = slots = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
+                slots[from] = new(second == null ? RadialSlotMode.Disabled : RadialSlotMode.Action, second);
+                slots[to] = new(RadialSlotMode.Action, first);
+            }
+            selectedSlot = to;
+            RenderPreview();
+            NotifyDraftChanged();
         }
+    }
+
+    // A disabled common slot masks the global slot at runtime. When the user
+    // explicitly moves a global action there, let that slot inherit again.
+    // Keep explicit actions and all other scene overrides untouched.
+    private static void RevealGlobalSlots(RadialConfiguration config, IEnumerable<int> indices)
+    {
+        if (!config.Scenes.TryGetValue("common", out var common)) return;
+        foreach (int index in indices)
+            if (common[index].Mode == RadialSlotMode.Disabled)
+                common[index] = new(RadialSlotMode.Inherit);
     }
 
     private void PreviewClick(object sender, MouseButtonEventArgs e)

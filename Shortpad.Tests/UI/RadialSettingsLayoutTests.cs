@@ -4,6 +4,7 @@ using Shortpad.Windows.MainWindows;
 using Shortpad.Helpers.Platform;
 using Shortpad.Models.Settings;
 using Shortpad.Services.Radial;
+using Shortpad.Input;
 using System.Windows.Threading;
 using Shortpad.Views.Settings;
 using System.Windows.Controls;
@@ -19,6 +20,52 @@ namespace Shortpad.Tests.UI;
 [Collection(WpfCollection.Name)]
 public sealed class RadialSettingsLayoutTests
 {
+    [Theory]
+    [InlineData(0, 8, false)]
+    [InlineData(0, 16, false)]
+    [InlineData(3, 11, true)]
+    [InlineData(3, 19, true)]
+    public void SwapAcrossRings_PreservesActionAfterSaveAndReload(int from, int to, bool scene)
+    {
+        WpfTestHost.Run(() =>
+        {
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var page = new RadialSettingsControl();
+            var type = typeof(RadialSettingsControl);
+            var action = new RadialActionRef("common", 1, new string('A', 64), "测试动作");
+            var config = RadialConfiguration.Default();
+            config.Global[from] = action;
+            if (!scene)
+            {
+                var common = Enumerable.Repeat(new RadialSlot(RadialSlotMode.Inherit), RadialGeometry.SlotCount).ToArray();
+                common[to] = new(RadialSlotMode.Disabled);
+                config.Scenes["common"] = common;
+            }
+            var actions = (List<RadialActionRef>)type.GetField("actions", flags)!.GetValue(page)!;
+            actions.Add(action);
+            type.GetField("draft", flags)!.SetValue(page, config);
+            if (scene) type.GetField("editingScene", flags)!.SetValue(page, "editor");
+            type.GetMethod("RenderPreview", flags)!.Invoke(page, null);
+            type.GetMethod("SwapSlots", flags)!.Invoke(page, [from, to]);
+            var draft = (RadialConfiguration)type.GetField("draft", flags)!.GetValue(page)!;
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "shortpad-radial-swap-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new RadialConfigurationStore(System.IO.Path.Combine(dir, "radial.json"));
+                store.Save(draft, null);
+                var saved = store.Load().Configuration;
+                var resolved = RadialLayoutResolver.Resolve(saved.Revision, 1, saved.Global,
+                    scene ? saved.Scenes["editor"] : null, a => a == action,
+                    saved.Scenes.GetValueOrDefault("common"));
+                Assert.Null(resolved.Slots[from]);
+                Assert.Equal(action, resolved.Slots[to]);
+                Assert.Equal(1u << to, resolved.EnabledMask);
+                if (scene) Assert.Equal(action, saved.Global[from]);
+            }
+            finally { if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true); }
+        });
+    }
+
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
