@@ -73,7 +73,7 @@
                     <TextBlock x:Name="MessageTextBlock" TextWrapping="Wrap"/>
                 </ScrollViewer>
             </Grid>
-            <Button Grid.Row="2" Content="确定" Style="{StaticResource BlueButton}" Width="84" Height="30" HorizontalAlignment="Center" Margin="16,0,16,14" IsDefault="True" Click="Button_Click"/>
+            <Button Padding="10,0" Grid.Row="2" Content="确定" Style="{StaticResource BlueButton}" Width="Auto" Height="30" HorizontalAlignment="Center" Margin="16,0,16,14" IsDefault="True" Click="Button_Click"/>
         </Grid>
     </Border>
 </Window>
