@@ -1,13 +1,14 @@
 ﻿using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using Shortpad.Contracts.Models;
-using Shortpad.Services.Search;
-using Shortpad.Search;
 using Shortpad.Contracts.Launching;
 using Shortpad.Managers.Platform;
+using Shortpad.Contracts.Models;
+using Shortpad.UI.UserControls;
+using Shortpad.Services.Search;
 using System.Windows.Controls;
 using Shortpad.Helpers.Common;
+using Shortpad.UI.Converters;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using System.ComponentModel;
@@ -16,10 +17,9 @@ using System.Windows.Input;
 using Shortpad.Helpers.UI;
 using System.Diagnostics;
 using Shortpad.Managers;
+using Shortpad.Search;
 using Shortpad.Models;
 using System.Windows;
-using Shortpad.UI.Converters;
-using Shortpad.UI.UserControls;
 
 namespace Shortpad.Windows.MainWindows
 {
@@ -49,6 +49,8 @@ namespace Shortpad.Windows.MainWindows
         private readonly Shortpad.Platform.Windows.ForegroundWindowIdentity? _originalWindow;
         private bool _isLoaded = false;
         private bool _isClosing;
+        private readonly CancellationTokenSource _windowIconCancellation = new();
+        private readonly Dictionary<OpenWindowTarget, Task<ImageSource?>> _windowIcons = new();
         private readonly DebouncedQueryCoordinator<IReadOnlyList<SearchResult<WindowSearchTarget>>> _searchQueries = new();
         private readonly WindowsSearchService? _searchService;
         private readonly Func<ApplicationSearchTarget, Task>? _launchApplication;
@@ -395,8 +397,24 @@ namespace Shortpad.Windows.MainWindows
                 _resultButtons[result.Id] = btn;
                 _orderedResultButtons.Add(btn);
                 stackPanel.Children.Insert(position++, btn);
+                if (target.Window is { } iconTarget) _ = LoadWindowIconAsync(btn, iconTarget);
             }
             UpdateResultsScrollBar();
+        }
+
+        private async Task LoadWindowIconAsync(Button button, OpenWindowTarget target)
+        {
+            try
+            {
+                if (_windowIcons.Count >= 128) _windowIcons.Clear();
+                if (!_windowIcons.TryGetValue(target, out var task))
+                    _windowIcons[target] = task = OpenWindowIconLoader.LoadAsync(target, _windowIconCancellation.Token);
+                var icon = await task;
+                if (icon != null && !_isClosing && Equals(button.Tag, target) && button.Parent != null &&
+                    button.Content is Grid grid && grid.Children.OfType<Image>().FirstOrDefault() is { } image)
+                    image.Source = icon;
+            }
+            catch (OperationCanceledException) { }
         }
 
         private static object? ResultTag(WindowSearchTarget target) => target.Window as object ??
@@ -779,6 +797,9 @@ namespace Shortpad.Windows.MainWindows
             _isLoaded = false;
             HideHeldHelp();
             _searchQueries.Cancel();
+            _windowIconCancellation.Cancel();
+            _windowIconCancellation.Dispose();
+            _windowIcons.Clear();
             ClearSearchResultButtons(); // 解绑并清除按钮
             stackPanel.Children.Clear(); // 清除所有子元素
             targetButton = null; // 置空目标按钮

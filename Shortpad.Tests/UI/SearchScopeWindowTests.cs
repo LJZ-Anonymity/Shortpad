@@ -15,6 +15,60 @@ namespace Shortpad.Tests.UI;
 public sealed class SearchScopeWindowTests(ITestOutputHelper output)
 {
     [Fact]
+    public void WindowIcon_UsesTargetWindowAndRejectsMismatchedProcess()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var pixels = new byte[16 * 16 * 4];
+            for (int i = 0; i < pixels.Length; i += 4) { pixels[i + 2] = 255; pixels[i + 3] = 255; }
+            var icon = System.Windows.Media.Imaging.BitmapSource.Create(16, 16, 96, 96,
+                System.Windows.Media.PixelFormats.Bgra32, null, pixels, 64);
+            var window = new Window { Icon = icon, ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+            window.Show();
+            try
+            {
+                var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                var target = new OpenWindowTarget(handle, (uint)Environment.ProcessId, "test", "test");
+                var loaded = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(OpenWindowIconLoader.Load(target));
+                Assert.True(loaded.IsFrozen);
+                Assert.Null(OpenWindowIconLoader.Load(target with { ProcessId = uint.MaxValue }));
+                Assert.Null(OpenWindowIconLoader.Load(target with { Handle = 0 }));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public void CommandIcons_FollowThemeChangesOnOpenWindow()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var window = new SearchWindow((_, _) => [], null, null, null, false)
+                { ShowActivated = false, Opacity = 0, ShowInTaskbar = false };
+            window.Show();
+            try
+            {
+                var names = new[] { "RunCommandIcon", "OpenUrlIcon", "BingSearchIcon", "GoogleSearchIcon", "BilibiliSearchIcon" };
+                System.Windows.Media.Color? light = null;
+                foreach (bool dark in new[] { false, true })
+                {
+                    Shortpad.Helpers.UI.AppThemeHelper.ApplyTheme(dark);
+                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    var expected = ((System.Windows.Media.SolidColorBrush)window.FindResource("ImageBrush")).Color;
+                    foreach (string name in names)
+                    {
+                        var icon = Assert.IsType<Shortpad.UI.UserControls.IconImage>(window.FindName(name));
+                        Assert.Equal(expected, ((System.Windows.Media.SolidColorBrush)icon.Color).Color);
+                    }
+                    if (!dark) light = expected;
+                    else Assert.NotEqual(light, expected);
+                }
+            }
+            finally { window.Close(); Shortpad.Helpers.UI.AppThemeHelper.ApplyTheme(false); }
+        });
+    }
+
+    [Fact]
     public void HelpAndPicker_UseWindowKeyboardWithoutExecuting()
     {
         WpfTestHost.Run(() =>
