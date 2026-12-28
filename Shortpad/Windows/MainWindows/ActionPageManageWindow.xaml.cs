@@ -35,12 +35,11 @@ namespace Shortpad.Windows.MainWindows
 
         private RadialSettingsControl? inlineRadial;
         private bool radialExpanded, narrowLayout;
-        private double actionColumnWidth = 320;
 
         private void InitializeInlineRadial()
         {
             if (inlineRadial != null || string.IsNullOrEmpty(type)) return;
-            inlineRadial = new RadialSettingsControl();
+            inlineRadial = new RadialSettingsControl { Margin = new Thickness(0) };
             inlineRadial.EditScene(type);
             InlineRadialHost.Content = inlineRadial;
             inlineRadial.SetInlinePreviewSize(RadialEditorPanel.ActualWidth, RadialEditorPanel.ActualHeight);
@@ -53,34 +52,25 @@ namespace Shortpad.Windows.MainWindows
 
         private void ExpandRadialClick(object sender, RoutedEventArgs e)
         {
-            if (!radialExpanded && ActionAreaColumn.Width.IsAbsolute && ActionAreaColumn.Width.Value > 0)
-                actionColumnWidth = ActionAreaColumn.Width.Value;
             radialExpanded = !radialExpanded;
             UpdateResponsiveLayout();
-        }
-
-        private void RadialSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
-        {
-            if (ActionAreaColumn.ActualWidth > 0) actionColumnWidth = ActionAreaColumn.ActualWidth;
         }
 
         private void UpdateResponsiveLayout()
         {
             if (ActionAreaColumn == null || ActualWidth <= 0) return;
             narrowLayout = ActualWidth < 1050;
-            ActionAreaColumn.Width = radialExpanded ? new GridLength(0) : new GridLength(actionColumnWidth);
-            RadialSplitterColumn.Width = new GridLength(radialExpanded || narrowLayout ? 0 : 8);
+            ActionAreaColumn.MinWidth = radialExpanded ? 0 : 290;
+            ActionAreaColumn.Width = radialExpanded ? new GridLength(0) : new GridLength(290);
             RadialAreaColumn.Width = narrowLayout && !radialExpanded ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
             ActionAreaPanel.Visibility = radialExpanded ? Visibility.Collapsed : Visibility.Visible;
             RadialEditorPanel.Visibility = narrowLayout && !radialExpanded ? Visibility.Collapsed : Visibility.Visible;
-            RadialSplitter.Visibility = radialExpanded || narrowLayout ? Visibility.Collapsed : Visibility.Visible;
             ShowRadialButton.Visibility = narrowLayout ? Visibility.Visible : Visibility.Collapsed;
             ExpandRadialButton.Content = radialExpanded ? "显示动作页" : "扩大轮盘";
         }
         private System.Windows.Threading.DispatcherTimer? _dragScrollTimer;
-        private double _dragViewportX;
-        private double _dragViewportWidth;
-        private bool _syncingScrollBar;
+        private double _dragViewportY;
+        private double _dragViewportHeight;
 
         private static SolidColorBrush actionDarkModleButtonBrush; // 动作按钮暗黑模式背景色
         private static SolidColorBrush actionButtonBrush; // 动作按钮背景色
@@ -672,6 +662,8 @@ namespace Shortpad.Windows.MainWindows
             Canvas dynamicCanvas = new Canvas // 创建画布
             {
                 Style = (Style)FindResource("ActionPageCanvas"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(2, 0, 2, 8),
                 Height = style == "_global" ? 215 : 280, // 画布高度
                 Name = canvasName, // 画布名称
             }; // 创建画布
@@ -733,13 +725,6 @@ namespace Shortpad.Windows.MainWindows
         {
             EditActionPagePopup.PlacementTarget = sender as Button; // 设置弹出菜单位置
             EditActionPagePopup.IsOpen = true; // 显示弹出菜单
-        }
-
-        // 滚动条值改变事件
-        private void ScrollBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (!_syncingScrollBar && ScrollViewer != null)
-                ScrollViewer.ScrollToHorizontalOffset(e.NewValue);
         }
 
         // 鼠标移入按钮改变背景色
@@ -857,20 +842,6 @@ namespace Shortpad.Windows.MainWindows
         }
 
         // 滚动条滚动事件
-        private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
-        {
-            if (ScrollBar == null || e.OriginalSource != ScrollViewer) return;
-            _syncingScrollBar = true;
-            try
-            {
-                ScrollBar.Maximum = ScrollViewer.ScrollableWidth;
-                ScrollBar.ViewportSize = ScrollViewer.ViewportWidth;
-                ScrollBar.Value = ScrollViewer.HorizontalOffset;
-            }
-            finally { _syncingScrollBar = false; }
-            if (ScrollViewer.ScrollableWidth <= 0) StopDragScroll();
-        }
-
         // 点击按钮切换场景类型
         private void ChanceSceneButton_Click(object sender, RoutedEventArgs e)
         {
@@ -932,8 +903,8 @@ namespace Shortpad.Windows.MainWindows
 
         private void DragScrollOver(object sender, DragEventArgs e)
         {
-            // The outer presenter is the visible viewport. The list itself can be much wider.
-            if (!e.Data.GetDataPresent(typeof(ButtonData)) ||
+            // Use the visible viewport, including when dragging a page by its handle.
+            if (!(e.Data.GetDataPresent(typeof(ButtonData)) || e.Data.GetDataPresent(ButtonManager.ButtonDataFormat)) ||
                 (e.AllowedEffects & (DragDropEffects.Copy | DragDropEffects.Move)) == 0 ||
                 ScrollViewer.Template?.FindName("PART_ScrollContentPresenter", ScrollViewer) is not ScrollContentPresenter viewport)
             {
@@ -946,10 +917,10 @@ namespace Shortpad.Windows.MainWindows
                 StopDragScroll();
                 return;
             }
-            _dragViewportX = p.X;
-            _dragViewportWidth = viewport.ActualWidth;
-            if (HorizontalDragScroll.NextOffset(p.X, _dragViewportWidth, ScrollViewer.HorizontalOffset,
-                    ScrollViewer.ScrollableWidth) == ScrollViewer.HorizontalOffset)
+            _dragViewportY = p.Y;
+            _dragViewportHeight = viewport.ActualHeight;
+            if (ViewportDragScroll.NextOffset(p.Y, _dragViewportHeight, ScrollViewer.VerticalOffset,
+                    ScrollViewer.ScrollableHeight) == ScrollViewer.VerticalOffset)
             {
                 StopDragScroll();
                 return;
@@ -965,10 +936,10 @@ namespace Shortpad.Windows.MainWindows
 
         private void DragScrollTick(object? sender, EventArgs e)
         {
-            double current = ScrollViewer.HorizontalOffset;
-            double next = HorizontalDragScroll.NextOffset(_dragViewportX, _dragViewportWidth, current, ScrollViewer.ScrollableWidth);
+            double current = ScrollViewer.VerticalOffset;
+            double next = ViewportDragScroll.NextOffset(_dragViewportY, _dragViewportHeight, current, ScrollViewer.ScrollableHeight);
             if (next == current) { StopDragScroll(); return; }
-            ScrollViewer.ScrollToHorizontalOffset(next);
+            ScrollViewer.ScrollToVerticalOffset(next);
         }
 
         private void StopDragScroll() => _dragScrollTimer?.Stop();
@@ -1175,12 +1146,11 @@ namespace Shortpad.Windows.MainWindows
         // 右键显示/隐藏动作使用次数
         private void AddActionPageButton_MouseRightButtonDown(object sender, MouseButtonEventArgs e) => showUsedTimes = !showUsedTimes; // 切换显示/隐藏使用次数
 
-        // 滚动滚轮移动视图
-        private void MainListView_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        private void ActionPages_MouseWheel(object sender, MouseWheelEventArgs e)
         {
-            e.Handled = true; // 标记事件为已处理，防止默认行为
-            int delta = e.Delta < 0 ? 30 : -30; // 获取滚轮滚动方向
-            ScrollBar.Value += delta; // 调整滚动条值
+            if (ScrollViewer.ScrollableHeight <= 0) return;
+            ScrollViewer.ScrollToVerticalOffset(ScrollViewer.VerticalOffset - e.Delta / 3.0);
+            e.Handled = true;
         }
 
         // 点击勾选框更改设置

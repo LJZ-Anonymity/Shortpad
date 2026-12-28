@@ -107,6 +107,7 @@ public partial class RadialSettingsControl : UserControl
             }
         }
         SectionHeader.Visibility = Visibility.Collapsed;
+        Tabs.Padding = new Thickness(0);
         EditorFooter.Visibility = Visibility.Collapsed;
         SceneAndActionsPanel.Visibility = Visibility.Collapsed;
         ActionPickerColumn.Width = new GridLength(0);
@@ -239,12 +240,34 @@ public partial class RadialSettingsControl : UserControl
         UpdateInlineSlotInfo();
     }
 
+    private double inlineAvailableWidth, inlineAvailableHeight;
+
     internal void SetInlinePreviewSize(double availableWidth, double availableHeight)
     {
         if (!inlineScene || !double.IsFinite(availableWidth) || !double.IsFinite(availableHeight) ||
             availableWidth <= 0 || availableHeight <= 0) return;
-        double size = Math.Max(1, Math.Min(availableWidth - 36, availableHeight - 120));
-        PreviewViewbox.MaxWidth = PreviewViewbox.MaxHeight = size;
+        inlineAvailableWidth = availableWidth;
+        inlineAvailableHeight = availableHeight;
+        UpdateInlinePreviewSize();
+    }
+
+    private void SceneActionsGroup_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (inlineScene) UpdateInlinePreviewSize();
+    }
+
+    private void UpdateInlinePreviewSize()
+    {
+        if (inlineAvailableWidth <= 0 || inlineAvailableHeight <= 0) return;
+        // The header, wrapped hint, slot controls and card margins vary with DPI
+        // and available width. Measure their actual space instead of a fixed offset.
+        double chrome = SceneActionsGroup.ActualHeight - PreviewViewbox.ActualHeight
+            + SceneActionsGroup.Margin.Top + SceneActionsGroup.Margin.Bottom;
+        if (SceneActionsGroup.ActualHeight <= 0 || PreviewViewbox.ActualHeight <= 0)
+            chrome = 120;
+        double size = Math.Max(1, Math.Min(inlineAvailableWidth - 42, inlineAvailableHeight - chrome - 3));
+        if (Math.Abs(PreviewViewbox.MaxWidth - size) > 0.5)
+            PreviewViewbox.MaxWidth = PreviewViewbox.MaxHeight = size;
     }
 
     private void UpdateInlineSlotInfo()

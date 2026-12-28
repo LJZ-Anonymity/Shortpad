@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     x:Class="Shortpad.Views.Settings.RadialSettingsControl"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Margin="10,14,0,0"
 >
     <UserControl.Resources>
         <Style x:Key="RadialListItem" TargetType="ListBoxItem">
@@ -33,7 +34,7 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="10,14,0,0">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -43,11 +44,11 @@
             <RadioButton x:Name="MenuSection" Content="轮盘菜单设置" GroupName="RadialSection" Style="{StaticResource Button3}" IsChecked="True" Click="SectionClick"/>
             <RadioButton x:Name="ActionsSection" Content="轮盘动作管理" GroupName="RadialSection" Style="{StaticResource Button3}" Click="SectionClick"/>
         </StackPanel>
-        <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="0" SelectionChanged="SectionChanged" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource SettingsTabItem}">
+        <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="0" SelectionChanged="SectionChanged" Background="Transparent" BorderThickness="0" Padding="0,8,0,0" ItemContainerStyle="{StaticResource SettingsTabItem}">
             <TabControl.Template>
                 <ControlTemplate TargetType="TabControl">
                     <Grid KeyboardNavigation.TabNavigation="Local">
-                        <ContentPresenter ContentSource="SelectedContent" Margin="0,8,0,0"/>
+                        <ContentPresenter ContentSource="SelectedContent" Margin="{TemplateBinding Padding}"/>
                     </Grid>
                 </ControlTemplate>
             </TabControl.Template>
@@ -110,7 +111,7 @@
             </TabItem>
             <TabItem Header="轮盘动作管理">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <GroupBox x:Name="SceneActionsGroup" Header="场景与动作" Style="{StaticResource SettingsCardGroup}">
+                    <GroupBox x:Name="SceneActionsGroup" Header="场景与动作" Style="{StaticResource SettingsCardGroup}" SizeChanged="SceneActionsGroup_SizeChanged">
                         <StackPanel Margin="4,0">
                             <TextBlock x:Name="SceneActionsHint" Text="将动作拖入轮盘，或选中槽位后绑定动作。场景未设置的槽位继承通用，通用继承全局。" Style="{StaticResource SettingsCaption}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                             <Grid>
