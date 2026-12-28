@@ -299,7 +299,7 @@ public sealed class ActionPasteTests
 
     private static Button FindButton(ActionPageManageWindow window, int id)
     {
-        var list = Assert.IsType<ListView>(window.FindName("MainListView"));
+        var list = Assert.IsType<ItemsControl>(window.FindName("MainListView"));
         var canvas = Assert.IsType<Canvas>(list.Items[id / 100]);
         var grid = canvas.Children.OfType<UniformGrid>().Single();
         return grid.Children.OfType<Button>().Single(button => button.Name == $"Btn{id}");

@@ -19,7 +19,8 @@ public sealed class ActionPageResponsiveLayoutTests
         {
             var window = new ActionPageManageWindow("_global")
             {
-                Width = 1200, Height = 800, Opacity = 0, ShowActivated = false, ShowInTaskbar = false
+                Width = 1200, Height = 800, MaxWidth = 2000, MaxHeight = 1200,
+                Opacity = 0, ShowActivated = false, ShowInTaskbar = false
             };
             var frame = new DispatcherFrame();
             Exception? failure = null;
@@ -34,7 +35,7 @@ public sealed class ActionPageResponsiveLayoutTests
                     var host = (ContentControl)window.FindName("InlineRadialHost");
                     var radial = Assert.IsType<RadialSettingsControl>(host.Content);
                     var preview = (Viewbox)radial.FindName("PreviewViewbox");
-                    Assert.Equal(Visibility.Visible, wheel.Visibility);
+                    Assert.True(wheel.Visibility == Visibility.Visible, $"Initial width {window.ActualWidth}, wheel {wheel.Visibility}");
                     Assert.True(preview.MaxWidth > 0 && preview.MaxWidth <= wheel.ActualWidth);
                     var border = (Border)window.FindName("MainBorder");
                     var radialCard = (GroupBox)radial.FindName("SceneActionsGroup");
@@ -75,10 +76,10 @@ public sealed class ActionPageResponsiveLayoutTests
                     Assert.InRange(Math.Abs(scroll.VerticalOffset - offset), 0, 2);
                     window.Width = 850;
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    Assert.Equal(Visibility.Collapsed, wheel.Visibility);
+                    Assert.True(wheel.Visibility == Visibility.Collapsed, $"Narrow width {window.ActualWidth}, wheel {wheel.Visibility}");
                     ((Button)window.FindName("ShowRadialButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    Assert.Equal(Visibility.Visible, wheel.Visibility);
+                    Assert.True(wheel.Visibility == Visibility.Visible, $"Expanded width {window.ActualWidth}, wheel {wheel.Visibility}");
                     Assert.Equal(Visibility.Collapsed, actions.Visibility);
                 }
                 catch (Exception ex) { failure = ex; }
@@ -86,7 +87,7 @@ public sealed class ActionPageResponsiveLayoutTests
             }
             Dispatcher.CurrentDispatcher.BeginInvoke((Action)Check);
             Dispatcher.PushFrame(frame);
-            if (failure != null) throw new Exception("Action page layout failed", failure);
+            if (failure != null) throw new Exception("Action page layout failed: " + failure.Message, failure);
         });
     }
 }

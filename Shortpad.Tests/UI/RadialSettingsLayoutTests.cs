@@ -94,6 +94,12 @@ public sealed class RadialSettingsLayoutTests
                 {
                     window.Show();
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    // Settings navigation uses the settings window's draft, which is loaded
+                    // independently of AppStateManager when the window is created.
+                    window._settingManager.openMainWindowConditions = new OpenMainWindow
+                    {
+                        OpenMainWindowByRightMouseClick_Move = true
+                    };
                     typeof(SettingWindow).GetMethod("Navigate", BindingFlags.Instance | BindingFlags.NonPublic)!
                         .Invoke(window, [SettingsPageId.Radial, false, true]);
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
