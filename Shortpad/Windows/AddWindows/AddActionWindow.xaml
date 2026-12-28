@@ -27,8 +27,8 @@
     <Grid x:Name="MainGrid" Margin="18">
         <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,18,0">
-            <StackPanel>
+        <ScrollViewer x:Name="ActionFormScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="0,0,18,0">
+            <StackPanel HorizontalAlignment="Stretch">
                 <TextBlock Text="动作类型" Margin="0,0,0,5"/>
         <ComboBox x:Name="ChoiceComboBox" SelectedIndex="0" Height="30" SelectionChanged="ChoiceComboBox_SelectionChanged" VerticalContentAlignment="Center">
             <ComboBoxItem>
@@ -74,7 +74,8 @@
                 </Grid>
             </ComboBoxItem>
         </ComboBox>
-                <Grid x:Name="ActionInfoGrid" Margin="0,12,0,0"/>
+                <TextBlock Text="动作配置" FontWeight="SemiBold" Margin="0,16,0,5"/>
+                <Grid x:Name="ActionInfoGrid"/>
             </StackPanel>
         </ScrollViewer>
         <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
@@ -138,7 +139,7 @@
             </StackPanel>
         </Border>
         <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button x:Name="SaveButton" Style="{StaticResource BlueButton}" Content="保存" Width="Auto" Padding="16,0" Height="30" Click="SaveAction" IsEnabled="False" Margin="0,0,8,0"/>
                 <Button Style="{StaticResource WhiteButton}" Content="取消" Width="Auto" Padding="16,0" Height="30" Click="CloseAddWindow"/>
             </StackPanel>

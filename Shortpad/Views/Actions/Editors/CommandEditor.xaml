@@ -8,7 +8,7 @@
     
     Loaded="OnLoaded"
 >
-    <StackPanel Margin="0,4,8,4"><TextBlock Text="命令" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputWidth="232" ButtonText="选择..." MaxInputHeight="130" InputScrollBar="Auto" InputTextChanged="CommandChanged" MenuHeight="35">
+    <StackPanel><TextBlock Text="命令" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" ButtonText="选择..." MaxInputHeight="130" InputScrollBar="Auto" InputTextChanged="CommandChanged" MenuHeight="35">
                 <local:ActionTargetInput.MenuContent>
                     <Border Background="{DynamicResource PopupSurfaceBrush}" CornerRadius="3" Margin="3">
                         <Button Style="{StaticResource MenuButton}" Click="PasteCommand">

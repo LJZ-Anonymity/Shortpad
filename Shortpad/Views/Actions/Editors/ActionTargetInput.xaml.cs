@@ -15,11 +15,6 @@ public partial class ActionTargetInput : UserControl
     public string Text { get => InputBox.Text; set => InputBox.Text = value; }
     public string? Hint { get => HintLabel.Content as string; set { HintLabel.Content = value; UpdateHint(); } }
     public string ButtonText { get => (string)SelectButton.Content; set => SelectButton.Content = value; }
-    public double InputWidth
-    {
-        get => InputBox.Width;
-        set { InputBox.Width = value; SelectButton.Margin = new Thickness(value, 0, 0, 0); }
-    }
     public double MaxInputHeight { get => InputBox.MaxHeight; set => InputBox.MaxHeight = value; }
     public ScrollBarVisibility InputScrollBar { get => InputBox.VerticalScrollBarVisibility; set => InputBox.VerticalScrollBarVisibility = value; }
     public double MenuHeight { get => MenuPopup.Height; set => MenuPopup.Height = value; }

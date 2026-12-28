@@ -31,7 +31,9 @@
             <Label Content="其他和当前程序使用相同配置的程序。多个exe文件请使用半角分号分隔。" HorizontalAlignment="Left" Margin="124,26,0,0" VerticalAlignment="Top"/>
             <Label Content="仅当未对这些软件单独创建设置时有效。" HorizontalAlignment="Left" Margin="125,40,0,0" VerticalAlignment="Top"/>
         </Grid>
-        <Button Padding="10,0" x:Name="SaveButton" Style="{StaticResource BlueButton}" Content="保存(S)" HorizontalAlignment="Left" Margin="245,207,0,0" VerticalAlignment="Top" Width="Auto" Click="SaveButton_Click" Height="30"/>
-        <Button Padding="10,0" x:Name="CancelButton" Style="{StaticResource WhiteButton}" Content="取消" Margin="345,207,0,0" VerticalAlignment="Top" Width="Auto" Click="CancelButton_Click" HorizontalAlignment="Left" Height="30"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,207,0,0">
+            <Button Padding="10,0" x:Name="SaveButton" Style="{StaticResource BlueButton}" Content="保存(S)" Width="Auto" Click="SaveButton_Click" Height="30"/>
+            <Button Margin="8,0,0,0" Padding="10,0" x:Name="CancelButton" Style="{StaticResource WhiteButton}" Content="取消" Width="Auto" Click="CancelButton_Click" Height="30"/>
+        </StackPanel>
     </Grid>
 </Window>

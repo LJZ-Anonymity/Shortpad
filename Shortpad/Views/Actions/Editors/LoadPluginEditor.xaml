@@ -15,7 +15,7 @@
     Unloaded="LoadPlugin_Unloaded"
     Loaded="LoadPlugin_Loaded"
 >
-    <StackPanel Margin="0,4,8,4"><TextBlock Text="插件路径" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputWidth="231" InputTextChanged="LocationTextBox_TextChanged" LostKeyboardFocus="TargetInput_LostKeyboardFocus" MenuHeight="62">
+    <StackPanel><TextBlock Text="插件路径" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputTextChanged="LocationTextBox_TextChanged" LostKeyboardFocus="TargetInput_LostKeyboardFocus" MenuHeight="62">
                 <local:ActionTargetInput.MenuContent>
                     <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="3" BorderThickness="0" CornerRadius="3">

@@ -1,14 +1,15 @@
 <UserControl x:Class="Shortpad.Views.Actions.Editors.ActionTargetInput"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             HorizontalAlignment="Left" VerticalAlignment="Top">
-    <Grid Width="272">
+             HorizontalAlignment="Stretch" VerticalAlignment="Top">
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
         <Label x:Name="HintLabel" IsHitTestVisible="False" Visibility="Collapsed"
                Foreground="DarkGray" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Top" Panel.ZIndex="1"/>
-        <TextBox x:Name="InputBox" Width="232" Style="{StaticResource AddressTextBox}"
-                 TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-        <Button x:Name="SelectButton" Style="{StaticResource Select}" Content="···" Width="40"
-                Margin="232,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+        <TextBox x:Name="InputBox" Style="{StaticResource AddressTextBox}"
+                 TextWrapping="Wrap" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
+        <Button x:Name="SelectButton" Grid.Column="1" Style="{StaticResource Select}" Content="···" Width="40"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
                 Height="{Binding ActualHeight, ElementName=InputBox}" Click="OpenMenu"/>
         <Popup x:Name="MenuPopup" PlacementTarget="{Binding ElementName=SelectButton}" Placement="Bottom"
                PopupAnimation="Fade" Width="180" AllowsTransparency="True" StaysOpen="False"/>

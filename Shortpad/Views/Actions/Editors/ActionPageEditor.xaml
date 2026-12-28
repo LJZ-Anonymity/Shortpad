@@ -1,10 +1,10 @@
 <UserControl x:Class="Shortpad.Views.Actions.Editors.ActionPageEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="OnLoaded">
-    <StackPanel Margin="0,4,8,4">
+    <StackPanel>
         <TextBlock Text="场景" Margin="0,0,0,5"/>
-        <ComboBox x:Name="SceneBox" DisplayMemberPath="SceneName" SelectionChanged="SceneChanged"/>
+        <ComboBox x:Name="SceneBox" HorizontalAlignment="Stretch" DisplayMemberPath="SceneName" SelectionChanged="SceneChanged"/>
         <TextBlock Text="动作页" Margin="0,12,0,5"/>
-        <ComboBox x:Name="PageBox" SelectionChanged="PageChanged"/>
+        <ComboBox x:Name="PageBox" HorizontalAlignment="Stretch" SelectionChanged="PageChanged"/>
     </StackPanel>
 </UserControl>

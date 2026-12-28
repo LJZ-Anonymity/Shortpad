@@ -15,7 +15,7 @@
     Unloaded="OpenWebsite_Unloaded"
     Loaded="OpenWebsite_Loaded"
 >
-    <StackPanel Margin="0,4,8,4"><TextBlock Text="网址" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" InputWidth="231" Text="https://" InputTextChanged="LocationTextBox_TextChanged" MenuHeight="35">
+    <StackPanel><TextBlock Text="网址" Margin="0,0,0,5"/><local:ActionTargetInput x:Name="TargetInput" Text="https://" InputTextChanged="LocationTextBox_TextChanged" MenuHeight="35">
                 <local:ActionTargetInput.MenuContent>
                     <Grid>
                 <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
@@ -34,7 +34,7 @@
             </Grid>
                 </local:ActionTargetInput.MenuContent>
             </local:ActionTargetInput><Button Width="Auto" x:Name="GetWebsiteIconButton" Content="获取网站图标" Style="{StaticResource WhiteButton}" Padding="10,0" HorizontalAlignment="Left" Margin="0,8,0,0" Click="GetWebsiteIconButton_Click"/>
-  <TextBlock Text="浏览器" Margin="0,12,0,5"/><ComboBox x:Name="BrowserComboBox" Height="25" SelectedIndex="0" VerticalContentAlignment="Center" SelectionChanged="BrowserComboBox_SelectionChanged">
+  <TextBlock Text="浏览器" Margin="0,12,0,5"/><ComboBox HorizontalAlignment="Stretch" x:Name="BrowserComboBox" Height="25" SelectedIndex="0" VerticalContentAlignment="Center" SelectionChanged="BrowserComboBox_SelectionChanged">
                 <ComboBoxItem>
                     <TextBlock Text="(系统默认浏览器)" Margin="5,0"/>
                 </ComboBoxItem>

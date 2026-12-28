@@ -15,9 +15,9 @@
     Unloaded="OpenFile_Unloaded"
     Loaded="OpenFile_Loaded"
 >
-    <StackPanel Margin="0,4,8,4">
+    <StackPanel>
         <TextBlock Text="路径或命令" Margin="0,0,0,5"/>
-            <local:ActionTargetInput x:Name="TargetInput" InputWidth="232" ButtonText="选择..." Hint="输入路径或命令" InputTextChanged="LocationTextBox_TextChanged" MenuHeight="137">
+            <local:ActionTargetInput x:Name="TargetInput" ButtonText="选择..." Hint="输入路径或命令" InputTextChanged="LocationTextBox_TextChanged" MenuHeight="137">
                 <local:ActionTargetInput.MenuContent>
                     <Grid>
                         <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="3" Margin="3">
@@ -67,7 +67,7 @@
             <Button Width="Auto" Content="管理目标与参数" Style="{StaticResource WhiteButton}" Padding="10,0" Click="ManageTargetsClick"/>
         </WrapPanel>
         <TextBlock Text="窗口状态" Margin="0,4,0,5"/>
-        <ComboBox x:Name="WindowStateComboBox" HorizontalAlignment="Left" Width="240" Height="26" SelectedIndex="0" VerticalContentAlignment="Center">
+        <ComboBox x:Name="WindowStateComboBox" HorizontalAlignment="Stretch" Height="26" SelectedIndex="0" VerticalContentAlignment="Center">
             <ComboBoxItem Content="普通(Normal)"/>
             <ComboBoxItem Content="最小化(Minimized)"/>
             <ComboBoxItem Content="最大化(Maximized)"/>
