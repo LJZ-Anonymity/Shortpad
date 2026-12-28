@@ -72,6 +72,9 @@ namespace Shortpad.Windows.MainWindows
         // 撤销修改
         private async void CancelSettingsButton_Click(object sender, RoutedEventArgs e)
         {
+            var previousConventions = _settingManager.conventions;
+            var previousPanel = _settingManager.openMainWindowConditions;
+            var radialCheckpoint = _radial?.CreateCurrentCheckpoint();
             if (_radial is { CanUndo: true } && !_radial.UndoDraft(out var radialError))
             {
                 ShowRadialError(radialError);
@@ -79,11 +82,25 @@ namespace Shortpad.Windows.MainWindows
             }
             _settingManager.RestoreOriginalSettings(); // 恢复原始设置
             RefreshCurrentSettingsDisplay(); // 刷新当前显示的界面
-            await SaveSettingsAsync(); // 只保存设置，不显示信息
+            var result = await SaveSettingsAsync();
+            if (!result.settingsWritten || !result.settingsLoadSuccess)
+            {
+                if (!result.settingsWritten)
+                {
+                    _settingManager.conventions = previousConventions;
+                    _settingManager.openMainWindowConditions = previousPanel;
+                    if (radialCheckpoint != null && !_radial!.RestoreSaveCheckpoint(radialCheckpoint, out var error))
+                        ShowRadialError(error);
+                    RefreshCurrentSettingsDisplay();
+                }
+                ShowSaveResultMessage(result);
+                return;
+            }
             SyncPageMemoryAfterSave();
-            CancelSettingsButton.Visibility = Visibility.Hidden; // 设置已恢复，隐藏撤销按钮
+            CancelSettingsButton.Visibility = result.autostartSuccess ? Visibility.Hidden : Visibility.Visible;
             AppStateManager.NotifyConventionsChanged(); // 恢复后同样要让主窗重新加载常规设置
             RefreshTrayIconForBothStates(); // 保存设置后刷新托盘图标
+            if (!result.autostartSuccess) ShowSaveResultMessage(result);
         }
 
         // 应用设置
@@ -105,27 +122,38 @@ namespace Shortpad.Windows.MainWindows
             if (!result.settingsWritten && radialCheckpoint != null &&
                 !_radial!.RestoreSaveCheckpoint(radialCheckpoint, out var rollbackError))
                 ShowRadialError(rollbackError);
-            SyncPageMemoryAfterSave();
-            if (_currentPage == SettingsPageId.Convention) RefreshCurrentSettingsDisplay();
+            if (result.settingsWritten && result.settingsLoadSuccess)
+            {
+                SyncPageMemoryAfterSave();
+                if (_currentPage == SettingsPageId.Convention) RefreshCurrentSettingsDisplay();
+                AppStateManager.NotifyConventionsChanged();
+                RefreshTrayIconForBothStates();
+            }
+            else if (!result.settingsWritten && _currentPage == SettingsPageId.Convention)
+                RefreshCurrentSettingsDisplay();
             ShowSaveResultMessage(result); // 显示保存结果信息
-
-            // 通知主窗常规设置已变，使其打脏位并重新加载（面板标题依赖这条链路）
-            AppStateManager.NotifyConventionsChanged();
-
-            RefreshTrayIconForBothStates(); // 保存设置后刷新托盘图标
         }
 
         /// <summary>
         /// 异步保存设置
         /// </summary>
-        private async Task<(bool autostartSuccess, string? autostartError, bool settingsLoadSuccess, bool settingsWritten)> SaveSettingsAsync()
+        private sealed record SettingsSaveResult(bool autostartSuccess, string? autostartError,
+            bool settingsLoadSuccess, bool settingsWritten, string? saveError = null);
+
+        private async Task<SettingsSaveResult> SaveSettingsAsync()
         {
             return await Task.Run(() =>
             {
                 bool autostartSuccess = true; // 开机自启动设置成功标志
                 string? autostartError = null;
 
-                var convention = SettingDatabase.GetAllConventions().FirstOrDefault(); // 获取设置信息
+                Shortpad.Models.Settings.Convention? convention;
+                try { convention = SettingDatabase.GetAllConventions().FirstOrDefault(); }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("读取设置失败：" + ex);
+                    return new SettingsSaveResult(true, null, false, false, "读取设置失败，未保存更改。");
+                }
                 bool originalAutoStart = convention?.AutoStart ?? false; // 保存原始的开机自启动设置
                 bool newAutoStart = _settingManager.conventions?.AutoStart ?? false; // 新的开机自启动设置
 
@@ -201,10 +229,14 @@ namespace Shortpad.Windows.MainWindows
                         }
                         catch (Exception)
                         {
-                            return (false, "保存失败，启动项回滚也失败，请检查启动应用设置。", false, false);
+                            if (_settingManager.conventions != null) _settingManager.conventions.AutoStart = originalAutoStart;
+                            return new SettingsSaveResult(autostartSuccess, autostartError, false, false,
+                                "保存失败，启动项回滚也失败，请检查启动应用设置。");
                         }
                     }
-                    return (false, "保存设置失败，启动项更改已尽可能恢复。", false, false);
+                    if (_settingManager.conventions != null) _settingManager.conventions.AutoStart = originalAutoStart;
+                    return new SettingsSaveResult(autostartSuccess, autostartError, false, false,
+                        "保存设置失败，启动项更改已尽可能恢复。");
                 }
 
                 bool settingsLoadSuccess = true; // 设置加载成功标志
@@ -218,17 +250,19 @@ namespace Shortpad.Windows.MainWindows
                     settingsLoadSuccess = false; // 设置加载失败
                 }
 
-                return (autostartSuccess, autostartError, settingsLoadSuccess, true);
+                return new SettingsSaveResult(autostartSuccess, autostartError, settingsLoadSuccess, true);
             });
         }
 
         /// <summary>
         /// 显示保存结果消息
         /// </summary>
-        private void ShowSaveResultMessage((bool autostartSuccess, string? autostartError, bool settingsLoadSuccess, bool settingsWritten) result)
+        private void ShowSaveResultMessage(SettingsSaveResult result)
         {
             string message;
-            if (!result.autostartSuccess)
+            if (!result.settingsWritten)
+                message = result.saveError ?? "保存设置失败！";
+            else if (!result.autostartSuccess)
             {
                 message = string.IsNullOrWhiteSpace(result.autostartError)
                     ? "设置开机自启动失败！"

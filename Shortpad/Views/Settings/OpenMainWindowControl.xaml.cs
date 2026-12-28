@@ -108,11 +108,8 @@ namespace Shortpad.Views.Settings
             {
                 bool conflict = key == reserved;
                 box.IsEnabled = !conflict || box.IsChecked == true;
-                if (conflict)
-                {
-                    box.ToolTip = "已被轮盘触发占用；请先修改轮盘设置。";
-                    ToolTipService.SetShowOnDisabled(box, true);
-                }
+                box.ToolTip = conflict ? "已被轮盘触发占用；请先修改轮盘设置。" : null;
+                ToolTipService.SetShowOnDisabled(box, conflict);
             }
         }
 

@@ -79,6 +79,7 @@ namespace Shortpad
         private string _previewPausedPath; // 预览暂停图标路径
         private SimpleGlobalHook? hook; // 全局钩子
         private OrderedInputQueue? inputQueue;
+        private bool hookTransition;
         private readonly InputInteractionGate inputGate = new();
         private readonly AsyncLocal<long?> processingInputGeneration = new();
 
@@ -177,7 +178,7 @@ namespace Shortpad
                 InitializeMainWindow();
                 InitializeTimer(); // 初始化定时器
                 InitializeTaskbar(); // 初始化托盘图标
-                InitializeHookAsync(); // 初始化钩子
+                _ = StartInitialHookAsync();
                 _ = InitializeMCPAsync(); // 初始化 MCP 服务
                 this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
 
@@ -521,15 +522,31 @@ namespace Shortpad
 
         #region 全局钩子与按键判定
 
-        // 初始化钩子
+        private async Task StartInitialHookAsync()
+        {
+            hookTransition = true;
+            try { await InitializeHookAsync(); }
+            catch (Exception ex)
+            {
+                AppStateManager.Pause = true;
+                inputGate.Invalidate();
+                AppLog.Error("启动全局输入失败", ex);
+                new ToastManager().Show("全局输入启动失败，请尝试恢复 Shortpad。", ToastType.Warning);
+            }
+            finally { hookTransition = false; }
+        }
+
+        // RunAsync 的任务在钩子停止时结束，使用 HookEnabled 确认启动。
         private async Task InitializeHookAsync()
         {
+            if (hook != null) DisposeHook();
             // Radial gestures use their own policy; the panel's optional fullscreen rule
             // must not disable the wheel in maximized or fullscreen applications.
             radial ??= new RadialInputHost(Dispatcher, () => !IsBannedFromShortpad() && !TestButtonHoverState.IsHovered);
             radial.Reload();
             inputQueue = new OrderedInputQueue(ex => AppLog.Error("处理输入事件失败", ex));
-            hook = new();
+            var current = new SimpleGlobalHook();
+            hook = current;
             // 轮盘同步处理抑制，旧处理器按到达顺序在后台执行。
             hook.KeyPressed += OrderedKeyPressed;
             hook.KeyReleased += OrderedKeyReleased;
@@ -537,7 +554,51 @@ namespace Shortpad
             hook.MouseDragged += OrderedMouseMoved;
             hook.MousePressed += OrderedMousePressed;
             hook.MouseReleased += OrderedMouseReleased;
-            await hook.RunAsync().ConfigureAwait(false); // 启动钩子
+            var enabled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnEnabled(object? sender, HookEventArgs args) => enabled.TrySetResult();
+            current.HookEnabled += OnEnabled;
+            try
+            {
+                var lifetime = current.RunAsync();
+                var first = await Task.WhenAny(enabled.Task, lifetime, Task.Delay(TimeSpan.FromSeconds(5)));
+                if (first == lifetime)
+                {
+                    await lifetime;
+                    throw new InvalidOperationException("全局输入在启动完成前停止。");
+                }
+                if (first != enabled.Task) throw new TimeoutException("全局输入启动超时。");
+                await enabled.Task;
+                if (lifetime.IsCompleted)
+                {
+                    await lifetime;
+                    throw new InvalidOperationException("全局输入启动后立即停止。");
+                }
+                _ = ObserveHookAsync(current, lifetime);
+            }
+            catch
+            {
+                if (ReferenceEquals(hook, current)) DisposeHook();
+                throw;
+            }
+            finally { current.HookEnabled -= OnEnabled; }
+        }
+
+        private async Task ObserveHookAsync(SimpleGlobalHook current, Task lifetime)
+        {
+            Exception? failure = null;
+            try { await lifetime; }
+            catch (Exception ex) { failure = ex; }
+            if (!ReferenceEquals(hook, current)) return;
+            AppStateManager.Pause = true;
+            inputGate.Invalidate();
+            try { radial?.Suspend(); }
+            catch (Exception ex) { AppLog.Error("暂停轮盘失败", ex); }
+            try { DisposeHook(); }
+            catch (Exception ex) { AppLog.Error("清理全局输入失败", ex); }
+            finally { ResetInteractionState(); }
+            if (failure != null) AppLog.Error("全局输入意外停止", failure);
+            if (taskbarIcon != null) taskbarIcon.IconSource = AppStateManager.TrayIcon;
+            new ToastManager().Show("全局输入已停止，请尝试恢复 Shortpad。", ToastType.Warning);
         }
 
         private void OrderedKeyPressed(object? sender, KeyboardHookEventArgs e)
@@ -1292,27 +1353,40 @@ namespace Shortpad
         }
 
         // 暂停Shortpad
-        public void PauseShortpad(object sender, RoutedEventArgs e)
+        public async void PauseShortpad(object sender, RoutedEventArgs e)
         {
+            if (hookTransition) return;
+            hookTransition = true;
             var toast = new ToastManager(); // 消息提醒管理器
             bool pausing = !AppStateManager.Pause;
-            AppStateManager.Pause = pausing;
-            if (pausing) inputGate.Invalidate();
             try
             {
-                radial?.Suspend();
-                DisposeHook(); // 销毁当前钩子
-                hook = null; // 清空钩子
-                ResetInteractionState();
-                if (!pausing) _ = InitializeHookAsync(); // 恢复全局输入
+                if (pausing)
+                {
+                    AppStateManager.Pause = true;
+                    inputGate.Invalidate();
+                    try { radial?.Suspend(); }
+                    finally { DisposeHook(); ResetInteractionState(); }
+                }
+                else
+                {
+                    await InitializeHookAsync();
+                    if (hook == null) throw new InvalidOperationException("全局输入未启动。");
+                    AppStateManager.Pause = false;
+                }
             }
-            catch
+            catch (Exception ex)
             {
-                toast.Show("请勿频繁操作！", ToastType.Warning); // 弹出消息提醒
+                AppStateManager.Pause = true;
+                inputGate.Invalidate();
+                AppLog.Error("暂停或恢复全局输入失败", ex);
+                if (taskbarIcon != null) taskbarIcon.IconSource = AppStateManager.TrayIcon;
+                toast.Show("全局输入切换失败，请查看日志。", ToastType.Warning);
+                return;
             }
+            finally { hookTransition = false; }
 
-            var toastMessage = AppStateManager.Pause ? "Shortpad已恢复" : "Shortpad已暂停"; // 消息提醒
-            var text = AppStateManager.Pause ? "暂停" : "恢复"; // 消息提醒
+            var toastMessage = pausing ? "Shortpad已暂停" : "Shortpad已恢复";
             taskbarIcon.IconSource = AppStateManager.TrayIcon; // 切换托盘图标
             toast.Show(toastMessage, AppStateManager.Pause ? ToastType.Common : ToastType.Success); // 弹出消息提醒
         }
@@ -1403,6 +1477,8 @@ namespace Shortpad
         // 释放钩子绑定的事件
         private void DisposeHook()
         {
+            inputQueue?.Stop();
+            inputQueue = null;
             if (hook != null)
             {
                 hook.MouseMoved -= OrderedMouseMoved;
@@ -1411,8 +1487,6 @@ namespace Shortpad
                 hook.MouseReleased -= OrderedMouseReleased;
                 hook.KeyReleased -= OrderedKeyReleased;
                 hook.KeyPressed -= OrderedKeyPressed;
-                inputQueue?.Stop();
-                inputQueue = null;
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
                 lock (_downKeysGate) _downKeys.Clear();

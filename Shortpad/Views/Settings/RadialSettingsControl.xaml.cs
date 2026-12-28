@@ -649,6 +649,9 @@ public partial class RadialSettingsControl : UserControl
     internal SaveCheckpoint? CreateSaveCheckpoint() => HasPendingChanges && snapshot != null
         ? new(snapshot, appliedSinceOpen) : null;
 
+    internal SaveCheckpoint? CreateCurrentCheckpoint() => appliedSinceOpen && snapshot != null
+        ? new(snapshot, appliedSinceOpen) : null;
+
     internal bool RestoreSaveCheckpoint(SaveCheckpoint checkpoint, out string? error)
     {
         error = null;
@@ -661,6 +664,7 @@ public partial class RadialSettingsControl : UserControl
             draft = draft with { Revision = restored.Configuration.Revision };
             appliedSinceOpen = checkpoint.AppliedSinceOpen;
             if (Application.Current is App app) app.ReloadRadial();
+            StatusText.Text = "设置保存失败，轮盘配置已恢复。";
             return true;
         }
         catch (Exception ex)
