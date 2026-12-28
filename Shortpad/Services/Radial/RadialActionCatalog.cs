@@ -2,8 +2,8 @@ using Shortpad.Contracts.Models;
 
 namespace Shortpad.Services.Radial;
 
-// Resolve legacy position references only when their complete old snapshot still matches.
-// Duplicate identities are never resolved to an arbitrary action.
+// 仅当完整的旧快照仍匹配时，才解析旧版位置引用。
+// 重复的身份绝不会被解析到任意动作。
 internal sealed class RadialActionCatalog
 {
     private readonly Dictionary<string, RadialActionRef> byUid;

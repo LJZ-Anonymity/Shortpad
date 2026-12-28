@@ -36,16 +36,16 @@ public static class SearchMatcher
         }
         return value;
     }
-    // Lower scores rank first. Aliases can contain independently supplied initials or transliterations.
+    // 分数越低排序越靠前。别名可包含独立提供的首字母或音译。
     public static int? Score(string title, string query, IReadOnlyList<string>? aliases = null)
     {
         query = query.Trim();
         if (query.Length == 0 || string.IsNullOrWhiteSpace(title)) return null;
         int? best = Match(title, query);
-        // Direct matches score 0–3. Transliterations and aliases add at least
-        // 10, so they cannot improve this result.
+        // 直接匹配得分 0–3；音译与别名至少加
+        // 10 分，因此不会改善这类匹配的得分。
         if (best is >= 0 and <= 3) return best;
-        // Only transliterate Han titles for Latin queries. Keep the cache bounded.
+        // 仅对拉丁字母查询音译中文标题；缓存必须有界。
         string latin = query.Replace(" ", string.Empty);
         if (latin.Length > 0 && latin.All(char.IsAsciiLetter) && title.Any(c => c is >= '㐀' and <= '鿿'))
         {
@@ -132,7 +132,7 @@ public sealed class SearchEngine<T>(IEnumerable<ISearchProvider<T>> providers)
                 }
             }
         }
-        // Superseded UI queries are normal. Never publish a partial result.
+        // 被取代的 UI 查询属正常情况；绝不发布不完整的结果。
         return cancellationToken.IsCancellationRequested ? [] : top.ToArray();
     }
 }

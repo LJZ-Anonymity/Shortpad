@@ -6,7 +6,7 @@ using Shortpad.Input;
 
 namespace Shortpad.Views.Radial;
 
-// Presentation only. The input adapter supplies a frozen desktop-DIP anchor and token.
+// 仅负责展示。输入适配器提供冻结的桌面 DIP 锚点与令牌。
 internal sealed class RadialMenuWindow : Window
 {
     private readonly RadialMenuSurface surface;

@@ -3,14 +3,14 @@ using Shortpad.Contracts.Plugins;
 
 namespace Shortpad.Tests.PluginFixture;
 
-// Metadata-only fixture. This method is never called.
+// 仅用于元数据测试的夹具，此方法永远不会被调用。
 internal static class InertNativeImport
 {
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetForegroundWindow")]
     internal static extern nint GetForegroundWindow();
 }
 
-// Test-only module. Activation has no external effects.
+// 仅测试使用的模块，启用后不产生任何外部影响。
 public sealed class InertPlugin : IPluginModule, IPluginContextMenu
 {
     public string Id => "com.shortpad.tests.verified";

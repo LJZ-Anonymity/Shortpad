@@ -196,7 +196,7 @@ public sealed class ButtonDatabaseTests : IDisposable
     {
         // 同库里还放着 SchemaVersion 这类结构管理表（数据库升级时写入），
         // 它没有 Title 列。若把它当成动作表去查，SearchWindow 搜索会直接抛
-        // "no such column: Title"。
+        // 应包含 SQLite 错误："no such column: Title"。
         var db = CreateDatabase();
         Insert(db, 100, "记事本");
 

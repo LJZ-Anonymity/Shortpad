@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Shortpad.Platform.Launching;
 
-/// <summary>Builds a native terminal launch without depending on the UI framework.</summary>
+/// <summary>构造原生终端启动参数，不依赖 UI 框架。</summary>
 public static class TerminalCommand
 {
     public static bool IsValid(string? command) =>
@@ -49,7 +49,7 @@ public static class TerminalCommand
         info.ArgumentList.Add(gnome ? "--" : "-e");
         info.ArgumentList.Add("/bin/sh");
         info.ArgumentList.Add("-c");
-        // Keep the terminal open after completion. The command is passed as an argument.
+        // 命令执行后保持终端打开；命令内容作为参数传入。
         info.ArgumentList.Add((runAsAdmin ? "sudo -- /bin/sh -c \"$1\"" : "/bin/sh -c \"$1\"") +
             "; result=$?; printf '\\nExit code: %s\\nPress Enter to close...' \"$result\"; read answer");
         info.ArgumentList.Add("shortpad");

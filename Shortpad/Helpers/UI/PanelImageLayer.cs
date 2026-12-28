@@ -3,7 +3,7 @@ using System.Windows;
 
 namespace Shortpad.Helpers.UI;
 
-// A non-interactive layer above the existing color and below the button content.
+// 位于现有颜色之上、按钮内容之下的非交互图层。
 public sealed class PanelImageLayer : FrameworkElement
 {
     public static readonly DependencyProperty TableProperty = DependencyProperty.Register(

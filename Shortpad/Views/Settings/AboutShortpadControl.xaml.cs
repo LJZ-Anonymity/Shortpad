@@ -564,7 +564,7 @@ namespace Shortpad.Views.Settings
 
         internal static string WriteLicenseFile(Stream stream, string directory)
         {
-            // WPF resource URIs are not filesystem paths.
+            // WPF 资源 URI 不是文件系统路径。
             string path = Path.Combine(directory, $"Shortpad-ComponentLicenses-{Guid.NewGuid():N}.txt");
             using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             stream.CopyTo(output);

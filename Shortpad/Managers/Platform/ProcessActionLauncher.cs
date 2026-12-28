@@ -9,6 +9,10 @@ using System.IO;
 
 namespace Shortpad.Managers.Platform
 {
+    /// <summary>
+    /// 执行“启动程序/打开文件/打开网址”动作的统一入口。
+    /// 优先走 Windows Shell 以保留管理员权限、工作目录和窗口状态等语义。
+    /// </summary>
     public sealed class ProcessActionLauncher : IActionLauncher
     {
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -16,6 +20,7 @@ namespace Shortpad.Managers.Platform
             IntPtr hwnd, string lpOperation, string lpFile,
             string lpParameters, string lpDirectory, int nShowCmd);
 
+        /// <summary>在工作线程中按启动类型分派，异常统一转换为失败结果。</summary>
         public Task<LaunchResult> LaunchAsync(LaunchRequest request, CancellationToken ct = default)
         {
             return Task.Run(() =>
@@ -43,6 +48,7 @@ namespace Shortpad.Managers.Platform
             AppPathHelper.EnsureDirectoryExists(AppPathHelper.TempDataFolder);
             ParseCommandLine(req.Location, out string actualFileName, out _);
 
+            // 可选的“激活已打开窗口”仅在标题匹配时生效，失败后仍继续正常启动。
             if (req.TryActivateExistingWindow)
             {
                 string windowTitle = Path.GetFileNameWithoutExtension(actualFileName);
@@ -67,6 +73,7 @@ namespace Shortpad.Managers.Platform
             {
                 try
                 {
+                    // 读取 .lnk 的真实目标与参数，兼容需要工作目录或在快捷方式里带参数的程序。
                     string realTarget = GetShortcutTargetPath(req.Location);
                     if (!string.IsNullOrWhiteSpace(realTarget)) targetPath = realTarget;
                 }
@@ -81,6 +88,7 @@ namespace Shortpad.Managers.Platform
         private LaunchResult OpenWebsite(LaunchRequest req)
         {
             string website = req.Location;
+            // 模式编号与设置界面的下拉选项一一对应，8 为“自定义浏览器”。
             switch (req.WebsiteMode)
             {
                 case 0: LaunchDefaultBrowser(website); break;
@@ -135,6 +143,7 @@ namespace Shortpad.Managers.Platform
 
             IntPtr result = ShellExecute(IntPtr.Zero, operation, actualFileName, arguments, workingDirectory, nShowCmd);
 
+            // ShellExecute 返回值不大于 32 表示调用失败，退回 Process.Start 再尝试一次。
             if ((int)result <= 32)
             {
                 var psi = new ProcessStartInfo
@@ -157,6 +166,7 @@ namespace Shortpad.Managers.Platform
 
         private static void ParseCommandLine(string commandLine, out string fileName, out string? arguments)
         {
+            // 支持带引号的路径、直接存在的文件/目录、带空格的 .exe 路径以及“程序 参数”形式。
             fileName = commandLine;
             arguments = null;
             if (string.IsNullOrWhiteSpace(commandLine)) return;
@@ -201,6 +211,7 @@ namespace Shortpad.Managers.Platform
 
         private static string GetShortcutTargetPath(string shortcutFilePath)
         {
+            // 通过 WScript.Shell 读取快捷方式属性；无论成功与否都必须释放 COM 对象。
             WshShell shell = new WshShell();
             IWshShortcut shortcut = (IWshShortcut)shell.CreateShortcut(shortcutFilePath);
             string target = shortcut.TargetPath;
@@ -250,6 +261,7 @@ namespace Shortpad.Managers.Platform
 
         private static string GetEdgeBrowserPath()
         {
+            // 先查 App Paths 注册表，其次检查常见安装目录，最后交给 PATH 查找。
             try
             {
                 using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe");
@@ -268,6 +280,7 @@ namespace Shortpad.Managers.Platform
 
         private static string GetChromeBrowserPath()
         {
+            // Chrome 可能安装在系统目录或用户目录，逐项检查后再回退到 PATH。
             try
             {
                 using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe");

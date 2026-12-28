@@ -29,7 +29,7 @@ internal static class McpPolicyRepository
         using var marker = new SQLiteCommand("SELECT Value FROM McpPolicy WHERE Key='type-policy-v1'", db);
         if (marker.ExecuteScalar() is null)
         {
-            // Preserve the old positive-grant policy for existing enabled types.
+            // 为现有已启用类型保留旧版“正授权”策略。
             var types = allowed.ToHashSet();
             var grants = McpConsentRepository.Read();
             var buttons = new ButtonDatabase();
@@ -89,8 +89,8 @@ internal static class McpPolicyRepository
         tx.Commit();
     }
 
-    // Old versions did not distinguish migrated denials from manual exclusions.
-    // Call only after the user explicitly enables a type or restores its defaults.
+    // 旧版本不区分迁移产生的拒绝与手动排除。
+    // 仅在用户显式启用某类型或恢复默认设置后调用。
     internal static void ApplyTypeDefault(IEnumerable<ActionType> types, bool includePlugin = false)
     {
         var ordinary = types.Where(t => McpActionConsent.IsSupported(t) && (includePlugin || t != ActionType.LoadPlugin)).ToHashSet();

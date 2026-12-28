@@ -60,7 +60,7 @@ public class AppLogTests
     [Fact]
     public void Write_RecreatesMissingLogDirectory()
     {
-        // Never move a production log directory if this test is launched from an unexpected location.
+        // 若测试从意外位置启动，绝不要移动生产日志目录。
         Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "Shortpad.Tests.dll")));
         string root = Path.GetFullPath(AppContext.BaseDirectory);
 

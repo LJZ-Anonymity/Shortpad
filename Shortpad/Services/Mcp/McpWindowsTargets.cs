@@ -11,7 +11,7 @@ using Windows.Management.Deployment;
 
 namespace Shortpad.Services.Mcp;
 
-// Search and execution are independently opt-in and persisted.
+// 搜索与执行分别选择启用并持久化。
 internal static class McpWindowsTargets
 {
     private static readonly object Gate = new();
@@ -46,7 +46,7 @@ internal static class McpWindowsTargets
         if (kind == McpExternalKind.Application && mode >= 1) _ = WarmApplicationsAsync();
     }
 
-    // Index only; do not hash executables or start any applications here.
+    // 此处只建索引；不要计算可执行文件哈希或启动任何应用。
     internal static async Task WarmApplicationsAsync()
     {
         if (!IsEnabled(McpExternalKind.Application)) return;
@@ -152,7 +152,7 @@ internal static class McpWindowsTargets
         if (!task.IsCompletedSuccessfully) return false;
         var app = FindApp(task.Result, target.Key);
         if (app is null) return false;
-        // Keep the executable open without write/delete sharing through launch.
+        // 启动期间保持可执行文件句柄打开，且不共享写入/删除权限。
         using var pin = app.IsUwp ? null : new FileStream(app.Location, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (AppTarget(app)?.Identity != target.Identity || !Authorized(target, true)) return false;
         var result = await new ProcessActionLauncher().LaunchAsync(new LaunchRequest

@@ -19,6 +19,10 @@ internal sealed record MarketEntry(MarketPlugin Plugin, MarketVersion Release)
     public string Label => $"{Plugin.Name}  {Release.Version} · {Plugin.Author}";
 }
 
+/// <summary>
+/// 加载并校验插件市场索引，限制索引和安装包大小以及允许的下载地址。
+/// 只输出当前宿主 API 支持、当前平台可用且未被撤销的版本。
+/// </summary>
 internal static partial class MarketCatalog
 {
     internal const long MaxPackageBytes = 64 * 1024 * 1024;
@@ -48,6 +52,7 @@ internal static partial class MarketCatalog
 
     internal static async Task<MarketEntry[]> LoadAsync(string source, CancellationToken token)
     {
+        // 索引既可以来自本地文件，也可以是受限的 GitHub raw/Contents API 地址。
         byte[] bytes;
         if (File.Exists(source))
         {
@@ -73,6 +78,7 @@ internal static partial class MarketCatalog
         var entries = new List<MarketEntry>();
         foreach (var plugin in index.Plugins)
         {
+            // 逐项校验字段、ID 唯一性和仓库地址，任意一项无效都拒绝整个索引。
             if (plugin is null || string.IsNullOrEmpty(plugin.Id) || plugin.Id.Length > 128 ||
                 !IdPattern().IsMatch(plugin.Id) || !ids.Add(plugin.Id) ||
                 string.IsNullOrWhiteSpace(plugin.Name) || string.IsNullOrWhiteSpace(plugin.Author) ||
@@ -98,6 +104,7 @@ internal static partial class MarketCatalog
                     throw new InvalidDataException("插件版本信息无效。");
                 bool revoked = revocations.Any(r => r.Sha256 == release.Sha256 ||
                     (string.Equals(r.Id, plugin.Id, StringComparison.OrdinalIgnoreCase) && r.Version == release.Version));
+                // 被撤销、宿主 API 过低或平台不匹配的版本不进入可安装列表。
                 if (!revoked && release.MinHostApi <= HostProtocol.Version &&
                     (release.Platforms.Contains("portable") || release.Platforms.Contains("windows")))
                     entries.Add(new(plugin, release));
@@ -127,6 +134,7 @@ internal static partial class MarketCatalog
 
     private static async Task<byte[]> DownloadAsync(Uri uri, int limit, bool asset, CancellationToken token)
     {
+        // 最多跟随 5 次重定向；重定向目标必须仍是允许的 GitHub 下载主机。
         for (int i = 0; i < 5; i++)
         {
             bool allowed = uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&

@@ -2,7 +2,7 @@ namespace Shortpad.Helpers.UI;
 
 internal static class ViewportDragScroll
 {
-    // Distance per 40 ms tick, in DIPs. The inner edge starts slowly.
+    // 每 40ms 一个 tick 的滚动距离（DIP）。内边缘起步较慢。
     internal static double NextOffset(double position, double extent, double offset, double maximum)
     {
         if (!double.IsFinite(position + extent + offset + maximum) || extent <= 0 ||

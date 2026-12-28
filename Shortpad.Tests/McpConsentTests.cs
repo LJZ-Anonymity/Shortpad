@@ -151,7 +151,7 @@ public sealed class McpConsentTests
             using (var cmd = new SQLiteCommand($"UPDATE {ButtonDatabase.QuoteIdentifier(table)} SET Data1 = 'changed' WHERE ButtonID = 1", connection))
                 cmd.ExecuteNonQuery();
             Assert.Equal("stale", (await service.Run(id, default)).Code);
-            // Direct SQL bypasses the normal action-edit invalidation path.
+            // 直接用 SQL 写入会绕过正常的动作编辑失效校验路径。
             WindowsSearchService.InvalidateActions();
             Assert.Empty(service.Search(title));
             Assert.Equal(1, calls);

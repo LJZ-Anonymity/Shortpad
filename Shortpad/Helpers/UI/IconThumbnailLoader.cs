@@ -5,7 +5,7 @@ namespace Shortpad.Helpers.UI;
 
 internal static class IconThumbnailLoader
 {
-    // The picker displays 40-DIP icons. Leave room for high-DPI displays.
+    // 选择器显示 40-DIP 图标，需为高 DPI 显示预留余量。
     internal const int MaxPixelSize = 96;
 
     internal static BitmapImage? Load(string path)

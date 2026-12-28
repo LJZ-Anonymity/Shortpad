@@ -178,7 +178,7 @@ namespace Shortpad.Windows.ToolWindows
             // 计算CropBorder在Grid内的相对位置
             double left = borderLeft - gridLeft;
             double top = borderTop - gridTop;
-            // Width and Height reflect the latest resize before the next layout pass.
+            // Width 和 Height 反映下次布局过程前的最新尺寸。
             _maskBounds.Rect = new Rect(0, 0, ImageGrid.ActualWidth, ImageGrid.ActualHeight);
             _maskHole.Rect = new Rect(left, top, CropBorder.Width, CropBorder.Height);
             _maskHole.RadiusX = CropBorder.CornerRadius.TopLeft;

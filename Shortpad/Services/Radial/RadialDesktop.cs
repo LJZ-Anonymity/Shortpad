@@ -25,8 +25,8 @@ internal static class RadialDesktop
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, NativeInput[] inputs, int size);
 
-    // Replay only a click whose original down and up were both suppressed.
-    // Run outside the hook callback so injected events cannot block that callback.
+    // 仅重放按下与抬起都被抑制的单击。
+    // 在钩子回调之外运行，避免注入事件阻塞该回调。
     internal static void ReplayClick(MouseButton button)
     {
         var (down, up, data) = button switch

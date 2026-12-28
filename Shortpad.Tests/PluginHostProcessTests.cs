@@ -11,7 +11,7 @@ using System.Text.Json;
 
 namespace Shortpad.Tests;
 
-// The only module loaded by the protocol test. It has no external side effects.
+// 协议测试只加载此模块，它不产生任何外部副作用。
 public sealed class FakePlugin : IPluginModule, IPluginActions
 {
     public string Id => "com.shortpad.tests.fake";

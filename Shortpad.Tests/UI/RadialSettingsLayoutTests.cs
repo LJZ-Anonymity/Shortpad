@@ -94,8 +94,8 @@ public sealed class RadialSettingsLayoutTests
                 {
                     window.Show();
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    // Settings navigation uses the settings window's draft, which is loaded
-                    // independently of AppStateManager when the window is created.
+                    // 设置导航使用设置窗口自己的草稿，该草稿在窗口创建时
+                    // 独立于 AppStateManager 加载。
                     window._settingManager.openMainWindowConditions = new OpenMainWindow
                     {
                         OpenMainWindowByRightMouseClick_Move = true
@@ -123,7 +123,7 @@ public sealed class RadialSettingsLayoutTests
                     tabs.SelectedIndex = 1;
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                     Assert.NotNull(page.FindName("SceneList"));
-                    // Realize a card with a legacy vector icon in the actual list template.
+                    // 在实际列表模板中实例化一张带旧版矢量图标的卡片。
                     var cardType = typeof(RadialSettingsControl).GetNestedType("ActionChoice", BindingFlags.NonPublic)!;
                     var cards = Array.CreateInstance(cardType, 1);
                     var card = Activator.CreateInstance(cardType, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public,

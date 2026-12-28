@@ -41,9 +41,9 @@ namespace Shortpad.Helpers.Common
         /// <param name="version1">版本号1</param>
         /// <param name="version2">版本号2</param>
         /// <returns>
-        /// -1: version1 < version2
-        ///  0: version1 == version2
-        ///  1: version1 > version2
+        /// -1：version1 < version2
+        ///  0：version1 == version2
+        ///  1：version1 > version2
         /// </returns>
         public static int CompareVersions(string version1, string version2)
         {

@@ -78,7 +78,7 @@ public static class AutoStartHelper
         }
     }
 
-    // Returns a rollback for the caller if saving the settings subsequently fails.
+    // 若随后保存设置失败，向调用方返回回滚操作。
     internal static bool TrySet(bool enabled, string executable, out string? error, out Action? rollback,
         IAutoStartStore? store = null, Func<string, bool>? exists = null)
     {

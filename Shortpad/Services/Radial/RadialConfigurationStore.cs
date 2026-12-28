@@ -18,7 +18,7 @@ internal sealed record RadialConfiguration(int Format, long Revision, bool Enabl
 
 internal sealed record RadialConfigurationSnapshot(RadialConfiguration Configuration, string? ETag);
 
-// The host chooses the path. No file is read or written until explicitly requested.
+// 宿主决定路径。在显式请求之前不会读写文件。
 internal sealed class RadialConfigurationStore(string path)
 {
     private const int MaxBytes = 1024 * 1024;
@@ -46,7 +46,7 @@ internal sealed class RadialConfigurationStore(string path)
         Validate(value);
         string fullPath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        // A separate lock file serializes cooperating writers across processes.
+        // 独立的锁文件用于在进程间串行化协作写入者。
         using var writeLock = new FileStream(fullPath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var previous = Load();
         if (previous.ETag != expectedETag) throw new InvalidOperationException("轮盘配置已更改，请重新载入。");
@@ -80,8 +80,8 @@ internal sealed class RadialConfigurationStore(string path)
     {
         if (config.Format == 3) return config with { Format = 4, Diameter = config.Diameter * (340.0 / 300) };
         if (config.Format == 2) return config with { Format = 4, Diameter = config.Diameter * 2 * (340.0 / 300) };
-        // The original eight directional bindings survive in ring one. Added scene slots inherit;
-        // newly added global slots start empty. Loading alone never rewrites the source file.
+        // 原本的八个方向绑定保留在圆环一。新增的场景槽位继承这些绑定；
+        // 新增的全局槽位初始为空。仅加载绝不重写源文件。
         var global = new RadialActionRef?[RadialGeometry.SlotCount];
         Array.Copy(config.Global, global, RadialGeometry.Directions);
         var scenes = config.Scenes.ToDictionary(p => p.Key, p =>

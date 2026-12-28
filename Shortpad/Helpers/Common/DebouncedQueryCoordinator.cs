@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 namespace Shortpad.Helpers.Common
 {
     /// <summary>
-    /// A window-scoped, single-flight query pipeline. Lookup runs in the background;
-    /// publication continues on the caller's captured synchronization context.
+    /// 窗口级、单飞（single-flight）查询管线。查找在后台运行；
+    /// 结果发布继续在调用方捕获的同步上下文上执行。
     /// </summary>
     internal sealed class DebouncedQueryCoordinator<TResult>
     {
@@ -45,8 +45,8 @@ namespace Shortpad.Helpers.Common
                 TResult result;
                 try
                 {
-                    // An older non-cooperative lookup may still be running. The gate
-                    // prevents an overlap, and the generation check rejects its result.
+                    // 较旧且不响应取消的查询可能仍在运行。门控可防止
+                    // 重叠，而代次检查会丢弃其结果。
                     result = await Task.Run(() => lookup(keyword, token), token);
                 }
                 finally
@@ -62,11 +62,11 @@ namespace Shortpad.Helpers.Common
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                // Superseded or closed.
+                // 已被取代或已关闭。
             }
             catch (Exception) when (!IsCurrent(source, generation))
             {
-                // A stale provider failure must not surface in the newer query.
+                // 过时的查询提供者故障不得出现在较新的查询中。
             }
             finally
             {
@@ -74,7 +74,7 @@ namespace Shortpad.Helpers.Common
                 {
                     if (_active == source)
                         _active = null;
-                    // Each invocation owns its CTS until its lookup has completed.
+                    // 每次调用持有自己的 CTS，直到对应查找完成。
                     source.Dispose();
                 }
             }

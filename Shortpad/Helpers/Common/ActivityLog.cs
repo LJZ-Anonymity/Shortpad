@@ -12,7 +12,7 @@ internal static class ActivityLog
     private static readonly ConditionalWeakTable<Window, VisibilityState> Windows = new();
     private static bool registered;
 
-    // Track application windows without recording window titles or external window contents.
+    // 记录应用窗口，但不记录窗口标题或外部窗口内容。
     internal static void RegisterWindows()
     {
         if (registered) return;
@@ -38,7 +38,7 @@ internal static class ActivityLog
 
     internal static void ActionTriggered(ButtonData action)
     {
-        // Titles are user supplied. Bound their length and keep each event on one line.
+        // 标题由用户提供。限制其长度，并保证每条事件保持单行。
         string title = new string((action.Title ?? "").Take(80).Select(c => char.IsControl(c) ? ' ' : c).ToArray());
         string uid = Guid.TryParseExact(action.ActionUid, "N", out _) ? action.ActionUid : "未知";
         AppLog.Info($"触发动作：{title}，类型 {action.ActionType}，ID {uid}");

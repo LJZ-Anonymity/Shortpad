@@ -7,13 +7,13 @@ using System.Windows;
 namespace Shortpad.UI.Media;
 
 /// <summary>
-/// Lucide SVG geometry, rendered natively by WPF without decoding a bitmap.
+/// 以 WPF 原生方式渲染的 Lucide SVG 几何图形，无需解码位图。
 /// Source: https://github.com/lucide-icons/lucide/tree/main/icons
-/// License: ISC; Feather-derived icons also MIT (see THIRD_PARTY_LICENSES.md).
+/// 许可证：ISC；源自 Feather 的图标同时采用 MIT（见 THIRD_PARTY_LICENSES.md）。
 /// </summary>
 public static class LucideIcons
 {
-    // Lucide icons (ISC); see THIRD_PARTY_LICENSES.md.
+    // Lucide 图标（ISC）；见 THIRD_PARTY_LICENSES.md。
     public static DrawingImage Palette { get; } = Create(
         Geometry.Parse("M12 22a10 10 0 1 1 10-10c0 2.8-2.2 5-5 5h-1.8a2 2 0 0 0-1.6 3.2A1.2 1.2 0 0 1 12 22z"),
         new EllipseGeometry(new Point(7.5, 10.5), 0.5, 0.5),
@@ -41,12 +41,12 @@ public static class LucideIcons
         new RectangleGeometry(new Rect(14, 15, 7, 6), 1, 1),
         Geometry.Parse("M6.5 9v5a4 4 0 0 0 4 4H14 M17.5 15v-5a4 4 0 0 0-4-4H10"));
 
-    // Preserve the SVG's 24 x 24 viewBox, 2-unit rounded stroke and transparent fill.
-    // The opaque black stroke also serves as the mask used by IconImage.
+    // 保留 SVG 的 24 x 24 viewBox、2 单位圆角描边和透明填充。
+    // 不透明黑色描边同时作为 IconImage 使用的蒙版。
     public static DrawingImage Plus { get; } = Create(
         Geometry.Parse("M5,12 L19,12 M12,5 L12,19"));
 
-    // Lucide square-terminal (ISC), 24 × 24 viewBox.
+    // Lucide square-terminal（ISC），24 × 24 viewBox。
     public static DrawingImage SquareTerminal { get; } = Create(
         new RectangleGeometry(new Rect(2, 4, 20, 16), 2, 2),
         Geometry.Parse("M6 8 l4 4 -4 4 M12 16 h6"));
@@ -316,7 +316,7 @@ public static class LucideIcons
         pen.Freeze();
 
         var drawing = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 24, 24)) };
-        // A transparent drawing retains the original SVG viewport and padding.
+        // 透明绘图保留原始 SVG 视口与留白。
         drawing.Children.Add(new GeometryDrawing(
             Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 24, 24))));
         foreach (var path in paths)

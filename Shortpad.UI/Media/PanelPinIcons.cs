@@ -8,7 +8,7 @@ using System.IO;
 
 namespace Shortpad.UI.Media;
 
-/// <summary>Shortpad's original pin shapes, redrawn as SVG and rendered as frozen WPF vectors.</summary>
+/// <summary>Shortpad 自制的固定/取消固定图形，重新绘制为 SVG 并以冻结的 WPF 矢量渲染。</summary>
 public static class PanelPinIcons
 {
     public static DrawingImage Pin { get; } = Load("panel-pin.svg");

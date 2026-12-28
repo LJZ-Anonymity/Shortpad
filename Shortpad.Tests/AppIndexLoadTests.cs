@@ -57,7 +57,7 @@ public sealed class AppIndexLoadTests(ITestOutputHelper output)
                 string.Equals(app.Location, target, StringComparison.OrdinalIgnoreCase));
         output.WriteLine($"Executable shortcuts indexed: {shortcuts.Length}");
 
-        // Optional local read-only probe of the same MCP search entry point.
+        // 可选的本机只读探测，使用与 MCP 搜索相同的入口。
         string? query = Environment.GetEnvironmentVariable("SHORTPAD_TEST_APPLICATION_QUERY");
         if (!string.IsNullOrWhiteSpace(query))
         {

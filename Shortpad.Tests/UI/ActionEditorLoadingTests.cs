@@ -35,7 +35,7 @@ public sealed class ActionEditorLoadingTests
                 var editor = Assert.IsAssignableFrom<UserControl>(Assert.Single(grid.Children));
                 Assert.Equal(editorType, editor.GetType());
 
-                // A later database change must not cause the child to read a second version.
+                // 后续数据库变更不得让子编辑器读取到第二个版本。
                 data.Title = "后续修改";
                 db.UpdateAction(data, "common");
                 editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));

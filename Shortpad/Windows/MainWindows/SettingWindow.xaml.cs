@@ -395,7 +395,7 @@ namespace Shortpad.Windows.MainWindows
             _navigating = true;
             try
             {
-                // Release the previous page before constructing the next one.
+                // 构造下一页之前释放上一页。
                 PageHost.Content = null;
                 var content = page.Create();
                 PageHost.Content = content;
@@ -416,7 +416,7 @@ namespace Shortpad.Windows.MainWindows
             if (record && _navigationReady) RecordCurrentPage();
         }
 
-        // The About page has its own two tabs. Record a real tab switch as navigation.
+        // 关于页面有两个子标签。将真实的标签切换记录为导航。
         internal void NotifyAboutSection(bool privacy)
         {
             if (_navigating || _currentPage is not (SettingsPageId.About or SettingsPageId.Privacy)) return;
@@ -467,7 +467,7 @@ namespace Shortpad.Windows.MainWindows
             try
             {
                 _pageView.Refresh();
-                // Filtering only previews results. It never opens or records a page.
+                // 过滤仅预览结果，绝不打开或记录页面。
                 NavigationList.SelectedItem = _pages.FirstOrDefault(p =>
                     p.Id == (_currentPage is { } current ? ParentPage(current) : (SettingsPageId?)null)
                     && MatchesSearch(p, SearchBox.Text));

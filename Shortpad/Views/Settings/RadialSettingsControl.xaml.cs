@@ -161,7 +161,7 @@ public partial class RadialSettingsControl : UserControl
             bool conflict = RadialTriggers.Conflicts(value, panel);
             yield return new(value, label, !conflict, conflict ? "已被面板触发占用" : null);
         }
-        // Preserve an existing function-key binding until the user changes it.
+        // 保留现有的功能键绑定，直到用户主动修改它。
         if (RadialTriggers.IsFunction(saved)) yield return new(saved, "F" + (saved - 0x70 + 1), true, null);
     }
 
@@ -177,7 +177,7 @@ public partial class RadialSettingsControl : UserControl
             config = catalog.Resolve(config);
             var known = actions.ToHashSet();
             var cleaned = RadialLayoutResolver.RemoveInvalid(config, known.Contains);
-            config = cleaned; // Opening the editor must not write configuration.
+            config = cleaned; // 打开编辑器时绝不能写入配置。
             draft = config with
             {
                 Global = config.Global.ToArray(),
@@ -284,8 +284,8 @@ public partial class RadialSettingsControl : UserControl
     private void UpdateInlinePreviewSize()
     {
         if (inlineAvailableWidth <= 0 || inlineAvailableHeight <= 0) return;
-        // The header, wrapped hint, slot controls and card margins vary with DPI
-        // and available width. Measure their actual space instead of a fixed offset.
+        // 页眉、换行提示、槽位控件和卡片外边距会随 DPI
+        // 与可用宽度变化。应测量它们的实际占用，而非使用固定偏移。
         double chrome = SceneActionsGroup.ActualHeight - PreviewViewbox.ActualHeight
             + SceneActionsGroup.Margin.Top + SceneActionsGroup.Margin.Bottom;
         if (SceneActionsGroup.ActualHeight <= 0 || PreviewViewbox.ActualHeight <= 0)
@@ -535,8 +535,8 @@ public partial class RadialSettingsControl : UserControl
         if (inlineScene) SaveInlineSlots(changes, revealGlobal: true);
         else
         {
-            // Apply both ends to the same draft before publishing the new preview.
-            // An inherited source must be explicitly disabled in this scene.
+            // 在发布新预览前，把两端同时应用到同一份草稿。
+            // 被继承的来源必须在该场景中显式禁用。
             if (editingScene == null)
             {
                 draft.Global[from] = second;
@@ -556,9 +556,9 @@ public partial class RadialSettingsControl : UserControl
         }
     }
 
-    // A disabled common slot masks the global slot at runtime. When the user
-    // explicitly moves a global action there, let that slot inherit again.
-    // Keep explicit actions and all other scene overrides untouched.
+    // 禁用的通用槽位会在运行时遮蔽全局槽位。当用户
+    // 显式把全局动作移到这里时，让该槽位重新继承。
+    // 保留显式动作与所有其他场景覆盖不动。
     private static void RevealGlobalSlots(RadialConfiguration config, IEnumerable<int> indices)
     {
         if (!config.Scenes.TryGetValue("common", out var common)) return;
@@ -662,7 +662,7 @@ public partial class RadialSettingsControl : UserControl
         if (snapshot == null || draft == null) return false;
         try
         {
-            // Restore only if the file is still the version written by this window.
+            // 仅当文件仍是本窗口写入的版本时才恢复。
             var restored = RadialConfigurationStore.ForCurrentUser().Save(checkpoint.Snapshot.Configuration, snapshot.ETag);
             snapshot = restored;
             draft = draft with { Revision = restored.Configuration.Revision };

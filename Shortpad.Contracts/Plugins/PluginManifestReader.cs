@@ -8,7 +8,7 @@ namespace Shortpad.Contracts.Plugins;
 public sealed record PluginManifest(string Id, string Name, string Version, string Author,
     string Description, int MinHostApiVersion);
 
-/// <summary>Reads the optional assembly attribute without loading the plugin assembly.</summary>
+/// <summary>读取可选程序集特性，不加载插件程序集。</summary>
 public static class PluginManifestReader
 {
     public static PluginManifest? Read(string path)

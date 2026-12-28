@@ -23,7 +23,7 @@ internal static class ActionSequenceFormat
 
 internal sealed record SequenceAction(ButtonData Data, string Table);
 
-// Resolve every step immediately before dispatch. A sequence never grants a child permission.
+// 派发前立即解析每个步骤。序列绝不会向子步骤授予权限。
 internal sealed class ActionSequenceRunner(Func<string, SequenceAction?> resolve,
     Func<SequenceAction, CancellationToken, Task<bool>> dispatch)
 {

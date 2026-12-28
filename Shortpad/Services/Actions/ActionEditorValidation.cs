@@ -2,7 +2,7 @@ using Shortpad.Contracts.Models;
 
 namespace Shortpad.Services.Actions;
 
-// Editor readiness only. Paths may be offline, shell commands or URI protocols.
+// 仅检查编辑器就绪状态。路径可能离线，也可能是 Shell 命令或 URI 协议。
 internal static class ActionEditorValidation
 {
     internal static int ReadSelectionIndex(string? value, int count) =>

@@ -7,7 +7,7 @@
     {
         OpenFile = 0,      // 打开文件/文件夹
         OpenWebsite = 1,
-        // 2 was OpenFiles. Preserve the remaining persisted values.
+        // 2 曾用于 OpenFiles，其余持久化枚举值必须保持不变。
         OpenUwpApp = 3,
         OpenUri = 4,
         LoadPlugin = 5,
@@ -19,7 +19,7 @@
 
     public static class ActionTypeNames
     {
-        // Existing databases and MCP settings may contain the former enum name.
+        // 现有数据库与 MCP 设置中可能仍保存旧枚举名。
         public static bool TryParse(string? value, out ActionType type)
         {
             if (string.Equals(value, "LoadExtension", StringComparison.OrdinalIgnoreCase))

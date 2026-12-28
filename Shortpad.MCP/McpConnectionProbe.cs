@@ -7,11 +7,16 @@ namespace Shortpad.Mcp;
 
 public sealed record McpProbeResult(string Code, string Message, int ToolCount = 0);
 
+/// <summary>
+/// 使用最小 MCP 握手流程探测服务是否可达、令牌是否有效以及工具列表是否正常。
+/// 支持 JSON 与 SSE 两种响应格式，并返回稳定的错误码供设置界面展示。
+/// </summary>
 public static class McpConnectionProbe
 {
     public static async Task<McpProbeResult> TestAsync(HttpClient client, Uri endpoint, string? token,
         CancellationToken cancellationToken = default)
     {
+        // 连接测试最多等待 5 秒，取消令牌由调用方与超时共同控制。
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         var ct = timeout.Token;
@@ -38,6 +43,7 @@ public static class McpConnectionProbe
                 string body = await response.Content.ReadAsStringAsync(ct);
                 if (response.Content.Headers.ContentType?.MediaType == "text/event-stream")
                 {
+                    // SSE 由多行 data 事件组成，只取包含响应 id 的第一条结果。
                     var data = body.Split('\n').Where(l => l.StartsWith("data:", StringComparison.Ordinal))
                         .Select(l => l[5..].Trim()).FirstOrDefault(l => l.Contains("\"id\"", StringComparison.Ordinal));
                     body = data ?? throw new JsonException();
@@ -50,6 +56,7 @@ public static class McpConnectionProbe
                 }
                 return doc;
             }
+            // 协商协议版本后，后续请求都要在 MCP-Protocol-Version 头中回传该版本。
             using var init = await Send(new { jsonrpc = "2.0", id = 1, method = "initialize",
                 @params = new { protocolVersion = "2025-03-26", capabilities = new { },
                     clientInfo = new { name = "Shortpad connection test", version = "1.0" } } });

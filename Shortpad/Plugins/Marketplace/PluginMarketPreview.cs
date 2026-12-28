@@ -8,7 +8,7 @@ using Shortpad.UI.Media;
 
 namespace Shortpad.Plugins.Marketplace;
 
-/// <summary>A lightweight view of the public catalog. Installation remains in the market window.</summary>
+/// <summary>公共插件目录的轻量视图。安装仍在市场窗口中进行。</summary>
 public sealed class PluginMarketPreview : UserControl
 {
     private readonly StackPanel cards = new();

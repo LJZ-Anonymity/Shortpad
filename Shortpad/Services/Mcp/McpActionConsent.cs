@@ -6,7 +6,7 @@ namespace Shortpad.Services.Mcp;
 
 internal static class McpActionConsent
 {
-    // Location in the panel and usage counters may change without changing the action.
+    // 面板中的位置和使用次数可以改变，不改变动作本身。
     internal static string Fingerprint(ButtonData data) => Fingerprint(data,
         data.ActionType == ActionType.LoadPlugin ? McpPluginVerification.Describe(data) : null);
 

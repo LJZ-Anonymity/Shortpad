@@ -364,7 +364,7 @@ namespace Shortpad.Windows.MainWindows
                         (previous.Keyword != highlight || previous.Text != result.Title))
                         TextBlockHelper.SetHighlight(title, new HighlightTextData { Text = result.Title, Keyword = highlight });
                     existing.IsEnabled = true;
-                    // Most updates retain the same order; avoid a linear IndexOf for each row.
+                    // 多数更新保持原有顺序；避免为每一行做线性 IndexOf。
                     if (position >= stackPanel.Children.Count || !ReferenceEquals(stackPanel.Children[position], existing))
                     {
                         stackPanel.Children.Remove(existing);
@@ -560,7 +560,7 @@ namespace Shortpad.Windows.MainWindows
             if (!btn.IsEnabled) return;
             if (btn.Tag is OpenWindowTarget window)
             {
-                // Let the selected window come forward even when search is pinned.
+                // 即使搜索窗口已固定，也让选中的窗口回到前台。
                 bool wasTopmost = Topmost;
                 if (wasTopmost) { _loweredForWindowActivation = true; Topmost = false; }
                 if (!OpenWindowSearch.Activate(window))
@@ -685,7 +685,7 @@ namespace Shortpad.Windows.MainWindows
 
         private void SearchBox_KeyDown(object sender, KeyEventArgs e)
         {
-            // Let the IME process Enter while composing. Do not mark the key handled.
+            // 输入法组合期间让 IME 处理 Enter。不要标记该按键为已处理。
             if (_activeComposition != null || e.Key == Key.ImeProcessed) return;
 
             if (ScopedSearchQuery.Parse(SearchBox.Text).Scope != SearchScope.Actions) return;

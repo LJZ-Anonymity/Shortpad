@@ -8,8 +8,13 @@ using System.Windows;
 
 namespace Shortpad.Plugins.Marketplace;
 
+/// <summary>
+/// 插件市场包的下载、校验、安装和回滚。
+/// 所有进入插件目录的文件都必须先通过索引大小/SHA-256 与身份校验。
+/// </summary>
 internal static class MarketInstaller
 {
+    // 仅信任 .NET 运行时/WPF 与 Shortpad.Contracts 的程序集引用，插件不得夹带其他依赖。
     private static readonly Lazy<HashSet<string>> Trusted = new(() =>
     {
         string core = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
@@ -25,6 +30,7 @@ internal static class MarketInstaller
 
     internal static string? FindInstalled(string id)
     {
+        // 同一 ID 出现多个已安装文件时拒绝继续，避免市场更新覆盖错误的插件。
         string root = AppPathHelper.PluginFolder;
         if (!Directory.Exists(root)) return null;
         string? found = null;
@@ -42,6 +48,7 @@ internal static class MarketInstaller
 
     internal static async Task InstallAsync(MarketEntry entry, CancellationToken token)
     {
+        // 先核对下载内容与市场索引一致，再写入临时目录做程序集和清单校验。
         byte[] bytes = await MarketCatalog.DownloadPackageAsync(entry.Release, token);
         if (bytes.LongLength != entry.Release.Size ||
             !CryptographicOperations.FixedTimeEquals(SHA256.HashData(bytes), Convert.FromHexString(entry.Release.Sha256)))
@@ -59,6 +66,7 @@ internal static class MarketInstaller
                 name => name.FullName is { } full && Trusted.Value.Contains(full));
             var manifest = PluginManifestReader.Read(staged);
             string expectedVersion = entry.Release.Version.Split('-')[0];
+            // 程序集内嵌 ID、清单 ID/版本/宿主 API 都必须与市场索引吻合。
             if (!string.Equals(image.PluginId, entry.Plugin.Id, StringComparison.Ordinal) ||
                 manifest is null || manifest.Id != entry.Plugin.Id ||
                 manifest.Version != expectedVersion || manifest.MinHostApiVersion != entry.Release.MinHostApi ||
@@ -70,6 +78,7 @@ internal static class MarketInstaller
                 throw new IOException("目标文件名已被其他插件占用。");
             if (installed is not null)
             {
+                // 覆盖安装前保留旧文件，安装失败时仍可供 RestorePreviousAsync 恢复。
                 string backupDir = Path.Combine(AppPathHelper.AppDataRoot, "MarketBackups", entry.Plugin.Id,
                     DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(backupDir);
@@ -108,6 +117,7 @@ internal static class MarketInstaller
         }
         if (!allowedEntries.Any(e => string.Equals(e.Plugin.Id, id, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(e.Release.Sha256, hash, StringComparison.OrdinalIgnoreCase)))
+            // 只允许恢复到当前索引中仍被信任且未被撤销的版本。
             throw new InvalidDataException("备份版本不在当前可信索引中或已被撤销。");
         var image = VerifiedPluginImage.Read(backup, hash, name => name.FullName is { } full && Trusted.Value.Contains(full));
         var manifest = PluginManifestReader.Read(backup);

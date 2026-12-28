@@ -2,7 +2,7 @@ namespace Shortpad.Services.Radial;
 
 internal sealed record RadialActionRef(string Table, int ButtonId, string Fingerprint, string Title)
 {
-    // The remaining fields describe the last resolved snapshot, including for legacy files.
+    // 其余字段描述最近一次解析的快照，包括旧版文件。
     public string? ActionUid { get; init; }
 
     public bool Equals(RadialActionRef? other) => other != null &&

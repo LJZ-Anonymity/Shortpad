@@ -87,7 +87,7 @@ public sealed class PanelTriggerPageLayoutTests
                         await LayoutPass();
                         Assert.Equal(width, combo.ActualWidth, 1);
                         Assert.Equal(height, combo.ActualHeight, 1);
-                        // The same instance may be detached and attached again.
+                        // 同一实例可能被分离后再次附加。
                         host.Content = null;
                         host.Content = page;
                         await LayoutPass();

@@ -12,7 +12,7 @@ internal static class OpenWindowIconLoader
 {
     private static readonly SemaphoreSlim Slots = new(4, 4);
     private const uint GetIcon = 0x007F;
-    private const uint TimeoutFlags = 0x0001 | 0x0002; // SMTO_BLOCK | SMTO_ABORTIFHUNG
+    private const uint TimeoutFlags = 0x0001 | 0x0002; // SMTO_BLOCK 与 SMTO_ABORTIFHUNG 组合标志
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern nint SendMessageTimeout(nint hwnd, uint message, nuint wParam, nint lParam,
@@ -35,7 +35,7 @@ internal static class OpenWindowIconLoader
         if (target.Handle == 0 || target.ProcessId == 0 ||
             GetWindowThreadProcessId(target.Handle, out uint pid) == 0 || pid != target.ProcessId) return null;
 
-        // The window owns the returned handles. Copy before converting and destroy only the copy.
+        // 窗口拥有返回的句柄。转换前先复制，并且只销毁副本。
         nint owned = 0;
         try
         {
@@ -61,7 +61,7 @@ internal static class OpenWindowIconLoader
                 image.Freeze();
                 return image;
             }
-            // Some applications provide only an executable icon.
+            // 部分应用只提供可执行文件图标。
             using var process = Process.GetProcessById((int)pid);
             string? path = process.MainModule?.FileName;
             return path == null ? null : ApplicationIconExtractor.Extract(path);

@@ -3,7 +3,7 @@ using System.Windows;
 
 namespace Shortpad.Views.Actions.Editors;
 
-/// <summary>Shared target field; each editor supplies its own menu and validation.</summary>
+/// <summary>共享的目标输入框；各编辑器自行提供菜单与校验。</summary>
 public partial class ActionTargetInput : UserControl
 {
     public ActionTargetInput()

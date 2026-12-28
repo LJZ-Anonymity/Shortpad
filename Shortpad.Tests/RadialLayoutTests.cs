@@ -181,7 +181,7 @@ public sealed class RadialLayoutTests
             surface.Arrange(new Rect(0, 0, 300, 300));
             byte AlphaAtOuter()
             {
-                // Invalidation is deferred until the next WPF layout/render pass.
+                // 失效会延迟到下一次 WPF 布局/渲染过程才生效。
                 surface.Measure(new Size(300, 300));
                 surface.Arrange(new Rect(0, 0, 300, 300));
                 surface.UpdateLayout();

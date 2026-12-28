@@ -35,7 +35,7 @@ public sealed class ActionPageResponsiveLayoutTests
                     var host = (ContentControl)window.FindName("InlineRadialHost");
                     var radial = Assert.IsType<RadialSettingsControl>(host.Content);
                     var preview = (Viewbox)radial.FindName("PreviewViewbox");
-                    // Windows may constrain the requested width to the desktop work area.
+                    // Windows 可能将请求的宽度限制在桌面工作区内。
                     bool initiallyNarrow = window.ActualWidth < 1050;
                     if (initiallyNarrow)
                     {
@@ -66,8 +66,8 @@ public sealed class ActionPageResponsiveLayoutTests
                     Assert.True(cardBottom <= wheel.ActualHeight + 2, $"Card bottom {cardBottom}, viewport {wheel.ActualHeight}");
                     expand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    // Pages must have a single scroll owner even when the last page
-                    // contains focusable action buttons.
+                    // 即使最后一页包含可聚焦的动作按钮，
+                    // 各页也必须只有一个滚动宿主。
                     var pages = (ItemsControl)window.FindName("MainListView");
                     Assert.IsNotType<ListView>(pages);
                     Button? lastButton = null;

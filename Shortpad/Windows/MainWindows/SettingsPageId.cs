@@ -1,6 +1,6 @@
 namespace Shortpad.Windows.MainWindows
 {
-    // Values match the historical LastPage values stored in the convention table.
+    // 值与 convention 表里保存的历史 LastPage 值一致。
     public enum SettingsPageId
     {
         Convention = 111,

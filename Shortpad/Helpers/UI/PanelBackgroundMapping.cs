@@ -3,7 +3,7 @@ using System.Windows;
 
 namespace Shortpad.Helpers.UI;
 
-// Coordinates are DIPs in the MainWindow image, never screen coordinates.
+// 坐标是 MainWindow 图像中的 DIP，绝不是屏幕坐标。
 internal static class PanelBackgroundMapping
 {
     internal static Rect? TitleViewbox(Rect image, Rect region, double height)
@@ -56,7 +56,7 @@ internal sealed record PanelRegion(string Table, int Rows, int Pages, Rect Bound
 internal sealed record PanelBackgroundSnapshot(ImageSource Source, double Opacity, Rect ImageBounds,
     double ButtonSize, PanelRegion Global, PanelRegion Common);
 
-// One live snapshot for the resident panel. Consumers do not own or copy the image.
+// 常驻面板使用一份实时快照。使用方不拥有也不复制该图像。
 internal sealed class PanelBackground
 {
     internal static PanelBackground Current { get; } = new();

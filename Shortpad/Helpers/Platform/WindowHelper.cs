@@ -128,7 +128,7 @@ namespace Shortpad.Helpers.Platform
             SetWindowPos(hWnd, new nint(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE); // 设置窗口置顶
         }
 
-        // Restore foreground order without leaving the owner permanently topmost.
+        // 恢复前台顺序，同时不使所有者窗口永久置顶。
         internal static void ActivateRestoredWindow(Window window)
         {
             if (!window.IsVisible) return;

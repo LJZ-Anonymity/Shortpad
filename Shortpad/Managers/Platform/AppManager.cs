@@ -185,7 +185,7 @@ namespace Shortpad.Managers.Platform
             try
             {
                 // ① 预热图标缓存（懒加载，仅一次）
-                // Icon cache is initialized on demand for visible rows.
+                // 图标缓存按需为可见行初始化。
 
                 // ② 枚举所有 UWP 包
                 var packages = _packageManager.FindPackagesForUser("").ToList();
@@ -273,7 +273,7 @@ namespace Shortpad.Managers.Platform
         /// <summary>
         /// 获取 UWP 图标（三级回退）：
         ///   ① UwpIconResolver 的磁盘缓存（含 unplated 优先）
-        ///   ② WinRT DisplayInfo.GetLogo(400x400)
+        ///   ② WinRT 的 DisplayInfo.GetLogo(400x400)
         /// </summary>
         private async Task<ImageSource> GetUwpAppIconAsync(
             AppListEntry appEntry, string packageFamilyName, string aumid)
@@ -340,7 +340,7 @@ namespace Shortpad.Managers.Platform
             if (icon != null)
             {
                 _iconCache[filePath] = new WeakReference<ImageSource>(icon);
-                // Reclaim dead entries during use instead of waking the resident process on a timer.
+                // 在使用过程中回收失效条目，而不是用定时器唤醒常驻进程。
                 if (Interlocked.Increment(ref _iconInsertions) % 128 == 0)
                     CleanupIconCache(null);
             }

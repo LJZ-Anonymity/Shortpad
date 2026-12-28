@@ -80,7 +80,7 @@ namespace Shortpad.Plugins
             }
         }
 
-        // Verified hosts are kept separate from ordinary, unpinned hosts.
+        // 已验证的宿主与普通、未固定的宿主分开保留。
         internal bool LoadVerifiedModule(string modulePath, string hash, string id, Func<bool> authorized)
         {
             if (_isShuttingDown || !_lifecycleGate.Wait(GateWaitTimeout)) return false;

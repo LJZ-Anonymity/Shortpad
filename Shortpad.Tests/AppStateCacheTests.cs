@@ -20,7 +20,7 @@ public sealed class AppStateCacheTests
             command.CommandText = "UPDATE Convention SET EnableMemoryOptimization = 1 WHERE ID = 1";
             command.ExecuteNonQuery();
             AppStateManager.LoadSettings();
-            // The hook must not need a database read on its next rule check.
+            // 钩子下一次规则检查不得访问数据库。
             var field = typeof(AppStateManager).GetField("_blacklistRules", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(field?.GetValue(null));
             Assert.Same(field!.GetValue(null), AppStateManager.BlacklistRules);

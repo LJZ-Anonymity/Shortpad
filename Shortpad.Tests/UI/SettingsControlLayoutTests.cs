@@ -80,7 +80,7 @@ public sealed class SettingsControlLayoutTests
                     var add = (Button)page.FindName("BlacklistAddButton");
                     var unknown = (Button)page.FindName("UnknownProcessButton");
                     var directory = (Button)page.FindName("AddDirectoryButton");
-                    // Also cover the state in which the unknown-process rule already exists.
+                    // 还要覆盖未知进程规则已存在的状态。
                     foreach (var visibility in new[] { Visibility.Visible, Visibility.Collapsed })
                     {
                         unknown.Visibility = visibility;

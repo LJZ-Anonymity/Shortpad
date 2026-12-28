@@ -171,8 +171,8 @@ namespace Shortpad.Database.Core
             return true;
         }
 
-        // The write transaction and INSERT OR IGNORE prevent overwriting a slot
-        // changed after the picker displayed it.
+        // 写事务与 INSERT OR IGNORE 可避免覆盖选择器展示后
+        // 已被修改的槽位。
         internal string TryInsertFileAction(ButtonData data, string table)
         {
             using var connection = OpenConnection();
@@ -556,7 +556,7 @@ namespace Shortpad.Database.Core
                 ?? throw new InvalidDataException("动作文件内容为空。");
             ButtonData newData = new ButtonData
             {
-                // An imported action is a new local action, even when replacing an occupied slot.
+                // 导入的动作始终是新的本地动作，即使替换了已占用的槽位。
                 ActionUid = Guid.NewGuid().ToString("N"),
                 ButtonID = buttonID,
                 Title = data.Title,
@@ -624,11 +624,11 @@ namespace Shortpad.Database.Core
             size += data.Description?.Length * 2 ?? 0; // 描述字符串长度 * 2
 
             // 固定大小计算
-            size += 4; // ActionType (enum)
-            size += 4; // ButtonID (int)
-            size += 8; // CreateTime (DateTime)
-            size += 8; // LatestEditTime (DateTime)
-            size += 4; // UsedTimes (int)
+            size += 4; // ActionType（枚举）
+            size += 4; // ButtonID（int）
+            size += 8; // CreateTime（DateTime）
+            size += 8; // LatestEditTime（DateTime）
+            size += 4; // UsedTimes（int）
 
             return size;
         }

@@ -25,8 +25,8 @@ public static class CodexConfigInstaller
         return Path.Combine(Path.GetFullPath(home), "config.toml");
     }
 
-    // Only our own exact, trailing block can be replaced. All other same-name entries
-    // are left for manual resolution, including dotted and inline TOML definitions.
+    // 仅替换属于本安装器、精确匹配的末尾区块；其他同名条目
+    // 留给人工处理，包括点号分隔和内联 TOML 定义。
     internal static string Merge(string original, int port, bool token)
     {
         if (port is < 1024 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
@@ -65,7 +65,7 @@ public static class CodexConfigInstaller
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(directory);
-        // A cooperating installer lock prevents two Shortpad instances writing together.
+        // 使用协作式安装器锁，避免两个 Shortpad 实例同时写入。
         using var gate = new FileStream(path + ".shortpad.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         bool exists = File.Exists(path);
         byte[] original = exists ? File.ReadAllBytes(path) : [];
@@ -118,7 +118,7 @@ public static class CodexConfigInstaller
             try
             {
                 string path = ConfigPath();
-                // Validate conflicts before changing the user environment.
+                // 在修改用户环境变量前先验证冲突。
                 _ = Merge(File.Exists(path) ? File.ReadAllText(path) : "", port, needsToken);
                 if (needsToken)
                 {

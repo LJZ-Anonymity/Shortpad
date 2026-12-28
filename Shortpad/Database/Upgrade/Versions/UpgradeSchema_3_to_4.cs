@@ -3,6 +3,7 @@ using System.Data.SQLite;
 
 namespace Shortpad.Database.Upgrade.Versions;
 
+/// <summary>数据库结构 3→4：为所有按钮表补充唯一动作 ID（ActionUid）。</summary>
 internal sealed class UpgradeSchema_3_to_4 : IDatabaseUpgradeStep
 {
     public int FromSchemaVersion => 3;
@@ -17,6 +18,7 @@ internal sealed class UpgradeSchema_3_to_4 : IDatabaseUpgradeStep
     internal static void Migrate(Func<SQLiteConnection> open, IEnumerable<string> tables)
     {
         using var db = open();
+        // 表结构修改和旧数据回填必须在同一事务内完成，失败时整体回滚。
         using var tx = db.BeginTransaction();
         foreach (string table in tables)
         {
@@ -30,6 +32,7 @@ internal sealed class UpgradeSchema_3_to_4 : IDatabaseUpgradeStep
                 using var alter = new SQLiteCommand($"ALTER TABLE {quoted} ADD COLUMN ActionUid TEXT", db, tx);
                 alter.ExecuteNonQuery();
             }
+            // 为存量动作生成 32 位十六进制随机 ID；已存在的非空值保持不变。
             using var fill = new SQLiteCommand(
                 $"UPDATE {quoted} SET ActionUid = lower(hex(randomblob(16))) WHERE ActionUid IS NULL OR ActionUid = ''", db, tx);
             fill.ExecuteNonQuery();

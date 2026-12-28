@@ -12,7 +12,7 @@ using Shortpad.UI.Media;
 
 namespace Shortpad.Services.WebsiteIcons;
 
-// Called only by the explicit website icon acquisition commands.
+// 仅由显式的网站图标获取命令调用。
 internal static class WebsiteIconFetcher
 {
     private const int MaxIcon = 256 * 1024, MaxHtml = 64 * 1024;
@@ -30,7 +30,7 @@ internal static class WebsiteIconFetcher
                 !(b[0] == 192 && (b[1] == 168 || b[1] == 0 || b[1] == 2)) &&
                 !(b[0] == 100 && b[1] is >= 64 and <= 127) &&
                 !(b[0] == 198 && b[1] is 18 or 19 or 51) && !(b[0] == 203 && b[1] == 0);
-        // Permit global unicast only, excluding documentation and transition ranges.
+        // 只允许全局单播地址，排除文档与过渡地址段。
         return address.AddressFamily == AddressFamily.InterNetworkV6 && (b[0] & 0xe0) == 0x20 &&
             !(b[0] == 0x20 && b[1] == 0x02) &&
             !(b[0] == 0x20 && b[1] == 0x01 && (b[2] == 0 || b[2] == 0x0d && b[3] == 0xb8));
@@ -46,7 +46,7 @@ internal static class WebsiteIconFetcher
         if (Cache.TryGetValue(key, out var cached)) return cached;
         try
         {
-            // Do not bypass an OS proxy. Direct connections are pinned to validated DNS answers.
+            // 不要绕过操作系统代理。直连会被固定到已验证的 DNS 答案。
             if (!HttpClient.DefaultProxy.IsBypassed(origin)) return fallback;
             using var handler = new SocketsHttpHandler
             {

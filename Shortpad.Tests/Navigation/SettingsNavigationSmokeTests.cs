@@ -18,8 +18,8 @@ public class SettingsNavigationSmokeTests
     [DesktopNavigationFact]
     public async Task SettingsWindowRestoresAndRemembersPages()
     {
-        // WPF owns one Application per process, so run the window in the test executable.
-        // Stage the executable so its settings.ini and database cannot affect other tests.
+        // WPF 每个进程只能有一个 Application，因此窗口在测试可执行文件中运行。
+        // 暂存可执行文件，确保其 settings.ini 与数据库不会影响其他测试。
         string stage = Path.Combine(Path.GetTempPath(), "Shortpad-navigation-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         try

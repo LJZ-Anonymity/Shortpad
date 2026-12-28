@@ -13,7 +13,7 @@ namespace Shortpad.Input
         InputRouteResult Route(RoutedInput input, RadialRouteContext context);
     }
 
-    // Called synchronously by a future input adapter. No I/O, hooks or UI access.
+    // 由未来的输入适配器同步调用；不进行 I/O、不安装钩子、不访问 UI。
     internal sealed class RadialInputRouter(RadialOptions options, double diameter = 0) : IInputRouter
     {
         private readonly RadialMenuInputStateMachine machine = new(options, diameter);
@@ -22,7 +22,7 @@ namespace Shortpad.Input
 
         public InputRouteResult Route(RoutedInput input, RadialRouteContext context)
         {
-            // Injected input never owns or releases a physical gesture.
+            // 注入的输入永远不会占有或释放物理手势。
             if (input.Injected) return new(true, false);
             if (ownedKey is not { } key)
             {
@@ -57,7 +57,7 @@ namespace Shortpad.Input
             return new(true, false);
         }
 
-        // Only the adapter may call this after verifying the physical trigger is up.
+        // 只有在适配器确认物理触发键已松开后，才可调用此方法。
         internal void ResetAfterVerifiedTriggerUp()
         {
             if (ownedKey == null) return;

@@ -265,7 +265,7 @@ namespace Shortpad.Managers
         {
             TryDeleteDirectory(stagingRoot);
             TryDeleteFile(Path.Combine(pendingRoot, MarkerFileName));
-            // Preserve unrelated stages and any rollback data requiring recovery.
+            // 保留无关暂存内容以及任何仍待恢复的回滚数据。
             try { Directory.Delete(pendingRoot, recursive: false); } catch { }
         }
 

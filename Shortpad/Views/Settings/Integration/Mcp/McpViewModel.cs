@@ -804,7 +804,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             OnPropertyChanged(nameof(OpenUriEnabled));
             OnPropertyChanged(nameof(LoadPluginEnabled));
 
-            // Keep per-action exclusions when types are disabled.
+            // 禁用类型时保留逐动作排除项。
             OnPermissionChanged();
             RefreshActionConsents();
         }

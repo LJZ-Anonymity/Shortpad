@@ -12,6 +12,7 @@ using Shortpad.Windows.ToolWindows;
 
 namespace Shortpad.Windows.MainWindows;
 
+/// <summary>应用选择窗口，可按名称/路径筛选、浏览可执行文件或从活动窗口拾取应用。</summary>
 public partial class FindAppsWindow : Window
 {
     private static WeakReference<FindAppsWindow> _findAppsWindowRef = new(null);
@@ -38,6 +39,7 @@ public partial class FindAppsWindow : Window
 
     private async Task ReloadAsync(bool refresh)
     {
+        // 每次加载递增版本号，返回时若已有更新的加载请求则丢弃本次结果。
         int version = ++loadVersion;
         StatusText.Text = "正在加载…";
         try
@@ -45,6 +47,7 @@ public partial class FindAppsWindow : Window
             var manager = new AppManager();
             if (refresh)
             {
+                // 手动刷新时同时清除管理器缓存和全局搜索缓存，确保两边看到最新应用。
                 manager.ClearCache();
                 Shortpad.Services.Search.WindowsSearchService.InvalidateApplications();
             }
@@ -103,6 +106,7 @@ public partial class FindAppsWindow : Window
         string path = e.ProcessPath ?? "";
         var app = new AppInfo
         {
+            // 无法取得进程路径的窗口以 hwnd: 句柄作为位置标识，名称使用窗口标题。
             Name = path.StartsWith("hwnd:", StringComparison.OrdinalIgnoreCase) ? e.WindowTitle : Path.GetFileNameWithoutExtension(path),
             Location = path, Tag = path
         };
@@ -131,6 +135,7 @@ public partial class FindAppsWindow : Window
     private void CloseThisWindow(object sender, RoutedEventArgs e) => Close();
     private void WindowClosed(object? sender, EventArgs e)
     {
+        // 使尚未完成的异步加载失效，并解除窗口选择事件避免回调到已关闭窗口。
         ++loadVersion;
         if (windowSelectWindow != null)
         {

@@ -35,7 +35,7 @@ public sealed class LucideIconsTests
                 byte[] normal = Draw(vector, 96);
                 Assert.True(CountVisible(normal) > 0, $"{property.Name} should draw visible pixels");
 
-                // At 200% DPI the 24-DIP vector is redrawn into 48x48 device pixels.
+                // 在 200% DPI 下，24 DIP 的矢量图会重绘为 48x48 设备像素。
                 byte[] scaled = Draw(vector, 192, Brushes.Red);
                 Assert.Equal(48 * 48 * 4, scaled.Length);
                 Assert.Equal(0, scaled[3]);
@@ -45,7 +45,7 @@ public sealed class LucideIconsTests
                     if (scaled[i + 3] < 250) continue;
                     Assert.Equal((byte)0, scaled[i]);
                     Assert.Equal((byte)0, scaled[i + 1]);
-                    // Pbgra32 premultiplied red equals alpha on antialiased edges too.
+                    // 在抗锯齿边缘上，Pbgra32 预乘格式的红色分量也等于 alpha。
                     Assert.Equal(scaled[i + 3], scaled[i + 2]);
                     opaque++;
                 }

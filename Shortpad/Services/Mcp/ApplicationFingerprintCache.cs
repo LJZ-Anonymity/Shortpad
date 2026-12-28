@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Shortpad.Services.Mcp;
 
-// Search hints only. Execution always reads the file again with useCache=false.
+// 仅用于搜索提示。执行时始终以 useCache=false 重新读取文件。
 internal sealed class ApplicationFingerprintCache
 {
     private const int Capacity = 256;

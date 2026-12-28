@@ -1,6 +1,6 @@
 namespace Shortpad.Contracts.Plugins;
 
-/// <summary>Optional assembly metadata that can be read without loading plugin code.</summary>
+/// <summary>可选的程序集元数据，无需加载插件代码即可读取。</summary>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = false)]
 public sealed class PluginManifestAttribute(
     string id, string name, string version, string author, string description, int minHostApiVersion) : Attribute

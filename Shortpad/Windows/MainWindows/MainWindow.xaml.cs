@@ -105,9 +105,9 @@ namespace Shortpad.Windows.MainWindows
         private readonly DependencyPropertyDescriptor? _imageSourceDescriptor;
         private readonly DependencyPropertyDescriptor? _imageOpacityDescriptor;
 
-        // LayoutUpdated also fires for unrelated descendants. These three visuals are
-        // siblings in MainGrid, so their local offsets, sizes and transforms are
-        // sufficient to detect changes before computing the relative transforms.
+        // LayoutUpdated 也会因无关后代元素触发。这三个视觉元素是
+        // MainGrid 中的兄弟节点，因此它们的局部偏移、尺寸和变换
+        // 已足以在计算相对变换之前检测变化。
         internal readonly record struct VisualLayout(DependencyObject? Parent, Vector Offset, Size Size, Matrix Transform)
         {
             internal static VisualLayout Capture(Visual visual, Size size) => new(
@@ -155,7 +155,7 @@ namespace Shortpad.Windows.MainWindows
             }
             catch (InvalidOperationException)
             {
-                // The visual may be detached while the window is closing.
+                // 窗口关闭期间，该视觉元素可能已脱离视觉树。
                 _lastPanelLayout = null;
                 PanelBackground.Current.Publish(null);
             }
@@ -448,7 +448,7 @@ namespace Shortpad.Windows.MainWindows
             {
                 _refreshScheduled = false;
 
-                // Dirty flags remain pending until ShowWindowSilently refreshes the panel.
+                // 脏标记会保持待处理，直到 ShowWindowSilently 刷新面板。
                 if (_isShutdown || !isInitialized || IsHiddenOrInvisible) return;
                 RefreshOnShow(AppStateManager.CommonState ?? DEFAULT_STYLE);
             }), System.Windows.Threading.DispatcherPriority.Background);
@@ -607,8 +607,8 @@ namespace Shortpad.Windows.MainWindows
         private void RefreshSlotButton(Button button, ActionSlotViewModel slot, double buttonSize)
         {
             buttonManager.RefreshButtonDisplay(button, slot.Data, buttonSize);
-            // Pages can be refreshed while the panel is hidden. Newly created GIFs
-            // must inherit the hidden state before their Loaded event starts playback.
+            // 面板隐藏时也可以刷新页面。新建的 GIF
+            // 必须在 Loaded 事件开始播放前继承隐藏状态。
             if (_isSilentlyHidden) SetButtonAnimationPlaying(button, false);
         }
 
@@ -858,7 +858,7 @@ namespace Shortpad.Windows.MainWindows
         {
             if (ViewModel is not { } vm) return;
             var region = tableName == GLOBAL_STYLE ? vm.Global : vm.Common;
-            // RefreshSlot raises Data changes for the visible slot, which refreshes its button.
+            // RefreshSlot 为可见槽位触发 Data 变更，从而刷新其按钮。
             if (region.Table == tableName) region.RefreshSlot(buttonID);
             if (notifyChange) NotifyActionPageChanged(tableName);
         }

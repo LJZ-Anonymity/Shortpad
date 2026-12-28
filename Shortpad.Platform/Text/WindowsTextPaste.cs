@@ -3,7 +3,7 @@ using Shortpad.Platform.Windows;
 
 namespace Shortpad.Platform.Text;
 
-// Narrow paste support for controls that implement WM_PASTE. No arbitrary key injection.
+// 仅针对实现 WM_PASTE 的控件提供窄范围粘贴支持，不进行任意按键注入。
 public static class WindowsTextPaste
 {
     [StructLayout(LayoutKind.Sequential)]

@@ -9,8 +9,8 @@ namespace Shortpad.Helpers.Platform;
 
 internal static class ApplicationIconExtractor
 {
-    // Request a larger source for scaled displays. The shell selects the closest
-    // available image in the icon group.
+    // 为缩放显示请求更大的源图标。Shell 会选择图标组中
+    // 最接近的可用图像。
     internal const int DefaultSize = 64;
 
     internal static ImageSource? Extract(string path, int size = DefaultSize)

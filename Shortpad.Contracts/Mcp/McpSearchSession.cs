@@ -4,7 +4,7 @@ namespace Shortpad.Contracts.Mcp;
 
 public sealed record McpActionSnapshot(ActionInfo Info, string Fingerprint, bool Allowed, string? Description = null);
 
-// Handles are local to this service instance and expire without exposing database identifiers.
+// 句柄仅属于当前服务实例并会过期，不暴露数据库标识符。
 public sealed class McpSearchSession(
     Func<IReadOnlyList<McpActionSnapshot>> list,
     Func<int, string, McpActionSnapshot?> read,
@@ -52,7 +52,7 @@ public sealed class McpSearchSession(
         }
     }
 
-    // Only the user-written description is supplied here. Never derive it from action parameters.
+    // 这里只提供用户填写的描述，绝不能从动作参数派生。
     public static string? BoundDescription(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;

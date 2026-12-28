@@ -11,7 +11,7 @@ namespace Shortpad.Windows.Menus;
 internal sealed record OperationMenuEntry(string Label, ImageSource? Icon, RoutedEventHandler? Execute,
     OperationMenuEntry[]? Children = null, Func<bool>? IsChecked = null, bool ShowChildrenIndicator = true);
 
-// Each level owns a Popup anchored to the actual parent button.
+// 每一层拥有一个锚定到实际父按钮的 Popup。
 internal sealed class OperationSubmenuController : IDisposable
 {
     private readonly Dictionary<Button, OperationMenuEntry[]> _roots = new();
@@ -81,7 +81,7 @@ internal sealed class OperationSubmenuController : IDisposable
         }
         surface.MouseEnter += (_, _) => _close.Stop();
         surface.MouseLeave += (_, _) => ScheduleClose();
-        // Placement callbacks may run before the first popup layout pass.
+        // 布局回调可能在首次弹出布局过程之前运行。
         surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         surface.Arrange(new Rect(surface.DesiredSize));
         var first = FirstButton(surface);

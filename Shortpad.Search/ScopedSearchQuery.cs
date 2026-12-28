@@ -6,7 +6,7 @@ public sealed record SearchPrefix(SearchScope Scope, string Label, string Symbol
 
 public readonly record struct ScopedSearchQuery(SearchScope Scope, string Text)
 {
-    // Add or replace definitions here to support additional scopes and future user settings.
+    // 在此添加或替换定义即可支持更多搜索范围及未来的用户设置。
     public static IReadOnlyList<SearchPrefix> Prefixes { get; } =
     [
         new(SearchScope.Applications, "系统应用", "#", "/app"),
@@ -39,7 +39,7 @@ public readonly record struct ScopedSearchQuery(SearchScope Scope, string Text)
     }
 }
 
-// A generation prevents an in-progress load from publishing after invalidation.
+// 代次用于阻止失效前已开始的加载在失效后发布结果。
 public sealed class SearchSnapshotCache<T>(Func<CancellationToken, T> load) where T : class
 {
     private readonly object sync = new();

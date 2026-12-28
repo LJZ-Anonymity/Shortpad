@@ -52,8 +52,8 @@ internal static class FileActionFactory
         string result = db.TryInsertFileAction(data, table);
         if (result == "saved")
         {
-            // The action is already committed. A page timestamp failure must not
-            // report the import as unsaved and invite a duplicate retry.
+            // 动作已提交。页面时间戳更新失败不得
+            // 把导入报告为未保存，以免用户重复重试。
             try { pages.UpdateActionPageLastEditTime(table, page); } catch (System.Data.Common.DbException) { }
             AppStateManager.NotifyActionPageChanged(table);
         }

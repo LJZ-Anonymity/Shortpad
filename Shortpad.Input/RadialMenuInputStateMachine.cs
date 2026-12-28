@@ -17,8 +17,8 @@ internal readonly record struct RadialUpdate(RadialStatus Status, long Token, Ra
         (int)direction is >= 0 and < RadialGeometry.Directions ? Ring * RadialGeometry.Directions + (int)direction : -1;
 }
 
-// Async hook delivery can lag the physical key state. Polling may cancel a lost release,
-// but it must never consume a real queued release or synthesize an execution.
+// 异步钩子投递可能落后于物理按键状态。轮询可以取消已丢失的松开事件，
+// 但绝不能消费真实的排队松开事件或伪造一次执行。
 internal sealed class RadialReleaseWatchdog
 {
     internal const long GraceMs = 150;
@@ -32,7 +32,7 @@ internal sealed class RadialReleaseWatchdog
     }
 }
 
-// Tokens identify physical gesture generations.
+// 令牌用于标识物理手势的代次。
 internal sealed class RadialMenuInputStateMachine
 {
     private enum Phase { Idle, Tracking, WaitingForRelease }
@@ -73,8 +73,8 @@ internal sealed class RadialMenuInputStateMachine
     {
         int index = diameter > 0 ? RadialGeometry.HitSlot(anchor, point, diameter, options.DeadZone) :
             RadialMenuHitTest.Hit(anchor, point, options.DeadZone) is { } oldDirection ? (int)oldDirection : -1;
-        // Pointer events may skip across the outer ring in a single move.
-        // Keep it visible beyond its edge, while rejecting out-of-range actions.
+        // 指针事件可能在一次移动中跳过外环。
+        // 让菜单保持在边缘之外可见，同时拒绝超出范围的动作。
         bool extended = diameter > 0 && RadialMenuHitTest.TryDistance(anchor, point, out double distance)
             && distance > RadialGeometry.MiddleRadius * diameter / RadialGeometry.ReferenceDiameter;
         if (index < 0 || (mask & (1u << index)) == 0)
@@ -123,7 +123,7 @@ internal sealed class RadialMenuInputStateMachine
         RadialUpdate result = new(RadialStatus.Cancelled, id);
         if (Valid(time, rev) && RadialMenuHitTest.TryDistance(anchor, point, out var distance))
         {
-            // Release is the final sample, even when no move event was delivered.
+            // 松开事件就是最后一次采样，即使此前没有收到任何移动事件。
             activated |= distance >= options.MoveThreshold;
             if (activated) result = Selection(RadialStatus.Committed, id, point);
         }

@@ -6,12 +6,12 @@ namespace Shortpad.Services.Mcp;
 
 internal enum McpExternalKind { Application, Window }
 
-// Key and Identity stay on the server. Window identity must include process creation identity,
-// not just a reusable HWND/PID. The dispatcher must recheck identity immediately before acting.
+// 密钥与 Identity 只保留在服务端。窗口身份必须包含进程创建标识，
+// 而不仅是可复用的 HWND/PID。调度器在操作前必须立即重新校验身份。
 internal sealed record McpExternalTarget(McpExternalKind Kind, string Key, string Identity, string Name,
     string? Alias = null, string? DiscoveryIdentity = null);
 
-// Discovery and execution are independently enabled; execution still rechecks target identity.
+// 发现与执行分别启用；执行时仍会重新核对目标身份。
 internal sealed class McpExternalSearchSession(
     Func<bool> isLoopback,
     Func<McpExternalKind, bool> scopeEnabled,
@@ -49,8 +49,8 @@ internal sealed class McpExternalSearchSession(
         {
             bool executable = authorized(x.Target, true);
             var target = executable ? (searchRead ?? read)(x.Target.Kind, x.Target.Key) : null;
-            // Application listings carry only the indexed key. Resolve the
-            // current verified identity before issuing an executable handle.
+            // 应用列表只携带索引键。在发出可执行文件句柄前，先解析
+            // 当前已验证的身份。
             bool sameTarget = target is not null && target.Kind == x.Target.Kind && target.Key == x.Target.Key &&
                 (target.Identity == x.Target.Identity ||
                  x.Target.Kind == McpExternalKind.Window && x.Target.DiscoveryIdentity is not null &&

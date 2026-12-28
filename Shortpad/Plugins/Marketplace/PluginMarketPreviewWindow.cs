@@ -8,7 +8,7 @@ using DrawingPoint = System.Drawing.Point;
 
 namespace Shortpad.Plugins.Marketplace;
 
-/// <summary>An independent, manually closed panel for the public plugin catalog.</summary>
+/// <summary>独立的、需手动关闭的公共插件目录面板。</summary>
 internal sealed class PluginMarketPreviewWindow : Window
 {
     private const string Website = "https://ljz-anonymity.github.io/Shortpad/plugins/";

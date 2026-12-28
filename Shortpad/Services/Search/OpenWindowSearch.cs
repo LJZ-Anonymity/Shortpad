@@ -6,6 +6,7 @@ namespace Shortpad.Services.Search;
 
 internal sealed record OpenWindowTarget(nint Handle, uint ProcessId, string Title, string ProcessName);
 
+/// <summary>枚举可切换的顶层可见窗口，并在激活前重新核对句柄、进程和标题。</summary>
 internal static class OpenWindowSearch
 {
     private delegate bool EnumWindowProc(nint handle, nint parameter);
@@ -33,6 +34,7 @@ internal static class OpenWindowSearch
         {
             if (token.IsCancellationRequested) return false;
             if (!IsWindowVisible(handle)) return true;
+            // 14 对应 DWMWA_CLOAKED；UWP 后台框架窗口虽然“可见”但实际被隐藏。
             if (DwmGetWindowAttribute(handle, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
             string title = Title(handle);
             if (string.IsNullOrWhiteSpace(title)) return true;
@@ -49,6 +51,7 @@ internal static class OpenWindowSearch
 
     internal static bool Activate(OpenWindowTarget target)
     {
+        // 句柄可能已被系统复用，激活前必须确认 PID 和标题仍与快照一致。
         if (!IsWindow(target.Handle) || !IsWindowVisible(target.Handle)) return false;
         GetWindowThreadProcessId(target.Handle, out uint pid);
         if (pid != target.ProcessId || !string.Equals(Title(target.Handle), target.Title, StringComparison.Ordinal)) return false;

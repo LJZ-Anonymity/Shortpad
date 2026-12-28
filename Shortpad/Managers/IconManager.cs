@@ -552,16 +552,16 @@ namespace Shortpad.Managers
             // 2. PNG: 89 50 4E 47 0D 0A 1A 0A
             if (CheckSignature(imageData, new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })) return true;
 
-            // 3. JPEG: FF D8 FF
+            // 3. JPEG：FF D8 FF
             if (CheckSignature(imageData, new byte[] { 0xFF, 0xD8, 0xFF })) return true;
 
-            // 4. GIF: 47 49 46 38 (GIF8)
+            // 4. GIF：47 49 46 38（GIF8）
             if (CheckSignature(imageData, new byte[] { 0x47, 0x49, 0x46, 0x38 })) return true;
 
             // 5. ICO: 00 00 01 00
             if (CheckSignature(imageData, new byte[] { 0x00, 0x00, 0x01, 0x00 })) return true;
 
-            // 6. BMP: 42 4D (BM)
+            // 6. BMP：42 4D（BM）
             if (CheckSignature(imageData, new byte[] { 0x42, 0x4D })) return true;
 
             return false;
@@ -697,7 +697,7 @@ namespace Shortpad.Managers
             {
                 string svgContent = File.ReadAllText(filePath);// 读取SVG文件内容
                 var svgDocument = SvgDocument.FromSvg<SvgDocument>(svgContent);// 解析SVG内容为SvgDocument
-                // GetHbitmap can discard alpha. Keep SVG transparency for themed masks.
+                // GetHbitmap 可能丢失 alpha。保留 SVG 透明度以供主题着色使用。
                 using var bitmap = svgDocument.Draw();
                 using var stream = new MemoryStream();
                 bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);

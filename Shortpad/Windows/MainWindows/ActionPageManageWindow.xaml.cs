@@ -592,7 +592,7 @@ namespace Shortpad.Windows.MainWindows
             }
         }
 
-        // One database read per refresh, including empty slots and all pages.
+        // 每次刷新只读取一次数据库，覆盖空槽位和所有页。
         private Dictionary<int, ButtonData> ReadButtonSnapshot(string table) =>
             db2.GetButtonDataByTableName(table).ToDictionary(data => data.ButtonID);
 
@@ -903,7 +903,7 @@ namespace Shortpad.Windows.MainWindows
 
         private void DragScrollOver(object sender, DragEventArgs e)
         {
-            // Use the visible viewport, including when dragging a page by its handle.
+            // 使用可见视口，包括通过手柄拖动页面时。
             if (!(e.Data.GetDataPresent(typeof(ButtonData)) || e.Data.GetDataPresent(ButtonManager.ButtonDataFormat)) ||
                 (e.AllowedEffects & (DragDropEffects.Copy | DragDropEffects.Move)) == 0 ||
                 ScrollViewer.Template?.FindName("PART_ScrollContentPresenter", ScrollViewer) is not ScrollContentPresenter viewport)

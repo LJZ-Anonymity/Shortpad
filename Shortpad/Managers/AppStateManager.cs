@@ -189,7 +189,7 @@ namespace Shortpad.Managers
             Conventions = conventions;
             OpenMainWindowConditions = triggers;
             _blacklistSettings = blacklist;
-            // Keep the small, read-only rules available to the input hook.
+            // 让输入钩子可以使用这套小型只读规则。
             _blacklistRules = rules;
             EnableMemoryOptimization = Conventions?.EnableMemoryOptimization ?? false; // 启用内存优化
             if (EnableMemoryOptimization) // 如果启用内存优化

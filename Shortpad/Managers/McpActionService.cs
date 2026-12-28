@@ -52,7 +52,7 @@ namespace Shortpad.Managers
 
         private IReadOnlyList<McpActionSnapshot> SearchSnapshots(string query)
         {
-            // Filter names and disabled types before hashing actions or opening plugin binaries.
+            // 在计算动作哈希或打开插件二进制文件之前，先按名称和禁用类型过滤。
             return Shortpad.Services.Search.WindowsSearchService.GetActionSnapshot(CancellationToken.None)
                 .Where(x => x.Data.ActionType is { } type && Allowed(type) &&
                     McpSearchSession.MatchScore(x.Data.Title ?? "", query) >= 0)
@@ -67,7 +67,7 @@ namespace Shortpad.Managers
             var type = data.ActionType!.Value;
             var plugin = type == ActionType.LoadPlugin && Allowed(type) ? _describePlugin(data) : null;
             string? pluginGrant = type == ActionType.LoadPlugin ? McpActionConsent.Fingerprint(data, plugin) : null;
-            // Usage counters change on execution and are not part of action identity.
+            // 使用次数在执行时改变，不属于动作身份的一部分。
             var bytes = JsonSerializer.SerializeToUtf8Bytes(new
             {
                 data.ActionUid, data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1,
@@ -279,8 +279,8 @@ namespace Shortpad.Managers
             _ => true
         };
 
-        // Multiple targets and explicit launch arguments previously required a
-        // separate high-risk permission. Do not grant them via the ordinary type.
+        // 多个目标与显式启动参数此前需要单独的
+        // 高风险权限。不要通过普通类型授予这些权限。
         internal static bool IsFileTargetAllowed(ButtonData data)
         {
             if (data.ActionType != ActionType.OpenFile) return true;

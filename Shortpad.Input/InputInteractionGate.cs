@@ -1,6 +1,6 @@
 namespace Shortpad.Input;
 
-// Invalidates work captured before a pause, even if the user resumes before it runs.
+// 使暂停前捕获的工作失效，即使用户在该工作执行前已恢复。
 internal sealed class InputInteractionGate
 {
     private long generation;

@@ -10,6 +10,7 @@ using System.Windows;
 
 namespace Shortpad.Helpers.UI
 {
+    /// <summary>解析场景图标路径并创建菜单/面板使用的图像控件。</summary>
     internal static class SceneIconHelper
     {
         public static readonly IReadOnlyList<string> DefaultSceneTypes = new[] { "_global", "common", "taskbar", "desktop" };
@@ -40,6 +41,7 @@ namespace Shortpad.Helpers.UI
             if (string.IsNullOrEmpty(sceneData.SceneIconPath))
                 return LoadDefaultImage();
 
+            // 旧配置可能仍保存 PNG 路径，先查兼容映射，迁移后统一使用矢量图标。
             if (LegacyIconMap.TryResolve(sceneData.SceneIconPath, out var legacyIcon))
                 return legacyIcon!;
 
@@ -79,6 +81,7 @@ namespace Shortpad.Helpers.UI
             int size = isMenu ? 16 : 24;
             if (IsDefaultScene(sceneData.SceneName))
             {
+                // 默认场景使用单色蒙版，跟随主题图标颜色；自定义场景保留原图颜色。
                 var icon = new IconImage
                 {
                     Margin = new Thickness(5, 0, 0, 0),

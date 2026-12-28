@@ -6,7 +6,7 @@ using Shortpad.Helpers.UI;
 
 namespace Shortpad.Windows.ToolWindows;
 
-// Scoped to MCP settings until other callers explicitly adopt it.
+// 作用域限于 MCP 设置，直到其他调用方显式采用。
 public sealed class ThemeConfirmWindow : Window
 {
     private MessageBoxResult _result = MessageBoxResult.Cancel;

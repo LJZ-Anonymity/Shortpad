@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Shortpad.Contracts.Plugins;
 
-// Optional, explicitly selected plugin operations. The host supplies the window snapshot.
+// 可选的、需用户显式选择的插件操作；宿主负责提供窗口快照。
 public interface IPluginActions
 {
     IReadOnlyList<PluginActionDefinition> GetActions();

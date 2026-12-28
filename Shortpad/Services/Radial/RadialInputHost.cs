@@ -17,7 +17,7 @@ namespace Shortpad.Services.Radial;
 
 internal enum RadialMouseRoute { Pass, Observed, Activated, Click }
 
-// Receives ordered events from the application's existing hook.
+// 接收来自应用现有钩子的有序事件。
 internal sealed class RadialInputHost : IDisposable
 {
     private readonly object sync = new();
@@ -55,7 +55,7 @@ internal sealed class RadialInputHost : IDisposable
     internal static KeyCode ToHookKey(int virtualKey) =>
         Enum.Parse<KeyCode>("VcF" + (virtualKey - 0x70 + 1));
 
-    // Invalidate immediately; a failed or superseded reload leaves the feature disarmed.
+    // 立即失效；重载失败或被取代时，功能保持未启用状态。
     internal void Reload()
     {
         lock (sync)
@@ -74,8 +74,8 @@ internal sealed class RadialInputHost : IDisposable
         }
     }
 
-    // Only one database/icon scan runs at a time. Changes during a scan
-    // invalidate it and cause the worker to load the newest generation.
+    // 同一时间只运行一次数据库/图标扫描。扫描期间的变更
+    // 会使其失效，并让工作线程加载最新代次。
     private void ReloadLoop()
     {
         while (true)
@@ -127,9 +127,9 @@ internal sealed class RadialInputHost : IDisposable
             refs.Add(reference);
             if (bound.Contains(reference)) loadedIcons[reference] = LoadRadialIcon(x.Data.ImagePath);
         }
-        // A runtime reload must never erase saved bindings. A temporarily missing
-        // action is filtered by Resolve until the next reload can validate it.
-        // The editor owns persistent changes.
+        // 运行时重载绝不能抹掉已保存的绑定。暂时缺失的
+        // 动作会在下次重载验证前被 Resolve 过滤掉。
+        // 编辑器负责持久化修改。
         lock (sync)
         {
             if (disposed || request != reloadGeneration) return;
@@ -184,8 +184,8 @@ internal sealed class RadialInputHost : IDisposable
             if (identity == 0 || identity != RadialDesktop.ForegroundIdentity() || !process.HasPath ||
                 AppStateManager.BlacklistRules.IsBlacklisted(process))
                 return new(identity, revision, false, null);
-            // Keep the scene captured at the start of a gesture while the pointer
-            // moves across the wheel. Foreground identity is still checked above.
+            // 手势开始时捕获场景，并在指针跨圆环移动期间保留；
+            // 前台身份仍在上方检查。
             string? captured = gestureScene ?? (active ? context.Scene : pendingKey != 0 ? pendingContext?.Scene : null);
             string scene = captured ?? (ProcessSceneIndex.TryMatch(process.Name, ProcessSceneIndex.NormalizeProcessPath(process.ExePath))
                 ? process.Name : WindowHelper.IsMouseOnTaskbar() ? "taskbar" : WindowHelper.IsMouseOnDesktop() ? "desktop" : "");
@@ -250,8 +250,8 @@ internal sealed class RadialInputHost : IDisposable
             {
                 if (active) return RadialMouseRoute.Observed;
                 Prepare(button, point);
-                // The adapter owns suppressible buttons until release. A short
-                // click is replayed as a complete native down/up pair.
+                // 适配器持有可抑制按钮直到松开。短按
+                // 会作为完整的原生按下/抬起对重放。
                 return pendingKey == button ? RadialMouseRoute.Observed : RadialMouseRoute.Pass;
             }
             if (pendingKey == button) { ClearPending(); return RadialMouseRoute.Click; }
@@ -285,7 +285,7 @@ internal sealed class RadialInputHost : IDisposable
         origin.TryRelativeDip(point, out var relative) &&
         RadialMenuHitTest.TryDistance(default, relative, out var distance) && distance > ActivationRadius(config);
 
-    // Called under sync, after identifying the configured physical trigger.
+    // 在 sync 锁内调用，且已识别配置的物理触发键。
     private bool Trigger(bool down, RadialPoint? mouseEventPoint = null, string? gestureScene = null)
     {
         if (session == null || config == null) return false;
@@ -424,19 +424,19 @@ internal sealed class RadialInputHost : IDisposable
         {
             if (!active || session == null || config == null) { CloseVisual(); return; }
             if (!RadialDesktop.TryCursor(out var point)) { StopLocked(); return; }
-            // Suppressed mouse downs need not appear in GetAsyncKeyState.
+            // 被抑制的鼠标按下可能不会出现在 GetAsyncKeyState 中。
             bool isDown = key is RadialTriggers.Right or RadialTriggers.X1 or RadialTriggers.X2 ||
                 RadialDesktop.IsDown(RadialTriggers.VirtualKey(key));
             if (releaseWatchdog.Observe(isDown, Environment.TickCount64))
             {
-                // Lost release after a grace period: cancel only, never synthesize execution.
+                // 宽限期后仍未收到松开：仅取消，绝不合成执行。
                 session.ResetAfterVerifiedTriggerUp();
                 active = false;
                 ++generation;
                 CloseVisual();
                 return;
             }
-            if (!isDown) return; // The real release event may already be queued by the hook.
+            if (!isDown) return; // 真实松开事件可能已由钩子排队。
             bool sameFrame = RadialDesktop.TryFrame(frame.PhysicalOrigin, topology, out var now) &&
                 now.DpiX == frame.DpiX && now.DpiY == frame.DpiY;
             var current = context with { Allowed = sameFrame && ReadContext() == context };

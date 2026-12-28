@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 
 namespace Shortpad.Contracts.Plugins;
 
-/// <summary>Reads one managed image, verifies its content and rejects external module dependencies.</summary>
+/// <summary>读取托管图像、校验内容并拒绝外部模块依赖。</summary>
 public sealed class VerifiedPluginImage
 {
     private readonly byte[] bytes;
@@ -62,7 +62,7 @@ public sealed class VerifiedPluginImage
         return new VerifiedPluginImage(image, ReadConstantPluginId(pe, reader));
     }
 
-    // Read only a literal Id getter on the implementing type. No plugin code is executed.
+    // 仅通过反射确认实现类型上的字面量 Id getter，不执行任何插件代码。
     private static string? ReadConstantPluginId(PEReader pe, MetadataReader reader)
     {
         var ids = new List<string>();

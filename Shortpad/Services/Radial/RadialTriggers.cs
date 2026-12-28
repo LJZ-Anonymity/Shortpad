@@ -20,8 +20,8 @@ internal static class RadialTriggers
         MouseButton.Button4 => X1, MouseButton.Button5 => X2, _ => 0
     };
 
-    // Clicks and Ctrl+clicks can coexist with a radial drag. Long presses and
-    // right-button movement can activate before the radial gesture completes.
+    // 单击与 Ctrl+单击可以与轮盘拖动共存。长按与
+    // 右键移动可能在轮盘手势完成前触发。
     internal static bool Conflicts(int value, OpenMainWindow? panel) => panel != null && value switch
     {
         Middle => panel.OpenMainWindowByMiddleMouseClickLonger,

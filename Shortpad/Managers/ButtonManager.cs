@@ -524,7 +524,7 @@ namespace Shortpad.Managers
             return image;
         }
 
-        // Preserve the colors of multicolor SVGs and extracted application icons.
+        // 保留多色 SVG 和提取出的应用图标的颜色。
         private static bool IsMonochromeIcon(ImageSource source)
         {
             if (source is not BitmapSource bitmap || bitmap.PixelWidth > 1024 || bitmap.PixelHeight > 1024)

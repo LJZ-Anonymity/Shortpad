@@ -5,7 +5,7 @@ using Shortpad.UI.Media;
 
 namespace Shortpad.UI.Converters;
 
-/// <summary>Recognizes the shared built-in icons by identity, without recoloring user images.</summary>
+/// <summary>按对象标识识别共享内置图标，不对用户图片重新着色。</summary>
 public sealed class IsLucideIconConverter : IValueConverter
 {
     private static readonly HashSet<ImageSource> Icons = typeof(LucideIcons)

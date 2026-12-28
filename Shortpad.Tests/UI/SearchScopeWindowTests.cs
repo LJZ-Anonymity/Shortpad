@@ -95,7 +95,7 @@ public sealed class SearchScopeWindowTests(ITestOutputHelper output)
                 typeof(SearchWindow).GetMethod("SearchWindow_Deactivated", System.Reflection.BindingFlags.Instance |
                     System.Reflection.BindingFlags.NonPublic)?.Invoke(window, [window, EventArgs.Empty]);
                 Assert.Equal(Visibility.Collapsed, help.Visibility);
-                // Deactivation closes an unpinned search window. Exercise the next opening separately.
+                // 未固定的搜索窗口失焦会关闭；下一次打开需单独测试。
                 if (window.IsVisible) window.Close();
                 window = new SearchWindow((_, _) => [], null, null, _ => throw new Exception("Unexpected search"), false)
                     { ShowActivated = false, Opacity = 0 };

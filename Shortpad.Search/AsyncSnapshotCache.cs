@@ -1,6 +1,6 @@
 namespace Shortpad.Search;
 
-/// <summary>Shares one load per generation. Failed loads can be retried.</summary>
+/// <summary>每一代共享一次加载；失败的加载允许重试。</summary>
 public sealed class AsyncSnapshotCache<T>(Func<Task<T>> load) where T : class
 {
     private readonly object gate = new();

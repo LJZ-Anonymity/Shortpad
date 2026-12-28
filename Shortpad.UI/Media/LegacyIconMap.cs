@@ -65,7 +65,7 @@ public static class LegacyIconMap
             ["/Resources/Images/Windows/window_settings.png"] = LucideIcons.Settings,
         };
 
-    /// <summary>Keep default action icons identifiable after saving, without rasterizing their color.</summary>
+    /// <summary>保存后仍保持默认动作图标可识别，且不将其光栅化着色。</summary>
     public static bool TryGetActionDefaultPath(ImageSource? source, out string path)
     {
         path = source switch

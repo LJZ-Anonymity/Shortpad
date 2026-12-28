@@ -7,7 +7,7 @@ namespace Shortpad.Input
         bool Middle, bool MiddleLong, bool RightLong, bool RightMove, bool X1, bool X2,
         bool Ctrl, bool CtrlRight, bool CtrlMiddle);
 
-    // Pure decisions shared with the existing hook handlers. Timing and window effects stay in the adapter.
+    // 与现有钩子处理器共用的纯判定逻辑；计时与窗口副作用留在适配层。
     internal static class LegacyTriggerPolicy
     {
         internal static bool IsOutsideTrigger(TriggerMouseButton button, LegacyTriggerOptions o) =>

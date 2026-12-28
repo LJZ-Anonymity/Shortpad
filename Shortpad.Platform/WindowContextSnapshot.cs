@@ -1,6 +1,6 @@
 namespace Shortpad.Input;
 
-// Published by a platform adapter. Consumers read the last snapshot without calling the OS or UI.
+// 由平台适配器发布；使用方直接读取最近一次快照，无需调用系统或 UI。
 public sealed record WindowContextSnapshot(long WindowIdentity, long Revision, bool Allowed, string? Scene);
 
 public interface IWindowContextSource

@@ -163,7 +163,7 @@ namespace Shortpad.Windows.Menus
         /// </summary>
         protected virtual async void OnWindowDeactivated(object sender, EventArgs e)
         {
-            // A very early deactivation still needs a later check.
+            // 非常早的失焦仍需要稍后再次检查。
             double remaining = MinDisplayTimeMs - (DateTime.Now - _creationTime).TotalMilliseconds;
             if (remaining > 0) await Task.Delay(TimeSpan.FromMilliseconds(remaining));
             if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;

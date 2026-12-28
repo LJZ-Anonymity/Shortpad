@@ -8,6 +8,7 @@ using Shortpad.Managers;
 
 namespace Shortpad.Services.Files;
 
+/// <summary>把外部文件添加为 Shortpad 动作时，选择目标场景和空槽位的对话框。</summary>
 internal sealed class FileImportWindow : Window
 {
     private sealed record Page(string Table, int Index, string Label);
@@ -53,6 +54,7 @@ internal sealed class FileImportWindow : Window
         try
         {
             var db = new ActionPageDatabase();
+            // 只列出有内容且最多前 10 页的场景，和主界面允许编辑的面板范围保持一致。
             pages.ItemsSource = db.GetAllSceneData().Where(s => s.SceneCount > 0)
                 .SelectMany(s => Enumerable.Range(0, Math.Min(s.SceneCount, 10))
                     .Select(i => new Page(s.SceneName, i, s.SceneName + " · " + (i + 1)))).ToArray();
@@ -76,6 +78,7 @@ internal sealed class FileImportWindow : Window
             for (int row = 1; row <= rows; row++)
                 for (int col = 1; col <= 4; col++)
                 {
+                    // 槽位 ID 编码为 页序号*100 + 行号*10 + 列号，与主界面布局约定一致。
                     int id = page.Index * 100 + row * 10 + col;
                     bool filled = occupied.Contains(id);
                     var button = new Button { Content = filled ? "已占用" : $"{row},{col}", IsEnabled = !filled,
@@ -102,6 +105,7 @@ internal sealed class FileImportWindow : Window
             string result = FileActionFactory.Save(path, page.Table, id);
             message.Text = result;
             if (result == "已添加文件动作。") { DialogResult = true; return; }
+            // 保存失败时重新读取占用情况，避免用户基于过期的空槽位再次确认。
             LoadSlots();
             message.Text = result;
         }

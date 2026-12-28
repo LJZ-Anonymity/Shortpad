@@ -66,6 +66,7 @@ namespace Shortpad
         private const string DEFAULT_STYLE = "common";
         private const string TASKBAR_STYLE = "taskbar";
         private const string DESKTOP_STYLE = "desktop";
+        // 鼠标按下时按当前按键计算一次触发策略；UI 线程上的 10ms 定时器据此处理移动/长按。
         private MouseDownDecision _mouseTimerDecision;
         private bool _mouseLongPressEnabled;
 
@@ -79,7 +80,9 @@ namespace Shortpad
         private string _previewPausedPath; // 预览暂停图标路径
         private SimpleGlobalHook? hook; // 全局钩子
         private OrderedInputQueue? inputQueue;
+        // 暂停/恢复与初始启动互斥，防止重复安装或释放全局钩子时产生竞争。
         private bool hookTransition;
+        // 每次暂停都会失效旧 generation，已在队列中的输入回调据此直接丢弃。
         private readonly InputInteractionGate inputGate = new();
         private readonly AsyncLocal<long?> processingInputGeneration = new();
 
@@ -523,6 +526,7 @@ namespace Shortpad
 
         #region 全局钩子与按键判定
 
+        /// <summary>后台启动全局钩子；失败时切换为暂停态并提示用户，避免应用看似可用但无输入。</summary>
         private async Task StartInitialHookAsync()
         {
             hookTransition = true;
@@ -538,11 +542,12 @@ namespace Shortpad
         }
 
         // RunAsync 的任务在钩子停止时结束，使用 HookEnabled 确认启动。
+        /// <summary>释放旧钩子后重新创建输入队列和全局钩子，并同步装载轮盘输入配置。</summary>
         private async Task InitializeHookAsync()
         {
             if (hook != null) DisposeHook();
-            // Radial gestures use their own policy; the panel's optional fullscreen rule
-            // must not disable the wheel in maximized or fullscreen applications.
+            // 径向手势使用独立策略；面板的可选全屏规则
+            // 不得在最大化或全屏应用中禁用轮盘。
             radial ??= new RadialInputHost(Dispatcher, () => !IsBannedFromShortpad() && !TestButtonHoverState.IsHovered);
             radial.Reload();
             inputQueue = new OrderedInputQueue(ex => AppLog.Error("处理输入事件失败", ex));
@@ -933,8 +938,8 @@ namespace Shortpad
             AppStateManager.RecordedTime = now;
         }
 
-        // Calls originate on the UI thread. Chain writes so exit can flush them
-        // without racing the periodic save. Failed increments remain pending.
+        // 调用来自 UI 线程。串联写入，使退出时可以刷新这些记录
+        // 而不会与定时保存发生竞争；失败的增量会保持待处理状态。
         private void QueueUsageSave(double seconds)
         {
             usageWrite = usageWrite.ContinueWith(_ =>
@@ -959,6 +964,7 @@ namespace Shortpad
         /// </summary>
         private void ProcessMouseButtonPress(MouseButton button, OpenMainWindow conditions)
         {
+            // 每次按下都重置计时器并按“当前按键 + 当前设置”重新计算，避免沿用上一次判断。
             AppStateManager.PressTimer.Stop();
             _mouseTimerDecision = LegacyTriggerPolicy.MouseDown(ToTriggerButton(button), TriggerOptions(conditions));
             _mouseLongPressEnabled = LegacyTriggerPolicy.MouseLongPressEnabled(ToTriggerButton(button), TriggerOptions(conditions));
@@ -1353,7 +1359,10 @@ namespace Shortpad
             customMenu.Activate(); // 激活菜单
         }
 
-        // 暂停Shortpad
+        /// <summary>
+        /// 切换暂停/恢复状态。恢复时等待钩子真正启动成功后才解除暂停；
+        /// 任一步失败都强制保持暂停、失效旧输入并提示，防止半初始化状态继续处理输入。
+        /// </summary>
         public async void PauseShortpad(object sender, RoutedEventArgs e)
         {
             if (hookTransition) return;

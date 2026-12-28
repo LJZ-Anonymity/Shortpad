@@ -70,7 +70,7 @@ internal static class ExplorerFileVerb
         }
     }
 
-    // The registry is touched only after an explicit settings-page action.
+    // 仅在用户显式操作设置页后才访问注册表。
     internal static string SetEnabled(bool enabled, string executable, IExplorerVerbStore? store = null)
     {
         store ??= new RegistryStore();

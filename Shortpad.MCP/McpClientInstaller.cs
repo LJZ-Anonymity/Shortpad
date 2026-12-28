@@ -22,8 +22,8 @@ public static class McpClientInstaller
             Environment.GetEnvironmentVariable("SHORTPAD_MCP_TOKEN") != token!.Trim())
             return "请先在 Codex 和 Shortpad 的运行环境中设置与访问令牌一致的 SHORTPAD_MCP_TOKEN。";
 
-        // PowerShell resolves both executable and npm command shims. Only fixed arguments
-        // are placed in the script. The secret is passed through the child environment.
+        // PowerShell 可同时解析可执行文件和 npm 命令 shim；脚本中只放固定参数，
+        // 密钥通过子进程环境变量传递。
         string url = $"http://127.0.0.1:{port}/mcp";
         string script = $"& codex mcp add shortpad --url '{url}'" +
             (hasToken ? " --bearer-token-env-var SHORTPAD_MCP_TOKEN" : "");

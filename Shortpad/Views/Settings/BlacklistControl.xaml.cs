@@ -586,8 +586,8 @@ namespace Shortpad.Views.Settings
             catch { } // 忽略异常
             finally
             {
-                // GetProcesses creates handles for every entry, including filtered-out
-                // processes and those after the early limit.
+                // GetProcesses 会为每个条目创建句柄，包括被过滤掉的
+                // 进程以及超过提前限制后剩余的进程。
                 foreach (var process in processes) process.Dispose();
             }
 

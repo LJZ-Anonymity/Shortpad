@@ -5,7 +5,7 @@ namespace Shortpad.Platform.Windows;
 
 public sealed record ForegroundWindowIdentity(long Handle, int ProcessId, long ProcessStartUtcTicks);
 
-// Capture identity only. Plugins own any Windows-specific operation and must revalidate it.
+// 仅捕获窗口身份；Windows 相关操作由插件自行完成并必须重新校验身份。
 public static class ForegroundWindow
 {
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();

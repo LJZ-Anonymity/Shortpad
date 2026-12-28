@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Shortpad.Mcp;
 
-// Defaults to false outside an authenticated HTTP request. Forwarded headers are not trusted.
+// 非认证 HTTP 请求中默认为 false；不信任转发头。
 public static class McpRequestOrigin
 {
     private static readonly AsyncLocal<bool> Local = new();

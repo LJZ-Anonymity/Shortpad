@@ -5,7 +5,7 @@ namespace Shortpad.Services.Radial;
 
 internal sealed record RadialExecutionContext(long Revision, long WindowIdentity, bool Allowed);
 
-// A single gesture can be consumed once. The host supplies current policy, lookup and UI dispatch.
+// 一次手势只能消费一次。宿主提供当前策略、查找与 UI 派发。
 internal sealed class RadialCommitGate(
     Func<RadialExecutionContext> current,
     Func<RadialActionRef, Task<ButtonData?>> lookup,

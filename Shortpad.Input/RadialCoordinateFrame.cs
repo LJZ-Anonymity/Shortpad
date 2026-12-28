@@ -1,6 +1,6 @@
 namespace Shortpad.Input;
 
-// A gesture uses the monitor scale captured at its origin, including when it crosses a monitor.
+// 一次手势使用其起点处捕获的显示器缩放比例，跨屏时也保持不变。
 internal readonly record struct RadialCoordinateFrame(RadialPoint PhysicalOrigin, double DpiX, double DpiY,
     long TopologyRevision)
 {

@@ -5,7 +5,7 @@ using Shortpad.Input;
 
 namespace Shortpad.Services.Radial;
 
-// Created only by an opted-in host after it has captured a valid foreground/layout snapshot.
+// 仅由选择启用的宿主在捕获有效前台/布局快照后创建。
 internal static class RadialWindowsActions
 {
     internal static RadialCommitGate CreateGate(RadialLayout layout, IWindowContextSource windows,

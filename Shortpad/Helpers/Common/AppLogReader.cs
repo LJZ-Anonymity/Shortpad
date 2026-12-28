@@ -19,7 +19,7 @@ internal static class AppLogReader
     {
         var entries = new List<AppLogEntry>();
         int errors = 0;
-        // Read newest files first; rotation order is independent of clock changes.
+        // 优先读取最新文件；轮转顺序不受系统时钟调整影响。
         for (int index = 0; index <= 3 && entries.Count < MaxEntries; index++)
         {
             token.ThrowIfCancellationRequested();

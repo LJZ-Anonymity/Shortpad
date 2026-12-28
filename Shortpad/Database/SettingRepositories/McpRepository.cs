@@ -5,6 +5,7 @@ using System.Data.SQLite;
 
 namespace Shortpad.Database.SettingRepositories
 {
+    /// <summary>MCP 设置的 SQLite 持久化；表固定只保存 Id=1 的单行配置。</summary>
     public static class McpSettingsRepository
     {
         public static SQLiteConnection OpenConnection() => DatabaseHelper.OpenConnection("Setting.db");
@@ -25,6 +26,7 @@ namespace Shortpad.Database.SettingRepositories
 
         private static void InsertDefault(SQLiteConnection connection)
         {
+            // 首次启动时插入默认记录，确保后续按 Id=1 更新时总能命中。
             var defaultRecord = new McpSettingsRecord();
             using var cmd = new SQLiteCommand(SQLStatements.InsertDefault, connection);
             cmd.Parameters.AddWithValue("@IsEnabled", defaultRecord.IsEnabled);
@@ -48,6 +50,7 @@ namespace Shortpad.Database.SettingRepositories
 
             return new McpSettingsRecord
             {
+                // 旧库可能缺少某些列值，这里按默认值回退，避免反序列化失败。
                 Id = reader.IsDBNull(0) ? 1 : reader.GetInt32(0),
                 IsEnabled = !reader.IsDBNull(1) && reader.GetBoolean(1),
                 Port = reader.IsDBNull(2) ? 37125 : reader.GetInt32(2),
@@ -62,6 +65,7 @@ namespace Shortpad.Database.SettingRepositories
         {
             EnsureInitialized();
             using var connection = OpenConnection();
+            // 设置项作为一个整体更新，避免部分字段写入成功、部分失败。
             using var tx = connection.BeginTransaction();
             using var cmd = new SQLiteCommand(SQLStatements.UpdateById, connection, tx);
 
@@ -87,6 +91,7 @@ namespace Shortpad.Database.SettingRepositories
             var result = new HashSet<ActionType>();
             if (string.IsNullOrWhiteSpace(raw)) return result;
 
+            // 忽略无法识别的枚举名，兼容旧版本/未来版本写入的设置。
             foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 if (ActionTypeNames.TryParse(part, out var parsed))

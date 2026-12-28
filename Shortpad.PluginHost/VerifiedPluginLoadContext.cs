@@ -7,7 +7,7 @@ using Shortpad.Contracts.Plugins;
 
 namespace Shortpad.PluginHost;
 
-// Restricts normal assembly resolution. Explicitly trusted plugin code still runs with user privileges.
+// 限制常规程序集解析；显式信任的插件代码仍以用户权限运行。
 internal sealed class VerifiedPluginLoadContext : AssemblyLoadContext
 {
     private readonly Dictionary<string, (AssemblyName Name, string Path)> trusted = new(StringComparer.OrdinalIgnoreCase);

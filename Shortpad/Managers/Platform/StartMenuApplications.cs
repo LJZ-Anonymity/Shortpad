@@ -5,8 +5,8 @@ using System.Text;
 
 namespace Shortpad.Managers.Platform;
 
-// Read shortcuts without resolving or launching them. Only plain executable
-// targets are indexed, so shortcut arguments are never silently discarded.
+// 读取快捷方式但不解析或启动它们。仅索引纯可执行文件
+// 目标，因此快捷方式参数绝不会被静默丢弃。
 internal static class StartMenuApplications
 {
     internal static IEnumerable<(string Name, string Target)> Enumerate()
@@ -49,7 +49,7 @@ internal static class StartMenuApplications
             ((IPersistFile)instance).Load(link, 0);
             var path = new StringBuilder(32768);
             var arguments = new StringBuilder(32768);
-            shell.GetPath(path, path.Capacity, 0, 4); // SLGP_RAWPATH, no resolution UI
+            shell.GetPath(path, path.Capacity, 0, 4); // SLGP_RAWPATH，不弹出解析界面
             shell.GetArguments(arguments, arguments.Capacity);
             string candidate = Environment.ExpandEnvironmentVariables(path.ToString());
             if (arguments.Length != 0 || !Path.IsPathFullyQualified(candidate) ||

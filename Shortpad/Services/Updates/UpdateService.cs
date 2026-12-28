@@ -12,10 +12,15 @@ namespace Shortpad.Services.Updates;
 internal sealed record ReleaseInfo(string Version, DateTimeOffset? Published, string Notes, Uri Page);
 internal sealed record UpdateCheckResult(ReleaseInfo? Release, bool Newer, string Message, bool Success);
 
+/// <summary>
+/// 检查 GitHub 最新正式版本并保存自动检查偏好。
+/// 同一时间只允许一个网络检查，结果会缓存在 <see cref="Result"/> 中。
+/// </summary>
 internal sealed class UpdateService : INotifyPropertyChanged
 {
     internal static UpdateService Current { get; } = new();
     private static readonly HttpClient Client = CreateClient();
+    // 串行化手动检查与自动检查，避免并发请求和 Result 覆盖。
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool loadedPreferences;
     private bool automatic = true;
@@ -40,6 +45,7 @@ internal sealed class UpdateService : INotifyPropertyChanged
         {
             if (!loadedPreferences)
             {
+                // 偏好文件只需读取一次；损坏或不可读时保持默认开启，不影响更新检查。
                 loadedPreferences = true;
                 try
                 {
@@ -59,6 +65,7 @@ internal sealed class UpdateService : INotifyPropertyChanged
     {
         try
         {
+            // 先写临时文件再原子替换，避免中途退出把偏好文件写坏。
             string path = PreferencesPath;
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -80,6 +87,7 @@ internal sealed class UpdateService : INotifyPropertyChanged
         await gate.WaitAsync();
         try
         {
+            // 自动检查在刚检查过且已有结果时直接返回缓存；手动检查不受此限制。
             if (automaticCheck && (!Automatic || DateTimeOffset.UtcNow - lastCheck < TimeSpan.FromHours(1)) && Result != null)
                 return Result;
             if (automaticCheck && !Automatic)
@@ -93,6 +101,7 @@ internal sealed class UpdateService : INotifyPropertyChanged
             if ((int)response.StatusCode == 403 || (int)response.StatusCode == 429)
                 return Result = new(null, false, "GitHub 请求受限，请稍后重试", false);
             response.EnsureSuccessStatusCode();
+            // 发布说明可能较大，限制声明长度和实际读取字节数，防止异常响应耗尽内存。
             if (response.Content.Headers.ContentLength > 262144) throw new InvalidDataException();
             using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
             using var buffer = new MemoryStream();
@@ -130,6 +139,7 @@ internal sealed class UpdateService : INotifyPropertyChanged
 
     internal static ReleaseInfo? ParseRelease(byte[] json)
     {
+        // 只接受带合法版本标签的正式版本，草稿和预发布版本一律忽略。
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||

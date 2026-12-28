@@ -41,7 +41,7 @@ internal sealed class FileImportPipe : IDisposable
         var security = new PipeSecurity();
         security.SetOwner(user);
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        // Network logons must never reach this local-only endpoint.
+        // 网络登录绝不能访问此仅限本机的端点。
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
             PipeAccessRights.FullControl, AccessControlType.Deny));
         security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.ReadWrite | PipeAccessRights.ReadPermissions | PipeAccessRights.CreateNewInstance,

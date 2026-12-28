@@ -3,7 +3,7 @@ using WpfAnimatedGif;
 
 namespace Shortpad.Helpers.UI;
 
-// Keep each panel image's playback state even if its GIF controller is created later.
+// 即使 GIF 控制器稍后才创建，也保留每个面板图像的播放状态。
 internal static class PanelAnimationPlayback
 {
     internal static void SetPlaying(Image image, bool playing)

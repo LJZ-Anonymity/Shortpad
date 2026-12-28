@@ -1,6 +1,6 @@
 namespace Shortpad.Contracts.Plugins;
 
-// Keep the MCP verified-host surface limited to imports used by the supported plugins.
+// 保持 MCP 验证宿主接口仅限于受支持插件所使用的导入。
 public static class PluginSystemImports
 {
     private static readonly Dictionary<string, HashSet<string>> Entries = new(StringComparer.OrdinalIgnoreCase)

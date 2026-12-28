@@ -97,12 +97,12 @@
     <SolidColorBrush x:Key="CheckBoxCheckedBrush" Color="{StaticResource AccentColor}"/>
     <SolidColorBrush x:Key="CheckBoxCheckMarkBrush" Color="{StaticResource WhiteColor}"/>
 
-    <!-- ToolTip -->
+    <!-- 工具提示（ToolTip） -->
     <SolidColorBrush x:Key="TooltipBackground" Color="#2B2D31"/>
     <SolidColorBrush x:Key="TooltipBorderBrush" Color="#444950"/>
     <Color x:Key="TooltipShadowColor">#66000000</Color>
 
-    <!-- ToggleButton -->
+    <!-- 切换按钮（ToggleButton） -->
     <SolidColorBrush x:Key="ToggleButtonCheckedBrush" Color="{StaticResource AccentColor}"/>
 
     <!-- TextBox 专属键 -->

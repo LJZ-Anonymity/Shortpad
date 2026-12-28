@@ -13,6 +13,7 @@ using Shortpad.Windows.AddWindows;
 
 namespace Shortpad.Views.Actions.Editors;
 
+/// <summary>加载插件动作的编辑界面：校验插件路径、选择导出的动作并填写参数。</summary>
 public partial class LoadPluginEditor : UserControl, IActionEditor
 {
     private AddActionWindow? _addWindow;
@@ -77,6 +78,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
 
     private async Task LoadPluginInfoAsync(string path, bool setDefaults = true)
     {
+        // 校验可能较慢且会被连续输入触发多次，版本号用于丢弃过期结果。
         int version = ++_inspectionVersion;
         _selectedPath = null;
         _addWindow?.UpdateSaveAvailability(ActionType.LoadPlugin, "");
@@ -97,6 +99,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             string wanted = initial?.Data1 ?? "";
             if (!string.IsNullOrEmpty(wanted) && options.All(a => a.Id != wanted))
             {
+                // 原动作已不存在时不再保留旧的已校验路径，强制用户重新选择。
                 _selectedPath = null;
                 ActionOptions.Visibility = Visibility.Collapsed;
                 _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, "");
@@ -109,6 +112,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             ActionOptions.Visibility = options.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (setDefaults)
             {
+                // 首次选择插件时自动填充标题、说明与插件图标，图标解码失败则退回默认拼图图标。
                 _addWindow.TitleTextBox.Text = module.Name;
                 _addWindow.DescriptionTextBox.Text = module.Description;
                 _addWindow.UpdateTooltip();
@@ -142,6 +146,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
     private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_addWindow is null) return;
+        // 路径被手动改动后，之前的校验结果与异步检查都已不可信。
         if (!string.Equals(TargetInput.Text, _selectedPath, StringComparison.OrdinalIgnoreCase))
         {
             _selectedPath = null;
@@ -159,6 +164,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
 
     private void LoadPlugin_Unloaded(object sender, RoutedEventArgs e)
     {
+        // 控件卸载后递增版本，使尚未返回的检查结果被忽略并解除窗口引用。
         _inspectionVersion++;
         _selectedPath = null;
         _addWindow = null;

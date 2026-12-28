@@ -60,7 +60,7 @@ internal static class PluginActionAdder
         }
         catch (Exception)
         {
-            // Icon inspection is optional. Keep the action usable if the host or decoder fails.
+            // 图标检查是可选的。宿主或解码器失败时，动作仍应可用。
         }
         var icons = new IconManager();
         Directory.CreateDirectory(AppPathHelper.LocalIconsFolder);

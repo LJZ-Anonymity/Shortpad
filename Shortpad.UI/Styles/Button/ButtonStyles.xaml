@@ -11,7 +11,7 @@
     <conv:SmartHoverColorConverter x:Key="SmartHoverColorConverter" DarkerFactor="0.8" LighterFactor="1.2"/>
     <conv:LighterColorConverter x:Key="LighterColorConverter" Factor="1.2"/>
 
-    <!-- MainWindow -->
+    <!-- 主窗口 -->
     <!-- 切换动作页面的按钮 -->
     <Style x:Key="ActionPageChangeButton" TargetType="Button">
         <Setter Property="Background" Value="{Binding ToolbarColor, Converter={StaticResource SmartHoverColorConverter}}"/>
@@ -77,7 +77,7 @@
         <Setter Property="styles:ButtonHelper.CornerRadius" Value="5"/>
     </Style>
 
-    <!-- AddWindow -->
+    <!-- 添加窗口 -->
     <!--“选择”Button -->
     <Style x:Key="Select" TargetType="Button" BasedOn="{StaticResource BaseRoundedButton}">
         <Setter Property="styles:ButtonHelper.CornerRadius" Value="0,3,3,0"/>
@@ -91,7 +91,7 @@
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <!-- SettingWindow -->
+    <!-- 设置窗口 -->
     <!-- 设置菜单的Button -->
     <Style x:Key="Button3" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -215,7 +215,7 @@
         </Setter>
     </Style>
 
-    <!-- ActionPageManageWindow -->
+    <!-- 动作页管理窗口 -->
     <!-- 动作 Button -->
     <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="HorizontalAlignment" Value="Left"/>
@@ -272,7 +272,7 @@
         </Setter>
     </Style>
 
-    <!-- ToastWindow -->
+    <!-- Toast 通知窗口 -->
     <!-- 关闭 Toast 的 Button -->
     <Style x:Key="CloseToastButton" TargetType="Button">
         <Setter Property="HorizontalAlignment" Value="Right"/>

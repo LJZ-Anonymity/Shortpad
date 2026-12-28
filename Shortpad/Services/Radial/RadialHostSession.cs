@@ -2,8 +2,8 @@ using Shortpad.Input;
 
 namespace Shortpad.Services.Radial;
 
-// Opt-in session used by the input host. It does not install hooks or access the UI.
-// Route calls must be serialized by the caller; the commit gate independently guards async lookup.
+// 输入宿主使用的可选会话。它不安装钩子，也不访问 UI。
+// 路由调用必须由调用方串行化；提交门控独立保护异步查找。
 internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
     Func<RadialLayout, RadialCommitGate> createGate)
 {
@@ -21,7 +21,7 @@ internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
         config = RadialConfigurationStore.Upgrade(config);
         Disarm();
         if (!config.Enabled || config.TriggerKey == 0 || conflictsWithLegacy) return false;
-        // Copy mutable arrays so editing a settings draft cannot change a live gesture.
+        // 复制可变数组，使编辑设置草稿不会改变正在使用的手势。
         configuration = config with
         {
             Global = config.Global.ToArray(),
@@ -35,7 +35,7 @@ internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
     {
         commitGate?.Cancel();
         configuration = null;
-        // Keep the router while a physical key is held so its release remains paired.
+        // 物理按键按住期间保留路由，以便其松开仍能配对。
         if (!tracking) router = null;
         context = null;
     }
@@ -90,7 +90,7 @@ internal sealed class RadialHostSession(Func<RadialActionRef, bool> valid,
     internal Task<bool> CommitAsync(RadialUpdate update) =>
         commitGate?.CommitAsync(update) ?? Task.FromResult(false);
 
-    // Call only after the adapter has verified the physical trigger is up.
+    // 仅在适配器确认物理触发键松开后调用。
     internal void ResetAfterVerifiedTriggerUp()
     {
         commitGate?.Cancel();

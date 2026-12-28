@@ -2,8 +2,8 @@ using System.Threading.Channels;
 
 namespace Shortpad.Input;
 
-// Hook callbacks must return promptly. A single reader preserves the order of
-// the legacy button handlers without blocking the hook thread.
+// 钩子回调必须立即返回。由单一读取者保持旧按钮处理器的顺序，
+// 同时不阻塞钩子线程。
 internal sealed class OrderedInputQueue
 {
     private readonly Channel<Action> channel = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions
@@ -23,7 +23,7 @@ internal sealed class OrderedInputQueue
     internal Task Completion { get; }
     internal bool Post(Action action) => Volatile.Read(ref stopped) == 0 && channel.Writer.TryWrite(action);
 
-    // Never wait here. A handler may be waiting for the UI thread to respond.
+    // 此处绝不等待：处理器可能正在等待 UI 线程响应。
     internal void Stop()
     {
         Interlocked.Exchange(ref stopped, 1);

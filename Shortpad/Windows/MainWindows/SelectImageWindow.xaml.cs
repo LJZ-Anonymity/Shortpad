@@ -13,6 +13,7 @@ using Shortpad.UI.Media;
 
 namespace Shortpad.Windows.MainWindows;
 
+/// <summary>场景图标选择窗口：提供内置、系统与本地图标，并按网格分页加载。</summary>
 public partial class SelectImageWindow : Window
 {
     public static readonly DependencyProperty TileSizeProperty = DependencyProperty.Register(
@@ -26,9 +27,10 @@ public partial class SelectImageWindow : Window
     private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged || e.NewSize.Width <= 0 || sender is not System.Windows.Controls.Primitives.UniformGrid grid) return;
-        const double minimumCell = 86; // 80 DIP tile plus item margin and border
+        const double minimumCell = 86; // 80 DIP 图块加项目边距与边框
         int columns = Math.Max(1, (int)(e.NewSize.Width / minimumCell));
         grid.Columns = columns;
+        // 每格约 86 DIP，扣除 6 DIP 间距后作为图块边长。
         TileSize = Math.Max(1, e.NewSize.Width / columns - 6);
     }
 
@@ -71,6 +73,7 @@ public partial class SelectImageWindow : Window
         return entries.Select(entry =>
         {
             string path = "/Resources/Images/" + entry.Path + ".png";
+            // 旧 PNG 路径统一经兼容映射解析为矢量图标；无法解析的条目直接隐藏。
             LegacyIconMap.TryResolve(path, out var image);
             return new IconChoice(entry.Name, path, image, true);
         }).Where(x => x.Preview != null).ToList();
@@ -105,6 +108,7 @@ public partial class SelectImageWindow : Window
         {
             if (local.Count == 0)
             {
+                // 本地图标目录只在首次切换到该分类时扫描，刷新按钮会清空此缓存。
                 string folder = AppPathHelper.LocalIconsFolder;
                 if (Directory.Exists(folder))
                     local = Directory.EnumerateFiles(folder).Where(IsImageFile)
@@ -125,6 +129,7 @@ public partial class SelectImageWindow : Window
         ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".ico" or ".svg";
     private void AppendBatch()
     {
+        // 每次追加 60 个图块，避免一次创建过多可视化元素拖慢打开速度。
         foreach (var item in filtered.Skip(loaded).Take(60)) ImageItems.Add(item);
         loaded = ImageItems.Count;
         LoadMoreButton.Visibility = loaded < filtered.Count ? Visibility.Visible : Visibility.Collapsed;
@@ -205,6 +210,7 @@ public sealed class IconChoice : INotifyPropertyChanged
     {
         get
         {
+            // 首次访问时按需异步加载；Interlocked 保证每个条目只启动一次加载。
             if (preview == null && !string.IsNullOrEmpty(Path) && !IsVector && Interlocked.Exchange(ref started, 1) == 0)
                 _ = LoadAsync();
             return preview;
@@ -221,6 +227,7 @@ public sealed class IconChoice : INotifyPropertyChanged
                 {
                     ImageSource? result = System.IO.Path.GetExtension(Path).Equals(".svg", StringComparison.OrdinalIgnoreCase)
                         ? IconManager.LoadSvgToBitmapImage(Path) : IconThumbnailLoader.Load(Path);
+                    // 冻结后的图像可安全跨线程返回并在 WPF 控件中共享。
                     if (result?.CanFreeze == true && !result.IsFrozen) result.Freeze();
                     return result;
                 }

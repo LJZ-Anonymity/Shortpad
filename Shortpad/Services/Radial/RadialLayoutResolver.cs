@@ -7,7 +7,7 @@ namespace Shortpad.Services.Radial;
 
 internal static class RadialLayoutResolver
 {
-    // A missing scene override becomes disabled so it cannot inherit a different action.
+    // 缺失的场景覆盖会变成禁用，避免继承其他动作。
     internal static RadialConfiguration RemoveInvalid(RadialConfiguration config, Func<RadialActionRef, bool> valid)
     {
         bool changed = false;
@@ -26,7 +26,7 @@ internal static class RadialLayoutResolver
         return changed ? config with { Global = global, Scenes = scenes } : config;
     }
 
-    // The caller selects the scene using the existing foreground scene rules.
+    // 调用方按现有前台场景规则选择场景。
     internal static RadialLayout Resolve(long revision, long windowIdentity, IReadOnlyList<RadialActionRef?> global,
         IReadOnlyList<RadialSlot>? scene, Func<RadialActionRef, bool> isValid, IReadOnlyList<RadialSlot>? common = null)
     {
@@ -50,7 +50,7 @@ internal static class RadialLayoutResolver
 
     internal static string Fingerprint(ButtonData data)
     {
-        // Usage counters do not change the action identity.
+        // 使用次数不改变动作身份。
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
             data.ActionUid, data.ButtonID, data.Title, data.Location, data.ImagePath, data.Data1, data.Data2,
