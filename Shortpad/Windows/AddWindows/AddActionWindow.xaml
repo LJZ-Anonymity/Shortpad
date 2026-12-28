@@ -18,7 +18,6 @@
     
     MouseDown="AddWindow_MouseDown"
     Loaded="AddWindow_Loaded"
-    KeyDown="SaveAction"
 >
     <Window.Resources>
         <conv:ButtonBackgroundConverter x:Key="ButtonBackgroundConverter"/>
@@ -62,13 +61,13 @@
                     <TextBlock Text="打开动作页" Margin="25,0" VerticalAlignment="Center"/>
                 </Grid>
             </ComboBoxItem>
-            <ComboBoxItem>
+            <ComboBoxItem x:Name="TextSnippetItem">
                 <Grid>
                     <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardList}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                     <TextBlock Text="文本片段" Margin="25,0" VerticalAlignment="Center"/>
                 </Grid>
             </ComboBoxItem>
-            <ComboBoxItem>
+            <ComboBoxItem x:Name="ActionSequenceItem">
                 <Grid>
                     <ui:IconImage Source="{x:Static icons:LucideIcons.Files}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                     <TextBlock Text="组合动作" Margin="25,0" VerticalAlignment="Center"/>
@@ -134,14 +133,14 @@
                 <TextBlock Text="标题" Margin="0,8,0,5"/>
                 <TextBox x:Name="TitleTextBox" Style="{StaticResource RoundedTextBox}" TextChanged="UpdateTitle"/>
                 <TextBlock Text="功能/用途说明" Margin="0,12,0,5"/>
-                <TextBox x:Name="DescriptionTextBox" Style="{StaticResource RoundedTextBox}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="52" TextChanged="UsageTextBox_TextChanged"/>
+                <TextBox x:Name="DescriptionTextBox" Style="{StaticResource RoundedTextBox}" Height="Auto" VerticalContentAlignment="Top" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="52" TextChanged="UsageTextBox_TextChanged"/>
                 <TextBlock Text="填写用途与适用场景，便于 AI 选择正确的动作。请勿填写敏感信息。" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0"/>
             </StackPanel>
         </Border>
         <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SaveButton" Style="{StaticResource BlueButton}" Content="保存(S)" Padding="16,0" Height="30" Click="SaveAction" IsEnabled="False" Margin="0,0,8,0"/>
-                <Button Style="{StaticResource WhiteButton}" Content="取消(C)" Padding="16,0" Height="30" Click="CloseAddWindow"/>
+                <Button x:Name="SaveButton" Style="{StaticResource BlueButton}" Content="保存" Width="Auto" Padding="16,0" Height="30" Click="SaveAction" IsEnabled="False" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource WhiteButton}" Content="取消" Width="Auto" Padding="16,0" Height="30" Click="CloseAddWindow"/>
             </StackPanel>
         </Border>
     </Grid>

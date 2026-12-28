@@ -1,5 +1,4 @@
 using Shortpad.Contracts.Models;
-using System.Windows.Input;
 
 namespace Shortpad.Services.Actions;
 
@@ -18,7 +17,4 @@ internal static class ActionEditorValidation
             !text.Equals("http://", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static bool IsSaveShortcut(Key key, ModifierKeys modifiers, bool editingText) =>
-        key == Key.S && (modifiers == ModifierKeys.Control ||
-            modifiers == ModifierKeys.None && !editingText);
 }

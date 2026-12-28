@@ -3,27 +3,75 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="文件目标与启动参数" Width="720" Height="360" MinWidth="480" MinHeight="260"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}">
+    <Window.Resources>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource PopupSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="9,7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridColumnHeader">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border x:Name="Cell" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="6,4">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Cell" Property="Background" Value="{DynamicResource ComboBoxItemSelectedBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TargetEditBox" TargetType="TextBox" BasedOn="{StaticResource RoundedTextBox}">
+            <Setter Property="Height" Value="Auto"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
     <Grid Margin="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <TextBlock Text="按顺序打开目标。参数和工作目录可留空。" Margin="0,0,0,10" TextWrapping="Wrap"/>
         <DataGrid x:Name="TargetsGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                  SelectionMode="Single" Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}">
+                  SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="{DynamicResource BorderBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                  RowBackground="{DynamicResource WindowBackgroundBrush}" AlternatingRowBackground="{DynamicResource PopupSurfaceBrush}"
+                  Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="路径" Binding="{Binding Path, UpdateSourceTrigger=PropertyChanged}" Width="2*"/>
-                <DataGridTextColumn Header="参数" Binding="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
-                <DataGridTextColumn Header="工作目录" Binding="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                <DataGridTextColumn Header="路径" Binding="{Binding Path, UpdateSourceTrigger=PropertyChanged}" Width="2*" EditingElementStyle="{StaticResource TargetEditBox}"/>
+                <DataGridTextColumn Header="参数" Binding="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" Width="*" EditingElementStyle="{StaticResource TargetEditBox}"/>
+                <DataGridTextColumn Header="工作目录" Binding="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" Width="*" EditingElementStyle="{StaticResource TargetEditBox}"/>
             </DataGrid.Columns>
         </DataGrid>
         <DockPanel Grid.Row="2" Margin="0,12,0,0" LastChildFill="False">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                <Button Content="添加" Style="{StaticResource WhiteButton}" Padding="10,0" Click="AddClick" Margin="0,0,5,0"/>
-                <Button Content="删除" Style="{StaticResource WhiteButton}" Padding="10,0" Click="RemoveClick" Margin="0,0,5,0"/>
-                <Button Content="上移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="UpClick" Margin="0,0,5,0"/>
-                <Button Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick"/>
+                <Button Width="Auto" Content="添加" Style="{StaticResource WhiteButton}" Padding="10,0" Click="AddClick" Margin="0,0,5,0"/>
+                <Button Width="Auto" Content="删除" Style="{StaticResource WhiteButton}" Padding="10,0" Click="RemoveClick" Margin="0,0,5,0"/>
+                <Button Width="Auto" Content="上移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="UpClick" Margin="0,0,5,0"/>
+                <Button Width="Auto" Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="确定" Style="{StaticResource BlueButton}" Padding="12,0" Click="AcceptClick" Margin="5,0"/>
-                <Button Content="取消" Style="{StaticResource WhiteButton}" Padding="12,0" IsCancel="True"/>
+                <Button Width="Auto" Content="确定" Style="{StaticResource BlueButton}" Padding="12,0" Click="AcceptClick" Margin="5,0"/>
+                <Button Width="Auto" Content="取消" Style="{StaticResource WhiteButton}" Padding="12,0" IsCancel="True"/>
             </StackPanel>
         </DockPanel>
     </Grid>

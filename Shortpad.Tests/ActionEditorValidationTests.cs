@@ -30,13 +30,4 @@ public sealed class ActionEditorValidationTests
     public void ReadinessRejectsEmptyTargetsWithoutRequiringExistingFiles(ActionType type, string? location, bool expected) =>
         Assert.Equal(expected, ActionEditorValidation.IsReady(type, location));
 
-    [Fact]
-    public void TypingSDoesNotSaveText()
-    {
-        Assert.False(ActionEditorValidation.IsSaveShortcut(Key.S, ModifierKeys.None, true));
-        Assert.True(ActionEditorValidation.IsSaveShortcut(Key.S, ModifierKeys.Control, true));
-        Assert.True(ActionEditorValidation.IsSaveShortcut(Key.S, ModifierKeys.None, false));
-        Assert.False(ActionEditorValidation.IsSaveShortcut(Key.S, ModifierKeys.Alt, false));
-        Assert.False(ActionEditorValidation.IsSaveShortcut(Key.C, ModifierKeys.Control, false));
-    }
 }

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using Shortpad.Contracts.Models;
+using Shortpad.Helpers.UI;
 
 namespace Shortpad.Views.Actions.Editors;
 
@@ -19,6 +20,7 @@ public partial class FileTargetsWindow : Window
     public FileTargetsWindow(IEnumerable<FileTarget> targets)
     {
         InitializeComponent();
+        AppThemeHelper.AttachWindow(this);
         rows = new(targets.Select(t => new Row { Path = t.Path, Arguments = t.Arguments, WorkingDirectory = t.WorkingDirectory }));
         if (rows.Count == 0) rows.Add(new());
         TargetsGrid.ItemsSource = rows;

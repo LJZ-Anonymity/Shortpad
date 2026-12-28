@@ -63,8 +63,8 @@
                 </local:ActionTargetInput.MenuContent>
             </local:ActionTargetInput>
         <WrapPanel Margin="0,8,0,8">
-            <Button x:Name="ConvertLnkButton" Content="转换为直接打开目标程序" Style="{StaticResource WhiteButton}" Padding="10,0" Visibility="Collapsed" Click="ConvertLnkButton_Click" Margin="0,0,6,0"/>
-            <Button Content="管理目标与参数" Style="{StaticResource WhiteButton}" Padding="10,0" Click="ManageTargetsClick"/>
+            <Button Width="Auto" x:Name="ConvertLnkButton" Content="转换为直接打开目标程序" Style="{StaticResource WhiteButton}" Padding="10,0" Visibility="Collapsed" Click="ConvertLnkButton_Click" Margin="0,0,6,0"/>
+            <Button Width="Auto" Content="管理目标与参数" Style="{StaticResource WhiteButton}" Padding="10,0" Click="ManageTargetsClick"/>
         </WrapPanel>
         <TextBlock Text="窗口状态" Margin="0,4,0,5"/>
         <ComboBox x:Name="WindowStateComboBox" HorizontalAlignment="Left" Width="240" Height="26" SelectedIndex="0" VerticalContentAlignment="Center">

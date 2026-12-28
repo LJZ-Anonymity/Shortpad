@@ -68,6 +68,10 @@ namespace Shortpad.Windows.AddWindows
             Choice = choice; // 选择添加动作类型
             _appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault(); // 获取外观设置
             InitializeComponent(); // 初始化窗口组件
+#if !DEBUG
+            TextSnippetItem.Visibility = Visibility.Collapsed;
+            ActionSequenceItem.Visibility = Visibility.Collapsed;
+#endif
             AppThemeHelper.AttachWindow(this);
             SetButtonViewBackground(); // 设置初始背景色
             ExecuteChoiceAction(); // 执行对应命令
@@ -275,15 +279,6 @@ namespace Shortpad.Windows.AddWindows
 
         // 点击保存按钮保存动作
         private void SaveAction(object sender, RoutedEventArgs e) => Save();
-
-        // 按下 S 键保存动作
-        private void SaveAction(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (!Shortpad.Services.Actions.ActionEditorValidation.IsSaveShortcut(e.Key, Keyboard.Modifiers,
-                Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)) return;
-            e.Handled = true;
-            Save();
-        }
 
         internal void UpdateSaveAvailability(ActionType type, string? location) =>
             SaveButton.IsEnabled = Shortpad.Services.Actions.ActionEditorValidation.IsReady(type, location);
