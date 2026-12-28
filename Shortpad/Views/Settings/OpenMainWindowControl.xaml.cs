@@ -5,6 +5,7 @@ using Shortpad.Helpers.UI;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Shortpad.Managers;
+using Shortpad.Services.Radial;
 using System.Windows;
 
 namespace Shortpad.Views.Settings
@@ -13,11 +14,13 @@ namespace Shortpad.Views.Settings
     {
         private List<string> ShortcutKeys = new(); // 保存快捷键
         private readonly SettingManager settingManager;
+        private readonly SettingWindow settingWindow;
         private bool _loadingSettings;
 
         public OpenMainWindowControl(Shortpad.Windows.MainWindows.SettingWindow settingWindow)
         {
             InitializeComponent();
+            this.settingWindow = settingWindow;
             settingManager = settingWindow._settingManager; // 创建设置管理器
             WindowStartupLocationComboBox.ItemsSource = new[] { "系统默认", "跟随鼠标", "屏幕中心", "当前窗口中心", "上次弹出位置" };
             InitializeAsync(); // 异步初始化
@@ -48,7 +51,7 @@ namespace Shortpad.Views.Settings
                 OpenMainWindowByCtrlCheckBox.IsChecked = settingManager.openMainWindowConditions.OpenMainWindowByCtrl; // 单击Ctrl键
                 WindowStartupLocationComboBox.SelectedIndex = settingManager.openMainWindowConditions.WindowStartupLocation; // 功能面板打开位置
             }
-            finally { _loadingSettings = false; }
+            finally { _loadingSettings = false; RefreshTriggerAvailability(); }
         }
 
         // 勾选框点击事件
@@ -88,6 +91,28 @@ namespace Shortpad.Views.Settings
                     break;
                 default:
                     return;
+            }
+            RefreshTriggerAvailability();
+            settingWindow.RefreshRadialTriggerChoices();
+        }
+
+        private void RefreshTriggerAvailability()
+        {
+            int reserved = settingWindow.ReservedRadialTrigger;
+            foreach (var (box, key) in new[]
+            {
+                (OpenMainWindowByMiddleMouseClickLongerCheckBox, RadialTriggers.Middle),
+                (OpenMainWindowByRightMouseClickLongerCheckBox, RadialTriggers.Right),
+                (OpenMainWindowByRightMouseClick_MoveCheckBox, RadialTriggers.Right)
+            })
+            {
+                bool conflict = key == reserved;
+                box.IsEnabled = !conflict || box.IsChecked == true;
+                if (conflict)
+                {
+                    box.ToolTip = "已被轮盘触发占用；请先修改轮盘设置。";
+                    ToolTipService.SetShowOnDisabled(box, true);
+                }
             }
         }
 

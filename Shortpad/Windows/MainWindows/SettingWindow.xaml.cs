@@ -204,6 +204,7 @@ namespace Shortpad.Windows.MainWindows
                 try
                 {
                     AppStateManager.LoadSettings(); // 刷新弹出面板设置
+                    if (Application.Current is App app) app.ReloadRadial();
                 }
                 catch
                 {
@@ -268,6 +269,21 @@ namespace Shortpad.Windows.MainWindows
         private bool _filtering;
         private bool _rememberPage;
         private RadialSettingsControl? _radial;
+        private int? _savedRadialTrigger;
+
+        internal int ReservedRadialTrigger
+        {
+            get
+            {
+                if (_radial?.ReservedTrigger is int draft) return draft;
+                if (_savedRadialTrigger is int saved) return saved;
+                var config = Shortpad.Services.Radial.RadialConfigurationStore.ForCurrentUser().Load().Configuration;
+                return (_savedRadialTrigger = config.Enabled ? config.TriggerKey : 0).Value;
+            }
+        }
+
+        internal void RefreshRadialTriggerChoices() =>
+            _radial?.RefreshTriggerAvailability(_settingManager.openMainWindowConditions);
 
         private RadialSettingsControl GetRadialPage()
         {
@@ -339,7 +355,10 @@ namespace Shortpad.Windows.MainWindows
                 PageHost.Content = content;
                 _currentPage = id;
                 if (content is RadialSettingsControl radial)
+                {
+                    radial.RefreshTriggerAvailability(_settingManager.openMainWindowConditions);
                     radial.SelectSection(id == SettingsPageId.RadialActions);
+                }
                 NavigationList.SelectedItem = _pageView?.Contains(page) == true ? page : null;
                 SettingsFooter.Visibility = page.ShowFooter ? Visibility.Visible : Visibility.Collapsed;
                 if (id == SettingsPageId.Privacy && content is AboutShortpadControl about)

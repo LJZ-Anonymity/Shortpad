@@ -50,14 +50,16 @@ public sealed class RadialIntegrationTests
         panel.OpenMainWindowByRightMouseClick_Move = true;
         panel.OpenMainWindowByX1MouseClick = true;
         panel.OpenMainWindowByX2MouseClick = true;
-        foreach (int trigger in new[] { RadialTriggers.Middle, RadialTriggers.Right, RadialTriggers.X1, RadialTriggers.X2 })
-            Assert.True(RadialTriggers.Conflicts(trigger, panel));
+        Assert.True(RadialTriggers.Conflicts(RadialTriggers.Middle, panel));
+        Assert.True(RadialTriggers.Conflicts(RadialTriggers.Right, panel));
+        Assert.False(RadialTriggers.Conflicts(RadialTriggers.X1, panel));
+        Assert.False(RadialTriggers.Conflicts(RadialTriggers.X2, panel));
         panel.OpenMainWindowByMiddleMouseClickLonger = false;
         panel.OpenMainWindowByCtrl_MiddleMouseClick = true;
         panel.OpenMainWindowByRightMouseClick_Move = false;
         panel.OpenMainWindowByCtrl_RightMouseClick = true;
-        Assert.True(RadialTriggers.Conflicts(RadialTriggers.Middle, panel));
-        Assert.True(RadialTriggers.Conflicts(RadialTriggers.Right, panel));
+        Assert.False(RadialTriggers.Conflicts(RadialTriggers.Middle, panel));
+        Assert.False(RadialTriggers.Conflicts(RadialTriggers.Right, panel));
     }
 
     [Fact]

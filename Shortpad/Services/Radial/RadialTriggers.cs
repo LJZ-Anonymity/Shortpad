@@ -20,15 +20,12 @@ internal static class RadialTriggers
         MouseButton.Button4 => X1, MouseButton.Button5 => X2, _ => 0
     };
 
-    // Reserve a physical button used by the panel, including long-press and chord variants.
+    // Clicks and Ctrl+clicks can coexist with a radial drag. Long presses and
+    // right-button movement can activate before the radial gesture completes.
     internal static bool Conflicts(int value, OpenMainWindow? panel) => panel != null && value switch
     {
-        Middle => panel.OpenMainWindowByMiddleMouseClick || panel.OpenMainWindowByMiddleMouseClickLonger ||
-                  panel.OpenMainWindowByCtrl_MiddleMouseClick,
-        Right => panel.OpenMainWindowByRightMouseClickLonger || panel.OpenMainWindowByRightMouseClick_Move ||
-                 panel.OpenMainWindowByCtrl_RightMouseClick,
-        X1 => panel.OpenMainWindowByX1MouseClick,
-        X2 => panel.OpenMainWindowByX2MouseClick,
+        Middle => panel.OpenMainWindowByMiddleMouseClickLonger,
+        Right => panel.OpenMainWindowByRightMouseClickLonger || panel.OpenMainWindowByRightMouseClick_Move,
         _ => false
     };
 }

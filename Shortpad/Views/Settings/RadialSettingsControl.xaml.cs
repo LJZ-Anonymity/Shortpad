@@ -12,6 +12,7 @@ using System.Windows;
 using System.Text.Json;
 using Shortpad.Input;
 using Shortpad.Contracts.Models;
+using Shortpad.Models.Settings;
 
 namespace Shortpad.Views.Settings;
 
@@ -59,6 +60,26 @@ public partial class RadialSettingsControl : UserControl
     private bool loadedDraft;
     private bool appliedSinceOpen;
     private RadialConfiguration? original;
+    private OpenMainWindow? panelDraft;
+    internal int? ReservedTrigger => loadedDraft
+        ? EnabledBox.IsChecked == true ? (TriggerBox.SelectedItem as TriggerChoice)?.Value ?? 0 : 0
+        : null;
+
+    internal void RefreshTriggerAvailability(OpenMainWindow? panel)
+    {
+        panelDraft = panel;
+        if (!loadedDraft) return;
+        int selected = (TriggerBox.SelectedItem as TriggerChoice)?.Value ?? 0;
+        bool wasUpdating = updating;
+        updating = true;
+        try
+        {
+            var choices = TriggerChoices(selected, panel).ToArray();
+            TriggerBox.ItemsSource = choices;
+            TriggerBox.SelectedItem = choices.FirstOrDefault(t => t.Value == selected) ?? choices[0];
+        }
+        finally { updating = wasUpdating; }
+    }
     internal event Action? DraftChanged;
     internal event Action<bool>? SectionSelected;
     private SceneChoice[] scenes = [];
@@ -130,9 +151,8 @@ public partial class RadialSettingsControl : UserControl
         FilterActions();
     }
 
-    private static IEnumerable<TriggerChoice> TriggerChoices(int saved)
+    private static IEnumerable<TriggerChoice> TriggerChoices(int saved, OpenMainWindow? panel)
     {
-        var panel = AppStateManager.OpenMainWindowConditions;
         yield return new(0, "-无-", true, null);
         foreach (var (value, label) in new[] { (RadialTriggers.Middle, "中键"), (RadialTriggers.Right, "右键"),
             (RadialTriggers.X1, "X1键"), (RadialTriggers.X2, "X2键") })
@@ -171,7 +191,7 @@ public partial class RadialSettingsControl : UserControl
                     .Select(s => new SceneChoice(s switch { "desktop" => "桌面", "taskbar" => "任务栏", _ => s }, s))).ToArray();
             SceneList.ItemsSource = scenes;
             SceneList.SelectedIndex = 0;
-            var triggers = TriggerChoices(config.TriggerKey).ToArray();
+            var triggers = TriggerChoices(config.TriggerKey, panelDraft ?? AppStateManager.OpenMainWindowConditions).ToArray();
             TriggerBox.ItemsSource = triggers;
             TriggerBox.SelectedItem = triggers.FirstOrDefault(t => t.Value == config.TriggerKey) ?? triggers[0];
             EnabledBox.IsChecked = config.Enabled;
@@ -632,7 +652,7 @@ public partial class RadialSettingsControl : UserControl
         bool enabled = EnabledBox.IsChecked == true;
         int trigger = (TriggerBox.SelectedItem as TriggerChoice)?.Value ?? 0;
         if (enabled && (!RadialTriggers.IsSupported(trigger) ||
-            RadialTriggers.Conflicts(trigger, AppStateManager.OpenMainWindowConditions)))
+            RadialTriggers.Conflicts(trigger, panelDraft ?? AppStateManager.OpenMainWindowConditions)))
         {
             StatusText.Text = error = "请选择未被面板占用的触发按键。";
             return false;
