@@ -681,16 +681,6 @@ namespace Shortpad.Windows.MainWindows
             if (sender is not Button button) return;
             string buttonType = GetButtonType(button);
 
-            // 检查动作是否为扩展类型
-            if (button.Tag is ButtonData buttonData && buttonData.ActionType == ActionType.LoadPlugin)
-            {
-                if (buttonManager.CheckPluginHasContextMenu(button))  // 扩展是否支持右键菜单
-                {
-                    buttonManager.TryLoadPluginContextMenu(button, buttonType, this);  // 尝试加载扩展菜单
-                    return;
-                }
-            }
-
             string menuType = button.Tag is ButtonData ? "OperationMenu" : "CreatActionMenu";
             buttonManager.OpenMenu(button, menuType, this, buttonType);  // 使用默认菜单
         }

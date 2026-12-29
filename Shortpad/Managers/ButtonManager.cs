@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Shortpad.Contracts.Plugins;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using Shortpad.Windows.MainWindows;
@@ -830,88 +829,6 @@ namespace Shortpad.Managers
 
             menu.ClosingOrHiding += ResetClosingFlag;
             menu.Closed += (_, _) => ResetClosingFlag();
-        }
-
-        /// <summary>
-        /// 加载插件模块实例
-        /// </summary>
-        private IPluginModule LoadPluginModule(Button button)
-        {
-            try
-            {
-                if (button.Tag is not ButtonData buttonData || buttonData.ActionType != ActionType.LoadPlugin)
-                    return null;
-
-                if (string.IsNullOrEmpty(buttonData.Location) || !File.Exists(buttonData.Location))
-                    return null;
-
-                var assembly = System.Reflection.Assembly.LoadFrom(buttonData.Location);
-
-                var moduleType = assembly.GetTypes()
-                    .FirstOrDefault(t => typeof(IPluginModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
-
-                if (moduleType == null)
-                    return null;
-
-                return (IPluginModule)Activator.CreateInstance(moduleType);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// 检查扩展是否支持右键菜单
-        /// </summary>
-        public bool CheckPluginHasContextMenu(Button button) => LoadPluginModule(button)?.HasContextMenu ?? false;
-
-        /// <summary>
-        /// 尝试加载插件的右键菜单
-        /// </summary>
-        public void TryLoadPluginContextMenu(Button button, string tableName, Window sourceWindow)
-        {
-            try
-            {
-                if (button.Tag is not ButtonData buttonData || buttonData.ActionType != ActionType.LoadPlugin)
-                    return;
-
-                if (string.IsNullOrEmpty(buttonData.Location) || !File.Exists(buttonData.Location))
-                    return;
-
-                var assembly = System.Reflection.Assembly.LoadFrom(buttonData.Location);
-
-                var menuType = assembly.GetTypes()
-                    .FirstOrDefault(t => typeof(BaseMenuWindow).IsAssignableFrom(t) && !t.IsAbstract);
-
-                if (menuType == null) return;
-
-                int buttonId = GetButtonId(button);
-                var menuInstance = (Window)Activator.CreateInstance(menuType,
-                    buttonId, tableName, sourceWindow);
-
-                if (menuInstance is not BaseMenuWindow menu) return;
-
-                bool isMainWindow = sourceWindow is MainWindow || sourceWindow is SearchWindow;
-                if (isMainWindow)
-                {
-                    BindMainWindowClosingFlag(menu);
-                }
-
-                SetMenuPositionAndShow(menuInstance, sourceWindow);
-            }
-            catch { }
-        }
-
-        /// <summary>
-        /// 设置菜单位置并显示
-        /// </summary>
-        private void SetMenuPositionAndShow(Window menuWindow, Window sourceWindow)
-        {
-            var mousePos = System.Windows.Forms.Cursor.Position;
-            menuWindow.Left = mousePos.X;
-            menuWindow.Top = mousePos.Y;
-            menuWindow.Show();
         }
 
         /// <summary>

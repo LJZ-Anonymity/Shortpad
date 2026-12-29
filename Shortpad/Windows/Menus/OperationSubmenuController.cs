@@ -9,7 +9,7 @@ using Shortpad.UI.UserControls;
 namespace Shortpad.Windows.Menus;
 
 internal sealed record OperationMenuEntry(string Label, ImageSource? Icon, RoutedEventHandler? Execute,
-    OperationMenuEntry[]? Children = null, Func<bool>? IsChecked = null, bool ShowChildrenIndicator = true);
+    OperationMenuEntry[]? Children = null, Func<bool>? IsChecked = null, bool ShowChildrenIndicator = true, bool Enabled = true);
 
 // 每一层拥有一个锚定到实际父按钮的 Popup。
 internal sealed class OperationSubmenuController : IDisposable
@@ -72,7 +72,7 @@ internal sealed class OperationSubmenuController : IDisposable
             var label = new TextBlock { Text = entry.Label + (entry.Children != null && entry.ShowChildrenIndicator ? "  ›" : ""), Margin = new Thickness(30, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             content.Children.Add(label);
-            var button = new Button { Content = content, Tag = entry.Children, HorizontalContentAlignment = HorizontalAlignment.Left };
+            var button = new Button { Content = content, Tag = entry.Children, HorizontalContentAlignment = HorizontalAlignment.Left, IsEnabled = entry.Enabled };
             button.SetResourceReference(FrameworkElement.StyleProperty, "MenuButton");
             button.PreviewKeyDown += KeyDown;
             button.MouseEnter += (_, _) => { _close.Stop(); if (entry.Children != null) Open(button, false); else CloseFrom(ancestor + 2); };

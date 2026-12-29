@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Input;
 using Shortpad.Internal;
 using Shortpad.Managers;
+using Shortpad.Plugins;
 using Shortpad.Models;
 using System.Windows;
 using System.IO;
@@ -82,6 +83,12 @@ namespace Shortpad.Windows.Menus
             }
             AdjustUIForButtonType(buttonData); // 根据按钮类型调整界面
             AdjustUIForClipboard(); // 根据剪贴板内容调整界面
+            if (buttonData.ActionType == ActionType.LoadPlugin)
+            {
+                _pluginPath = buttonData.Location;
+                _pluginActionUid = buttonData.ActionUid;
+                PluginMenuButton.Visibility = Visibility.Visible;
+            }
         }
 
         // 更新主窗口按钮
@@ -839,6 +846,79 @@ namespace Shortpad.Windows.Menus
         }
 
         private OperationSubmenuController? _submenus;
+        private ModuleLoader.PluginMenuSession? _pluginMenu;
+        private string? _pluginPath;
+        private string? _pluginActionUid;
+        private bool _pluginMenuLoading, _pluginMenuFocus, _pluginMenuInvoking, _menuClosed;
+
+        private void PluginMenu_Enter(object sender, MouseEventArgs e)
+        {
+            if (_pluginMenu?.Items.Count > 0) _submenus?.Open(PluginMenuButton, false);
+        }
+
+        private void PluginMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if (_pluginMenu?.Items.Count > 0) _submenus?.Open(PluginMenuButton, true);
+            else if (_pluginMenu is not null) new ToastManager().Show("插件没有菜单项。", ToastType.Common);
+            else LoadPluginMenu(true);
+        }
+
+        private async void LoadPluginMenu(bool focus)
+        {
+            _pluginMenuFocus |= focus;
+            if (_pluginMenuLoading || _menuClosed || string.IsNullOrWhiteSpace(_pluginPath)) return;
+            _pluginMenuLoading = true;
+            try
+            {
+                string path = _pluginPath;
+                var session = await Task.Run(() => ModuleLoader.PluginMenuSession.Open(ActionManager.SharedModuleLoader, path));
+                if (_menuClosed)
+                {
+                    _ = Task.Run(session.Dispose);
+                    return;
+                }
+                _pluginMenu = session;
+                _submenus?.Register(PluginMenuButton, session.Items.Select(item =>
+                    new OperationMenuEntry(item.Label, null, (_, _) => InvokePluginMenuItem(item.Id),
+                        Enabled: item.Enabled)).ToArray());
+                if (session.Items.Count == 0)
+                {
+                    PluginMenuButton.ToolTip = "插件没有菜单项";
+                    return;
+                }
+                if (_pluginMenuFocus || PluginMenuButton.IsMouseOver)
+                    _submenus?.Open(PluginMenuButton, _pluginMenuFocus);
+            }
+            catch (Exception ex)
+            {
+                if (!_menuClosed)
+                {
+                    PluginMenuButton.ToolTip = "插件菜单不可用";
+                    if (_pluginMenuFocus) new ToastManager().Show("读取插件菜单失败：" + ex.Message, ToastType.Warning);
+                }
+            }
+            finally { _pluginMenuLoading = false; _pluginMenuFocus = false; }
+        }
+
+        private async void InvokePluginMenuItem(string id)
+        {
+            if (_pluginMenu is not { } session || _pluginMenuInvoking) return;
+            _pluginMenuInvoking = true;
+            string? path = _pluginPath, uid = _pluginActionUid;
+            Close();
+            try
+            {
+                await Task.Run(() =>
+                {
+                    var current = new ButtonDatabase().GetButtonDataByID(ButtonID, TableName);
+                    if (current?.ActionType != ActionType.LoadPlugin || current.ActionUid != uid || current.Location != path)
+                        throw new InvalidOperationException("动作已更改，请重新打开菜单。");
+                    session.Invoke(id);
+                });
+            }
+            catch (Exception ex) { new ToastManager().Show("插件菜单执行失败：" + ex.Message, ToastType.Warning); }
+            finally { _ = Task.Run(session.Dispose); _pluginMenu = null; }
+        }
         private void Submenu_Enter(object sender, MouseEventArgs e) => _submenus?.Open(sender as Button, false);
         private void Submenu_Leave(object sender, MouseEventArgs e) => _submenus?.ScheduleClose();
         private void Submenu_Click(object sender, RoutedEventArgs e) => _submenus?.Open(sender as Button, true);
@@ -870,6 +950,8 @@ namespace Shortpad.Windows.Menus
         // 关闭窗口前释放资源
         protected override void OnClosed(EventArgs e)
         {
+            _menuClosed = true;
+            if (!_pluginMenuInvoking && _pluginMenu is { } session) _ = Task.Run(session.Dispose);
             _submenus?.Dispose();
             close = false; // 设置关闭标识符，避免已关闭后的延迟失焦回调再次处理
 

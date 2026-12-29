@@ -90,6 +90,12 @@
                             <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="信息"/>
                         </Grid>
                     </Button>
+                    <Button x:Name="PluginMenuButton" Visibility="Collapsed" Style="{StaticResource MenuButton}" ToolTip="点击读取插件菜单" Click="PluginMenu_Click" MouseEnter="PluginMenu_Enter" MouseLeave="Submenu_Leave">
+                        <Grid>
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                            <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="插件菜单"/>
+                        </Grid>
+                    </Button>
                     <Button x:Name="OpenLocation" ToolTip="在资源管理器中找到对应文件或文件夹" Style="{StaticResource MenuButton}" Margin="0,0,0,5" Click="OpenLocation_Click">
                         <Grid>
                             <ui:IconImage Source="{x:Static icons:LucideIcons.FolderOpen}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>

@@ -201,6 +201,94 @@ namespace Shortpad.Plugins
             }
         }
 
+        internal sealed class PluginMenuSession : IDisposable
+        {
+            private readonly PluginHostHandle _handle;
+            private readonly bool _ownsHandle;
+            private readonly object _gate = new();
+            private bool _disposed;
+            internal IReadOnlyList<PluginMenuItem> Items { get; }
+
+            private PluginMenuSession(PluginHostHandle handle, IReadOnlyList<PluginMenuItem> items, bool ownsHandle)
+            {
+                _handle = handle;
+                Items = items;
+                _ownsHandle = ownsHandle;
+            }
+
+            internal static PluginMenuSession Open(ModuleLoader loader, string path)
+            {
+                string full = NormalizeHostKey(path);
+                string root = GetDefaultPluginRoot();
+                if (loader._isShuttingDown || !IsPathUnderRoot(full, root) ||
+                    !PluginAvailabilityStore.Current.IsEnabled(full))
+                    throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
+
+                var existing = loader.GetHost(full);
+                if (existing is not null && IsHandleAlive(existing) && IsModuleUnchanged(existing))
+                {
+                    var existingResult = SendCommand(existing, new HostCommand("menu-items"));
+                    if (!existingResult.Ok || existingResult.MenuItems is null)
+                        throw new InvalidOperationException(Brief(existingResult.Error, "读取插件菜单失败。"));
+                    return new PluginMenuSession(existing, existingResult.MenuItems, false);
+                }
+
+                string pipe = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
+                Process process = StartHostProcess(loader.ResolveHostExecutable(), full, pipe, root,
+                    Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder));
+                PluginHostHandle? handle = null;
+                try
+                {
+                    handle = loader.ConnectToHost(pipe, process, full);
+                    var metadata = loader.RequestMetadata(handle);
+                    if (loader._isShuttingDown || !PluginAvailabilityStore.Current.IsEnabled(full))
+                        throw new UnauthorizedAccessException("插件已禁用或程序正在退出。");
+                    if (!metadata.HasContextMenu)
+                        throw new InvalidOperationException("插件不支持右键菜单。");
+                    var result = SendCommand(handle, new HostCommand("menu-items"));
+                    if (!result.Ok || result.MenuItems is null)
+                        throw new InvalidOperationException(Brief(result.Error, "读取插件菜单失败。"));
+                    return new PluginMenuSession(handle, result.MenuItems, true);
+                }
+                catch
+                {
+                    if (handle is not null) handle.Dispose();
+                    else
+                    {
+                        try { if (!process.HasExited) process.Kill(true); } catch { }
+                        process.Dispose();
+                    }
+                    throw;
+                }
+            }
+
+            internal void Invoke(string id)
+            {
+                lock (_gate)
+                {
+                    if (_disposed || !Items.Any(i => i.Id == id && i.Enabled) ||
+                        !PluginAvailabilityStore.Current.IsEnabled(_handle.ModulePath) || !IsModuleUnchanged(_handle))
+                        throw new InvalidOperationException("插件菜单已失效，请重新打开。");
+                    var result = SendCommand(_handle, new HostCommand("menu-invoke", JsonSerializer.SerializeToElement(id)));
+                    if (!result.Ok) throw new InvalidOperationException(Brief(result.Error, "插件菜单执行失败。"));
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (_gate)
+                {
+                    if (_disposed) return;
+                    _disposed = true;
+                    if (_ownsHandle)
+                    {
+                        TrySendBeforeDeadline(_handle, "shutdown", DateTime.UtcNow + TimeSpan.FromMilliseconds(500));
+                        _handle.Dispose();
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// 关闭所有插件宿主
         /// 整体受时间预算限制，内部异常全部吞掉，保证调用方（OnExit）能继续后续清理
