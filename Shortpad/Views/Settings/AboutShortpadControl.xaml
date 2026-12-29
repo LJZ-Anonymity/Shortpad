@@ -19,7 +19,7 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <!-- 基础设置-关于Shortpad-关于Shortpad -->
-        <RadioButton Content="关于Shortpad" IsChecked="True" ToolTip="基本信息" Style="{StaticResource Button3}" Margin="1,14,0,0" Click="AboutShortpadButton_Click" Grid.Column="1"/>
+        <RadioButton Content="关于Shortpad" IsChecked="True" ToolTip="基本信息" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="1,14,0,0" Click="AboutShortpadButton_Click" Grid.Column="1"/>
         <Grid x:Name="AboutShortpadButtonGrid" Margin="10,43,8,0" Grid.ColumnSpan="2">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
@@ -121,7 +121,7 @@
             </StackPanel>
         </ScrollViewer>
         </Grid>
-        <RadioButton x:Name="Privacy_StatementButton" Content="隐私声明" ToolTip="隐私声明" Style="{StaticResource Button3}" Margin="109,14,0,0" Click="Privacy_StatementButton_Click" BorderThickness="0" Grid.Column="1"/>
+        <RadioButton x:Name="Privacy_StatementButton" Content="隐私声明" ToolTip="隐私声明" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="109,14,0,0" Click="Privacy_StatementButton_Click" BorderThickness="0" Grid.Column="1"/>
         <Grid x:Name="Privacy_StatementButtonGrid" Margin="10,43,317,0" Visibility="Hidden" Grid.ColumnSpan="2">
             <Label Content="键盘钩子(HOOK):" HorizontalAlignment="Left" Margin="16,43,0,0" VerticalAlignment="Top" FontWeight="Bold" FontSize="16"/>
             <Label Content="隐私声明" HorizontalAlignment="Left" Margin="5,10,0,0" VerticalAlignment="Top" FontWeight="Bold" FontSize="18"/>

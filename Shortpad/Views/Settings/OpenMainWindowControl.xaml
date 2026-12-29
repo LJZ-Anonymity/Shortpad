@@ -18,7 +18,7 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <!-- 基础设置-弹出面板-弹出面板 -->
-        <RadioButton IsChecked="True" Content="弹出面板" ToolTip="面板窗口的触发方式" Style="{StaticResource Button3}" Margin="1,14,0,0" Click="OpenMainWindowButton_Click" Grid.Column="1"/>
+        <RadioButton IsChecked="True" Content="弹出面板" ToolTip="面板窗口的触发方式" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="1,14,0,0" Click="OpenMainWindowButton_Click" Grid.Column="1"/>
         <Grid x:Name="OpenMainWindowButtonGrid" Margin="10,43,8,0" Grid.ColumnSpan="2">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Grid.ColumnSpan="2">

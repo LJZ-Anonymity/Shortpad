@@ -30,7 +30,7 @@
         </Style>
     </UserControl.Resources>
     <Grid Margin="10,14,0,0">
-    <RadioButton Content="插件管理" Style="{StaticResource Button3}" IsChecked="True" HorizontalAlignment="Left"/>
+    <RadioButton Content="插件管理" Style="{StaticResource SettingsTabRadioButtonStyle}" IsChecked="True" HorizontalAlignment="Left"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,35,0,0">
         <StackPanel>
             <GroupBox Header="插件管理" Style="{StaticResource SettingsCardGroup}">

@@ -201,7 +201,7 @@
     </UserControl.Resources>
 
     <Grid Margin="10,14,0,0">
-    <RadioButton Content="MCP" Style="{StaticResource Button3}" IsChecked="True" HorizontalAlignment="Left"/>
+    <RadioButton Content="MCP" Style="{StaticResource SettingsTabRadioButtonStyle}" IsChecked="True" HorizontalAlignment="Left"/>
     <ScrollViewer Margin="0,35,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="8,8,8,24" HorizontalAlignment="Stretch">
             <TextBlock Text="让 AI 客户端搜索并触发你在 Shortpad 中授权的动作。" Style="{StaticResource McpCaption}" FontSize="13" Margin="0,4,0,20"/>
