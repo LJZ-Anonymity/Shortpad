@@ -28,7 +28,10 @@ public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitializ
         if (value == "9")
         {
             File.WriteAllText(Path.Combine(context!.DataDirectory, "save-started"), "started");
-            await Task.Delay(TimeSpan.FromSeconds(10));
+            string release = Path.Combine(context.DataDirectory, "allow-save-complete");
+            var deadline = DateTime.UtcNow.AddSeconds(45);
+            while (!File.Exists(release) && DateTime.UtcNow < deadline) await Task.Delay(50);
+            if (!File.Exists(release)) throw new TimeoutException("Test did not release the delayed save.");
         }
         string temporary = CountPath + ".tmp";
         File.WriteAllText(temporary, value);
@@ -249,11 +252,15 @@ public class PluginHostProcessTests
     {
         string exe = FindHostExecutable() ?? throw new InvalidOperationException("Missing test host.");
         string root = AppContext.BaseDirectory;
-        string module = typeof(FakePlugin).Assembly.Location;
+        string alias = typeof(FakePlugin).Assembly.Location;
         string data = TempRoot("interactive-save");
-        string alias = Path.Combine(root, "FakePluginAlias-" + Guid.NewGuid().ToString("N") + ".dll");
-        File.Copy(module, alias);
+        // Use a disposable copy; the uninstall test cannot affect the executing test assembly.
+        string module = Path.Combine(root, "FakePluginAlias-" + Guid.NewGuid().ToString("N") + ".dll");
+        File.Copy(alias, module);
+        string staged = module + ".tmp";
+        File.Copy(alias, staged);
         var loader = new Shortpad.Plugins.ModuleLoader(root, data, Path.Combine(data, "disabled.json"), exe);
+        var availability = new Shortpad.Plugins.PluginAvailabilityStore(root, Path.Combine(data, "disabled.json"));
         string id = "com.shortpad.tests.fake";
         string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(module)));
         string pluginData = loader.GetPluginDataPath(id);
@@ -264,6 +271,7 @@ public class PluginHostProcessTests
             Assert.False(await Task.Run(() => loader.TryLoadModule(module)));
             Assert.False(await Task.Run(() => loader.LoadVerifiedModule(module, hash, id, () => true)));
             Assert.False(await Task.Run(() => loader.LoadVerifiedModule(alias, hash, id, () => true)));
+            Assert.False(await Task.Run(() => loader.TryLoadModule(alias)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
                 Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
@@ -276,11 +284,19 @@ public class PluginHostProcessTests
             Assert.Equal("4", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
             await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => session.Save(new Dictionary<string,string> { ["count"] = "5" })));
             session.Dispose();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => loader.SetPluginEnabled(module, false)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => loader.UninstallPluginFile(module)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => loader.ReplacePluginFile(module, staged, true)));
+            Assert.True(File.Exists(staged));
+            Assert.True(availability.IsEnabled(module));
+            Assert.True(File.Exists(module));
+            Assert.Equal("4", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
             Assert.False(await Task.Run(() => loader.TryLoadModule(module)));
             Assert.False(await Task.Run(() => loader.LoadVerifiedModule(module, hash, id, () => true)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
                 Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module)));
 
+            File.WriteAllText(Path.Combine(pluginData, "allow-save-complete"), "released");
             // The lease remains reserved until the late response and temporary host exit.
             var deadline = DateTime.UtcNow.AddSeconds(15);
             Shortpad.Plugins.ModuleLoader.PluginSettingsSession? reopened = null;
@@ -311,11 +327,36 @@ public class PluginHostProcessTests
             await Task.Run(() => borrowed.Save(new Dictionary<string,string> { ["count"] = "5" }));
             Assert.Equal("5", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
             Assert.Single(loader.GetAllCachedMetadata());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => loader.SetPluginEnabled(module, false)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => loader.UninstallPluginFile(module)));
+            Assert.True(availability.IsEnabled(module));
+            Assert.True(File.Exists(module));
+            Assert.Equal("5", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
+            borrowed.Dispose();
+
+            deadline = DateTime.UtcNow.AddSeconds(10);
+            bool disabled = false;
+            while (DateTime.UtcNow < deadline)
+            {
+                try { await Task.Run(() => loader.SetPluginEnabled(module, false)); disabled = true; break; }
+                catch (InvalidOperationException) { await Task.Delay(250); }
+            }
+            Assert.True(disabled);
+            Assert.False(availability.IsEnabled(module));
+            Assert.Empty(loader.GetAllCachedMetadata());
+            Assert.True(File.Exists(module));
+            await Task.Run(() => loader.SetPluginEnabled(module, true));
+            Assert.True(availability.IsEnabled(module));
+            await Task.Run(() => loader.UninstallPluginFile(module));
+            Assert.False(File.Exists(module));
+            Assert.False(availability.IsEnabled(module));
+            Assert.Equal("5", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
         }
         finally
         {
             await Task.Run(loader.UnloadAll);
-            File.Delete(alias);
+            File.Delete(module);
+            File.Delete(staged);
         }
     }
 

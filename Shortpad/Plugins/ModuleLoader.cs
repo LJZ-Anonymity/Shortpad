@@ -163,25 +163,87 @@ namespace Shortpad.Plugins
         }
 
         /// <summary>停止该文件关联的普通及已验证宿主，不删除插件或数据。</summary>
-        internal void UnloadPluginFile(string path)
+        internal void UnloadPluginFile(string path) => WithExclusivePluginFile(path, UnloadPluginFileCore);
+
+        /// <summary>状态提交与停止宿主使用相同生命周期锁，冲突时不修改禁用记录。</summary>
+        internal void SetPluginEnabled(string path, bool enabled) => WithExclusivePluginFile(path, full =>
+        {
+            Availability.SetEnabled(full, enabled);
+            if (!enabled) UnloadPluginFileCore(full);
+        });
+
+        internal void UninstallPluginFile(string path) => WithExclusivePluginFile(path, full =>
+        {
+            bool wasEnabled = Availability.IsEnabled(full);
+            Availability.SetEnabled(full, false);
+            try
+            {
+                UnloadPluginFileCore(full);
+                File.Delete(full);
+            }
+            catch (Exception removalError)
+            {
+                // Failed removal keeps the previous availability if the module is still installed.
+                // Once removed, keep the disabled record; do not silently resurrect the old state.
+                if (wasEnabled && File.Exists(full))
+                {
+                    try { Availability.SetEnabled(full, true); }
+                    catch (Exception restoreError)
+                    { throw new AggregateException("卸载失败，且无法恢复原启用状态。", removalError, restoreError); }
+                }
+                throw;
+            }
+        });
+
+        internal void ReplacePluginFile(string path, string stagedFile, bool overwrite) => WithExclusivePluginFile(path, full =>
+        {
+            bool wasEnabled = Availability.IsEnabled(full);
+            Availability.SetEnabled(full, false);
+            try
+            {
+                UnloadPluginFileCore(full);
+                File.Move(stagedFile, full, overwrite);
+            }
+            finally
+            {
+                if (wasEnabled) Availability.SetEnabled(full, true);
+            }
+        });
+
+        private void WithExclusivePluginFile(string path, Action<string> operation)
         {
             string full = NormalizeHostKey(path);
+            // Validate root/extension without mutating the availability record.
+            Availability.GetKey(full);
             if (!_lifecycleGate.Wait(GateWaitTimeout))
                 throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
             try
             {
-                if (HasInteractiveConflict(full, GetHost(full)?.Metadata?.Id)) throw new InvalidOperationException("请先关闭插件设置或菜单。");
-                List<(string Name, PluginHostHandle Handle)> handles;
+                if (_isShuttingDown) throw new InvalidOperationException("程序正在退出。");
                 lock (_hostsLock)
                 {
-                    handles = _hosts.Where(x => string.Equals(x.Value.ModulePath, full, StringComparison.OrdinalIgnoreCase))
-                        .Select(x => (x.Key, x.Value)).ToList();
-                    foreach (var item in handles) _hosts.Remove(item.Name);
+                    if (HasInteractiveConflict(full, null) ||
+                        _hosts.Values.Where(h => string.Equals(h.ModulePath, full, StringComparison.OrdinalIgnoreCase))
+                            .Any(h => HasInteractiveConflict(full, h.Metadata?.Id)))
+                        throw new InvalidOperationException("请先关闭插件设置或菜单，等待上次操作完成。");
                 }
-                ShutdownHandles(handles, DateTime.UtcNow + ShutdownBudget);
-                NotifyPluginStateChanged();
+                operation(full);
             }
             finally { _lifecycleGate.Release(); }
+        }
+
+        // Caller holds the lifecycle gate and has already checked any interactive lease.
+        private void UnloadPluginFileCore(string full)
+        {
+            List<(string Name, PluginHostHandle Handle)> handles;
+            lock (_hostsLock)
+            {
+                handles = _hosts.Where(x => string.Equals(x.Value.ModulePath, full, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => (x.Key, x.Value)).ToList();
+                foreach (var item in handles) _hosts.Remove(item.Name);
+            }
+            ShutdownHandles(handles, DateTime.UtcNow + ShutdownBudget);
+            NotifyPluginStateChanged();
         }
 
         /// <summary>通过临时宿主读取信息，不调用插件的 ActivateAsync。</summary>
@@ -599,7 +661,7 @@ namespace Shortpad.Plugins
                 DiscardHost(moduleKey, existing);
             }
 
-            StartNewHost(moduleKey, modulePath, invocation: invocation);
+            StartNewHost(moduleKey, moduleKey, invocation: invocation);
             return true;
         }
 

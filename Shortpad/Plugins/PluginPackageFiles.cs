@@ -25,28 +25,17 @@ internal static class PluginPackageFiles
         if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase)) return;
         Directory.CreateDirectory(AppPathHelper.PluginFolder);
         string temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        bool wasEnabled = store.IsEnabled(destination);
         try
         {
             File.Copy(source, temp);
-            store.SetEnabled(destination, false);
-            try
-            {
-                ActionManager.SharedModuleLoader.UnloadPluginFile(destination);
-                File.Move(temp, destination, overwrite);
-            }
-            finally { if (wasEnabled) store.SetEnabled(destination, true); }
+            ActionManager.SharedModuleLoader.ReplacePluginFile(destination, temp, overwrite);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
     internal static void Uninstall(string path)
     {
-        var store = PluginAvailabilityStore.Current;
-        store.GetKey(path);
-        store.SetEnabled(path, false);
-        ActionManager.SharedModuleLoader.UnloadPluginFile(path);
-        File.Delete(path);
+        ActionManager.SharedModuleLoader.UninstallPluginFile(path);
         // 保留插件数据及禁用记录，避免同名重装后意外启用。
     }
 }

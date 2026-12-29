@@ -191,11 +191,7 @@ public partial class PluginManagementControl : UserControl
     {
         if (Selected is not { } row) return;
         bool enabled = EnabledCheck.IsChecked == true;
-        await RunAsync(() =>
-        {
-            PluginAvailabilityStore.Current.SetEnabled(row.Path, enabled);
-            if (!enabled) Loader.UnloadPluginFile(row.Path);
-        }, row.Path, enabled ? "已允许使用。" : "已禁用。");
+        await RunAsync(() => Loader.SetPluginEnabled(row.Path, enabled), row.Path, enabled ? "已允许使用。" : "已禁用。");
     }
 
     private async void Start_Click(object sender, RoutedEventArgs e)
