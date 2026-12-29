@@ -114,7 +114,8 @@ internal static class McpWindowsTargets
     {
         if (kind == McpExternalKind.Window)
         {
-            var w = OpenWindowSearch.Snapshot(default).FirstOrDefault(w => WindowKey(w) == key);
+            if (!nint.TryParse(key, out nint handle)) return null;
+            var w = OpenWindowSearch.Read(handle);
             return w is null ? null : WindowTarget(w);
         }
         var task = WindowsSearchService.GetApplicationsAsync();

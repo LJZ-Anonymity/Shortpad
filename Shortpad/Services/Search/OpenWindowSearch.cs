@@ -27,23 +27,28 @@ internal static class OpenWindowSearch
         return text.ToString();
     }
 
+    internal static OpenWindowTarget? Read(nint handle)
+    {
+        if (handle == 0 || !IsWindow(handle) || !IsWindowVisible(handle)) return null;
+        // 14 为 DWMWA_CLOAKED，排除实际不可见的窗口。
+        if (DwmGetWindowAttribute(handle, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return null;
+        string title = Title(handle);
+        if (string.IsNullOrWhiteSpace(title)) return null;
+        GetWindowThreadProcessId(handle, out uint pid);
+        if (pid == 0 || pid == Environment.ProcessId) return null;
+        string name = "";
+        try { using var process = Process.GetProcessById((int)pid); name = process.ProcessName; }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return new(handle, pid, title, name);
+    }
+
     internal static IReadOnlyList<OpenWindowTarget> Snapshot(CancellationToken token)
     {
         var windows = new List<OpenWindowTarget>();
         EnumWindows((handle, _) =>
         {
             if (token.IsCancellationRequested) return false;
-            if (!IsWindowVisible(handle)) return true;
-            // 14 对应 DWMWA_CLOAKED；UWP 后台框架窗口虽然“可见”但实际被隐藏。
-            if (DwmGetWindowAttribute(handle, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
-            string title = Title(handle);
-            if (string.IsNullOrWhiteSpace(title)) return true;
-            GetWindowThreadProcessId(handle, out uint pid);
-            if (pid == 0 || pid == Environment.ProcessId) return true;
-            string name = "";
-            try { using var process = Process.GetProcessById((int)pid); name = process.ProcessName; }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            windows.Add(new(handle, pid, title, name));
+            if (Read(handle) is { } window) windows.Add(window);
             return true;
         }, 0);
         return token.IsCancellationRequested ? [] : windows;
