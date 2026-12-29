@@ -20,7 +20,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
     private string? _selectedPath;
     private int _inspectionVersion;
     private bool _initializing = true;
-    private sealed record ActionOption(string Id, string Name, string? Hint);
+    private sealed record ActionOption(string Id, string Name, string? Hint, PluginActionDefinition? Definition = null);
 
     public LoadPluginEditor(AddActionWindow addWindow)
     {
@@ -95,7 +95,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             DescriptionTextBlock.Text = module.Description;
             var options = new List<ActionOption> { new("", "激活插件", null) };
             if (module.Actions is not null)
-                options.AddRange(module.Actions.Select(a => new ActionOption(a.Id, a.Name, a.ArgumentHint)));
+                options.AddRange(module.Actions.Select(a => new ActionOption(a.Id, a.Name, a.ArgumentHint, a)));
             var initial = !setDefaults ? _addWindow.InitialActionData : null;
             string wanted = initial?.Data1 ?? "";
             if (!string.IsNullOrEmpty(wanted) && options.All(a => a.Id != wanted))
@@ -109,7 +109,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             }
             PluginActionBox.ItemsSource = options;
             PluginActionBox.SelectedItem = options.First(a => a.Id == wanted);
-            PluginArgument.Text = initial?.Data2 ?? "";
+            PluginArgument.Text = initial?.Data2 ?? (PluginActionBox.SelectedItem as ActionOption)?.Definition?.Parameter?.DefaultValue ?? "";
             ActionOptions.Visibility = options.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (setDefaults)
             {
@@ -126,7 +126,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
                 string? iconPath = new IconManager().SaveIconToFile(icon);
                 if (!string.IsNullOrEmpty(iconPath)) _addWindow.SetButtonImage(iconPath);
             }
-            _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, installedPath);
+            RefreshArgumentValidation();
         }
         catch (Exception ex)
         {
@@ -139,9 +139,38 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
     private void PluginActionChanged(object sender, SelectionChangedEventArgs e)
     {
         var option = PluginActionBox?.SelectedItem as ActionOption;
-        bool needsArgument = !string.IsNullOrEmpty(option?.Hint);
-        if (PluginArgument != null) PluginArgument.Visibility = needsArgument ? Visibility.Visible : Visibility.Collapsed;
-        if (ArgumentHint != null) ArgumentHint.Text = option?.Hint ?? "";
+        if (PluginArgument == null || ArgumentHint == null) return;
+        var p = option?.Definition?.Parameter;
+        PluginArgument.Visibility = p != null || !string.IsNullOrEmpty(option?.Hint) ? Visibility.Visible : Visibility.Collapsed;
+        // A newly selected action receives its own default, never the previous action's argument.
+        PluginArgument.Text = p?.DefaultValue ?? "";
+        var detail = p?.Kind switch
+        {
+            PluginActionParameterKind.Boolean => "true / false",
+            PluginActionParameterKind.Integer => $"整数 ({p.Minimum?.ToString() ?? "不限"} ~ {p.Maximum?.ToString() ?? "不限"})",
+            PluginActionParameterKind.Choice => string.Join(" / ", p.Choices ?? []),
+            PluginActionParameterKind.Text => "文本",
+            _ => ""
+        };
+        ArgumentHint.Text = string.Join(" · ", new[] { option?.Hint ?? "", detail, p?.Required == true ? "必填" : "" }
+            .Where(x => x.Length > 0));
+        RefreshArgumentValidation();
+    }
+
+    private void PluginArgumentChanged(object sender, TextChangedEventArgs e) => RefreshArgumentValidation();
+
+    internal bool IsArgumentValid()
+    {
+        var definition = (PluginActionBox?.SelectedItem as ActionOption)?.Definition;
+        return definition is null || PluginActionDispatcher.IsArgumentValid(definition, PluginArgument?.Text);
+    }
+
+    private void RefreshArgumentValidation()
+    {
+        if (_addWindow == null || PluginArgument == null || ArgumentValidation == null) return;
+        bool valid = IsArgumentValid();
+        ArgumentValidation.Visibility = valid ? Visibility.Collapsed : Visibility.Visible;
+        _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, valid ? _selectedPath : null);
     }
 
     private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -153,7 +182,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
             _selectedPath = null;
             _inspectionVersion++;
         }
-        _addWindow.UpdateSaveAvailability(ActionType.LoadPlugin, GetLocation());
+        RefreshArgumentValidation();
         Grid1.Visibility = string.IsNullOrWhiteSpace(TargetInput.Text) ? Visibility.Collapsed : Visibility.Visible;
     }
 

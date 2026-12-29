@@ -251,6 +251,7 @@ namespace Shortpad.Windows.AddWindows
             if (!SaveButton.IsEnabled) return;
             if (ActionInfoGrid.Children.Count == 0) return;
             if (ActionInfoGrid.Children[0] is not IActionEditor editor) return;
+            if (editor is Shortpad.Views.Actions.Editors.LoadPluginEditor pluginEditor && !pluginEditor.IsArgumentValid()) return;
             if (!Shortpad.Services.Actions.ActionEditorValidation.IsReady(editor.GetActionType(), editor.GetLocation()))
                 return;
 

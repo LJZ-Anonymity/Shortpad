@@ -9,7 +9,8 @@ public sealed class PluginActionDispatchTests
     private sealed class Fake : IPluginActions
     {
         public int Calls;
-        public IReadOnlyList<PluginActionDefinition> GetActions() => [new("allowed", "Allowed")];
+        public PluginActionParameter? Parameter;
+        public IReadOnlyList<PluginActionDefinition> GetActions() => [new("allowed", "Allowed") { Parameter = Parameter }];
         public Task<bool> InvokeActionAsync(PluginActionInvocation invocation)
         { Calls++; return Task.FromResult(true); }
     }
@@ -30,5 +31,38 @@ public sealed class PluginActionDispatchTests
     {
         Assert.Throws<InvalidDataException>(() => PluginActionDispatcher.Validate([new("x", "A"), new("x", "B")]));
         Assert.Throws<InvalidDataException>(() => PluginActionDispatcher.Validate([new("", "A")]));
+    }
+
+    [Fact]
+    public async Task TypedArgumentsRequireValidValuesBeforeCallingPlugin()
+    {
+        var fake = new Fake { Parameter = new(PluginActionParameterKind.Integer, Required: true, Minimum: 1, Maximum: 20) };
+        foreach (var invalid in new string?[] { null, "", "0", "21", "1.5", " 3", "2147483648" })
+            Assert.False(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", invalid, null)));
+        Assert.Equal(0, fake.Calls);
+        Assert.True(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", "3", null)));
+        fake.Parameter = new(PluginActionParameterKind.Boolean);
+        Assert.False(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", "TRUE", null)));
+        Assert.True(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", "false", null)));
+        Assert.True(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", null, null)));
+        fake.Parameter = new(PluginActionParameterKind.Choice, Required: true, Choices: ["small", "large"]);
+        Assert.False(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", "Small", null)));
+        Assert.True(await PluginActionDispatcher.InvokeAsync(fake, new("allowed", "large", null)));
+        Assert.Equal(4, fake.Calls);
+    }
+
+    [Fact]
+    public void InvalidTypedDefinitionsAreRejected()
+    {
+        foreach (var p in new PluginActionParameter[] {
+            new((PluginActionParameterKind)999),
+            new(PluginActionParameterKind.Text, Minimum: 1),
+            new(PluginActionParameterKind.Integer, Minimum: 2, Maximum: 1),
+            new(PluginActionParameterKind.Choice, Choices: ["x", "x"]),
+            new(PluginActionParameterKind.Choice, Choices: []),
+            new(PluginActionParameterKind.Boolean, DefaultValue: "TRUE"),
+            new(PluginActionParameterKind.Integer, Required: true, DefaultValue: "")
+        })
+            Assert.Throws<InvalidDataException>(() => PluginActionDispatcher.Validate([new("x", "A") { Parameter = p }]));
     }
 }

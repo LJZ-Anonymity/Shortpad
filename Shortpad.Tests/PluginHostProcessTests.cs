@@ -44,9 +44,9 @@ public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitializ
         context = null;
         return Task.CompletedTask;
     }
-    public IReadOnlyList<PluginActionDefinition> GetActions() => [new("test", "Test")];
+    public IReadOnlyList<PluginActionDefinition> GetActions() => [new("test", "Test"), new("typed", "Typed") { Parameter = new(PluginActionParameterKind.Integer, Required: true, Minimum: 1, Maximum: 5) }];
     public Task<bool> InvokeActionAsync(PluginActionInvocation invocation) =>
-        Task.FromResult(context is not null && invocation.ActionId == "test");
+        Task.FromResult(context is not null && (invocation.ActionId == "test" || invocation.ActionId == "typed"));
 }
 
 /// <summary>
@@ -202,7 +202,12 @@ public class PluginHostProcessTests
                 Assert.True((await Send("settings-save", new Dictionary<string,string> { ["count"] = "5" })).Ok);
                 Assert.Equal("5", Assert.Single((await Send("settings-get")).Settings!.Fields).Value);
                 Assert.Equal(HostProtocol.ErrorMenuUnsupported, (await Send("menu-items")).ErrorCode);
-                Assert.Equal("test", Assert.Single((await Send("metadata")).Metadata!.Actions!).Id);
+                var definitions = (await Send("metadata")).Metadata!.Actions!;
+                Assert.Equal("test", definitions.Single(a => a.Id == "test").Id);
+                Assert.Equal(PluginActionParameterKind.Integer, definitions.Single(a => a.Id == "typed").Parameter!.Kind);
+                Assert.False((await Send("plugin-action", new PluginActionInvocation("typed", null, null))).Ok);
+                Assert.False((await Send("plugin-action", new PluginActionInvocation("typed", "6", null))).Ok);
+                Assert.True((await Send("plugin-action", new PluginActionInvocation("typed", "4", null))).Ok);
                 Assert.True((await Send("plugin-action", new PluginActionInvocation("test", null, null))).Ok);
                 Assert.False((await Send("plugin-action", new PluginActionInvocation("unknown", null, null))).Ok);
             }
