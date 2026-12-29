@@ -3,6 +3,7 @@ using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
 using System.Windows.Media;
 using Shortpad.Search;
+using Shortpad.Helpers.Common;
 
 namespace Shortpad.Services.Search;
 
@@ -101,7 +102,11 @@ internal sealed class WindowsSearchService
     {
         Actions.Invalidate();
         // 轮盘动作目录与搜索结果共享动作数据，失效时一并刷新。
-        if (System.Windows.Application.Current is App app) app.ReloadRadial();
+        try
+        {
+            if (System.Windows.Application.Current is App app) app.ReloadRadial();
+        }
+        catch (Exception ex) { AppLog.Warn("通知轮盘重载失败：" + ex.GetType().Name); }
     }
     internal static Task WarmActionsAsync() => Task.Run(() => Actions.Get(CancellationToken.None));
 
