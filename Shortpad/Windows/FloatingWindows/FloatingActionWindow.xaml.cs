@@ -109,7 +109,6 @@ namespace Shortpad.Windows.FloatingWindows
             {
                 var actionManager = new ActionManager();
                 await actionManager.DoActionAsync(viewModel.ButtonData, viewModel.TableName); // 执行动作
-                viewModel.IncreaseActionUsedTimes(); // 增加动作使用次数
             }
         }
 

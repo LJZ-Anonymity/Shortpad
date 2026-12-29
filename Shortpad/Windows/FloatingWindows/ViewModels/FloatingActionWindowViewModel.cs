@@ -150,11 +150,6 @@ namespace Shortpad.Windows.FloatingWindows.ViewModels
         /// <summary>
         /// 增加动作使用次数
         /// </summary>
-        public void IncreaseActionUsedTimes()
-        {
-            _buttonDatabase.IncreaseActionUsedTimes(ButtonID, TableName);
-        }
-
         // INotifyPropertyChanged 实现
         public event PropertyChangedEventHandler PropertyChanged;
         protected virtual void OnPropertyChanged(string propertyName)
