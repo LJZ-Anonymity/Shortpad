@@ -15,15 +15,25 @@ namespace Shortpad.Tests;
 public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitialization, IPluginSettings
 {
     private IPluginHostContext? context;
-    private string count = "3";
     private int activations;
+    private string CountPath => Path.Combine(context!.DataDirectory, "count.txt");
     public PluginSettingsPage GetSettings() =>
-        context is null || activations != 0 ? throw new InvalidOperationException("Settings initialized incorrectly.") :
-        new("Test", [new("count", "Count", PluginSettingKind.Integer, count, "3", Minimum:1, Maximum:10)]);
-    public Task SaveSettingsAsync(IReadOnlyDictionary<string,string> values)
+        context is null ? throw new InvalidOperationException("Settings initialized incorrectly.") :
+        new("Test", [new("count", "Count", PluginSettingKind.Integer,
+            File.Exists(CountPath) ? File.ReadAllText(CountPath) : "3", "3", Minimum:1, Maximum:10)]);
+    public async Task SaveSettingsAsync(IReadOnlyDictionary<string,string> values)
     {
-        count = values["count"];
-        return Task.CompletedTask;
+        string value = values["count"];
+        if (value == "8") throw new InvalidDataException("Simulated persistence failure.");
+        if (value == "9")
+        {
+            File.WriteAllText(Path.Combine(context!.DataDirectory, "save-started"), "started");
+            await Task.Delay(TimeSpan.FromSeconds(10));
+        }
+        string temporary = CountPath + ".tmp";
+        File.WriteAllText(temporary, value);
+        File.Move(temporary, CountPath, overwrite: true);
+        File.AppendAllText(Path.Combine(context!.DataDirectory, "save-log"), value + Environment.NewLine);
     }
     public string Id => "com.shortpad.tests.fake";
     public string Name => "Fake";
@@ -38,7 +48,7 @@ public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitializ
         context = host;
         return Task.CompletedTask;
     }
-    public Task ActivateAsync(IPluginHostContext context) { activations++; return Task.CompletedTask; }
+    public Task ActivateAsync(IPluginHostContext context) { activations++; File.WriteAllText(Path.Combine(context.DataDirectory, "activated"), activations.ToString()); return Task.CompletedTask; }
     public Task DeactivateAsync()
     {
         context = null;
@@ -232,5 +242,103 @@ public class PluginHostProcessTests
         string data = TempRoot("verified-deny");
         Assert.Equal(2, Run(module, "unused", root, data, "--verified-sha256", new string('0', 64), "com.shortpad.tests.verified").ExitCode);
         Assert.Equal(2, Run(module, "unused", root, data, "--verified-sha256", hash, "com.shortpad.tests.wrong").ExitCode);
+    }
+
+    [Fact]
+    public async Task InteractiveSettingsLeaseBlocksVerifiedAliasAndPreservesLateSave()
+    {
+        string exe = FindHostExecutable() ?? throw new InvalidOperationException("Missing test host.");
+        string root = AppContext.BaseDirectory;
+        string module = typeof(FakePlugin).Assembly.Location;
+        string data = TempRoot("interactive-save");
+        string alias = Path.Combine(root, "FakePluginAlias-" + Guid.NewGuid().ToString("N") + ".dll");
+        File.Copy(module, alias);
+        var loader = new Shortpad.Plugins.ModuleLoader(root, data, Path.Combine(data, "disabled.json"), exe);
+        string id = "com.shortpad.tests.fake";
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(module)));
+        string pluginData = loader.GetPluginDataPath(id);
+        try
+        {
+            var session = await Task.Run(() => Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module));
+            Assert.False(File.Exists(Path.Combine(pluginData, "activated")));
+            Assert.False(await Task.Run(() => loader.TryLoadModule(module)));
+            Assert.False(await Task.Run(() => loader.LoadVerifiedModule(module, hash, id, () => true)));
+            Assert.False(await Task.Run(() => loader.LoadVerifiedModule(alias, hash, id, () => true)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
+                Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
+                Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, alias)));
+            await Task.Run(() => session.Save(new Dictionary<string,string> { ["count"] = "4" }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => session.Save(new Dictionary<string,string> { ["count"] = "8" })));
+            Assert.Equal("4", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
+            await Assert.ThrowsAsync<TimeoutException>(() => Task.Run(() => session.Save(new Dictionary<string,string> { ["count"] = "9" })));
+            Assert.True(File.Exists(Path.Combine(pluginData, "save-started")));
+            Assert.Equal("4", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => session.Save(new Dictionary<string,string> { ["count"] = "5" })));
+            session.Dispose();
+            Assert.False(await Task.Run(() => loader.TryLoadModule(module)));
+            Assert.False(await Task.Run(() => loader.LoadVerifiedModule(module, hash, id, () => true)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
+                Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module)));
+
+            // The lease remains reserved until the late response and temporary host exit.
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            Shortpad.Plugins.ModuleLoader.PluginSettingsSession? reopened = null;
+            while (DateTime.UtcNow < deadline)
+            {
+                try { reopened = await Task.Run(() => Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module)); break; }
+                catch (InvalidOperationException) { await Task.Delay(250); }
+            }
+            Assert.NotNull(reopened);
+            Assert.Equal("9", Assert.Single(reopened!.Page.Fields).Value);
+            Assert.Equal(["4", "9"], File.ReadAllLines(Path.Combine(pluginData, "save-log")));
+            reopened.Dispose();
+
+            // Ordinary host can start after release; reopening settings reuses that handle.
+            deadline = DateTime.UtcNow.AddSeconds(10);
+            bool started = false;
+            while (DateTime.UtcNow < deadline)
+            {
+                if (await Task.Run(() => loader.TryLoadModule(module))) { started = true; break; }
+                await Task.Delay(250);
+            }
+            Assert.True(started);
+            Assert.Single(loader.GetAllCachedMetadata());
+            using var borrowed = await Task.Run(() => Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module));
+            Assert.Equal("9", Assert.Single(borrowed.Page.Fields).Value);
+            Assert.Equal("1", File.ReadAllText(Path.Combine(pluginData, "activated")));
+            Assert.False(await Task.Run(() => loader.TryLoadModule(module)));
+            await Task.Run(() => borrowed.Save(new Dictionary<string,string> { ["count"] = "5" }));
+            Assert.Equal("5", File.ReadAllText(Path.Combine(pluginData, "count.txt")));
+            Assert.Single(loader.GetAllCachedMetadata());
+        }
+        finally
+        {
+            await Task.Run(loader.UnloadAll);
+            File.Delete(alias);
+        }
+    }
+
+    [Fact]
+    public async Task VerifiedHostCannotBeDowngradedForSettingsOrMenu()
+    {
+        string exe = FindHostExecutable() ?? throw new InvalidOperationException("Missing test host.");
+        string root = AppContext.BaseDirectory;
+        string data = TempRoot("verified-settings");
+        string module = typeof(Shortpad.Tests.PluginFixture.InertPlugin).Assembly.Location;
+        string id = "com.shortpad.tests.verified";
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(module)));
+        var loader = new Shortpad.Plugins.ModuleLoader(root, data, Path.Combine(data, "disabled.json"), exe);
+        try
+        {
+            Assert.True(await Task.Run(() => loader.LoadVerifiedModule(module, hash, id, () => true)));
+            Assert.Single(loader.GetAllCachedMetadata());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
+                Shortpad.Plugins.ModuleLoader.PluginSettingsSession.Open(loader, module)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
+                Shortpad.Plugins.ModuleLoader.PluginMenuSession.Open(loader, module)));
+            Assert.Single(loader.GetAllCachedMetadata());
+        }
+        finally { await Task.Run(loader.UnloadAll); }
     }
 }

@@ -262,7 +262,7 @@ public partial class PluginManagementControl : UserControl
             PluginSettingsCard.Visibility = Visibility.Visible;
         }
         catch (Exception ex) { CloseSettings(); Feedback.Text = "读取插件设置失败：" + ex.Message; }
-        finally { _busy = false; IsEnabled = true; }
+        finally { _busy = false; IsEnabled = true; if (_loaded && _settingsSession is null) ShowDetails(); }
     }
 
     private static void SetValue(Control control, string value)
@@ -298,7 +298,7 @@ public partial class PluginManagementControl : UserControl
             if (_loaded && ReferenceEquals(_settingsSession, session)) Feedback.Text = "插件设置已保存。";
         }
         catch (Exception ex) { if (_loaded) Feedback.Text = "保存插件设置失败：" + ex.Message; }
-        finally { _busy = false; IsEnabled = true; }
+        finally { _busy = false; IsEnabled = true; if (_loaded && _settingsSession is null) ShowDetails(); }
     }
 
     private void SettingsBack_Click(object sender, RoutedEventArgs e) { if (!_busy) CloseSettings(); }

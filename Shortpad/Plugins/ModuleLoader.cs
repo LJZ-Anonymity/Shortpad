@@ -44,6 +44,23 @@ namespace Shortpad.Plugins
         /// </summary>
         private readonly Dictionary<string, PluginHostHandle> _hosts = new(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+        private readonly Dictionary<string, InteractivePluginLease> _interactiveHosts = new(StringComparer.OrdinalIgnoreCase);
+        private readonly string? _pluginRootOverride, _pluginDataOverride, _hostOverride;
+        private readonly PluginAvailabilityStore? _availabilityOverride;
+
+        public ModuleLoader() { }
+
+        // Allows real isolated host testing without editing the user's plugin directory or availability store.
+        internal ModuleLoader(string pluginRoot, string dataRoot, string availabilityFile, string hostExecutable)
+        {
+            _pluginRootOverride = Path.GetFullPath(pluginRoot);
+            _pluginDataOverride = Path.GetFullPath(dataRoot);
+            _hostOverride = Path.GetFullPath(hostExecutable);
+            _availabilityOverride = new PluginAvailabilityStore(_pluginRootOverride, availabilityFile);
+        }
+
+        private PluginAvailabilityStore Availability => _availabilityOverride ?? PluginAvailabilityStore.Current;
+        private string PluginDataRoot => _pluginDataOverride ?? Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder);
         private readonly ToastManager _toast = new();
         private readonly object _hostsLock = new();
         private volatile bool _isShuttingDown;
@@ -87,8 +104,8 @@ namespace Shortpad.Plugins
             try
             {
                 string path = NormalizeHostKey(modulePath);
-                if (_isShuttingDown || !IsPathUnderRoot(path, GetDefaultPluginRoot()) ||
-                    !PluginAvailabilityStore.Current.IsEnabled(path) || !authorized()) return false;
+                if (_isShuttingDown || HasInteractiveConflict(path, id) || !IsPathUnderRoot(path, GetDefaultPluginRoot()) ||
+                    !Availability.IsEnabled(path) || !authorized()) return false;
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 string actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
                 if (!string.Equals(actual, hash, StringComparison.Ordinal) || !authorized()) return false;
@@ -96,7 +113,7 @@ namespace Shortpad.Plugins
                 var existing = GetHost(key);
                 if (existing is not null && IsHandleAlive(existing))
                 {
-                    if (!authorized()) return false;
+                    if (!authorized() || HasInteractiveConflict(path, existing.Metadata?.Id)) return false;
                     ActivateHandle(existing);
                     return true;
                 }
@@ -126,6 +143,10 @@ namespace Shortpad.Plugins
 
             try
             {
+                lock (_hostsLock)
+                    if (_interactiveHosts.Values.Any(l => string.Equals(l.Handle.ModulePath, NormalizeHostKey(moduleName), StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(Path.GetFileNameWithoutExtension(l.Handle.ModulePath), moduleName, StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidOperationException("请先关闭插件设置或菜单。");
                 PluginHostHandle? handle = RemoveHost(moduleName);
                 if (handle is not null)
                 {
@@ -149,6 +170,7 @@ namespace Shortpad.Plugins
                 throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
             try
             {
+                if (HasInteractiveConflict(full, GetHost(full)?.Metadata?.Id)) throw new InvalidOperationException("请先关闭插件设置或菜单。");
                 List<(string Name, PluginHostHandle Handle)> handles;
                 lock (_hostsLock)
                 {
@@ -167,7 +189,7 @@ namespace Shortpad.Plugins
         {
             string full = NormalizeHostKey(path);
             string root = GetDefaultPluginRoot();
-            if (!IsPathUnderRoot(full, root) || !PluginAvailabilityStore.Current.IsEnabled(full))
+            if (!IsPathUnderRoot(full, root) || !Availability.IsEnabled(full))
                 throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
             if (!_lifecycleGate.Wait(GateWaitTimeout))
                 throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
@@ -175,11 +197,11 @@ namespace Shortpad.Plugins
             PluginHostHandle? handle = null;
             try
             {
-                if (_isShuttingDown || !PluginAvailabilityStore.Current.IsEnabled(full))
+                if (_isShuttingDown || HasInteractiveConflict(full, null) || !Availability.IsEnabled(full))
                     throw new UnauthorizedAccessException("插件已禁用或程序正在退出。");
                 string pipe = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
                 process = StartHostProcess(ResolveHostExecutable(), full, pipe, root,
-                    Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder));
+                    PluginDataRoot);
                 handle = ConnectToHost(pipe, process, full);
                 return RequestMetadata(handle);
             }
@@ -201,54 +223,62 @@ namespace Shortpad.Plugins
             }
         }
 
-        internal sealed class PluginMenuSession : IDisposable
+        // All access to interactive leases is synchronized with ordinary/verified registration.
+        private bool HasInteractiveConflict(string path, string? id)
         {
-            private readonly PluginHostHandle _handle;
-            private readonly bool _ownsHandle;
-            private readonly object _gate = new();
-            private bool _disposed;
-            internal IReadOnlyList<PluginMenuItem> Items { get; }
+            lock (_hostsLock)
+                return _interactiveHosts.Values.Any(l =>
+                    string.Equals(l.Handle.ModulePath, path, StringComparison.OrdinalIgnoreCase) ||
+                    id is not null && string.Equals(l.Handle.Metadata?.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
 
-            private PluginMenuSession(PluginHostHandle handle, IReadOnlyList<PluginMenuItem> items, bool ownsHandle)
-            {
-                _handle = handle;
-                Items = items;
-                _ownsHandle = ownsHandle;
-            }
+        private sealed class InteractivePluginLease
+        {
+            internal ModuleLoader Loader { get; }
+            internal PluginHostHandle Handle { get; }
+            internal bool OwnsHandle { get; }
+            private int _closed;
 
-            internal static PluginMenuSession Open(ModuleLoader loader, string path)
+            internal InteractivePluginLease(ModuleLoader loader, PluginHostHandle handle, bool ownsHandle)
+            { Loader = loader; Handle = handle; OwnsHandle = ownsHandle; }
+
+            internal static InteractivePluginLease Open(ModuleLoader loader, string path)
             {
+                // Caller holds lifecycle gate during open and initial IPC.
                 string full = NormalizeHostKey(path);
-                string root = GetDefaultPluginRoot();
-                if (loader._isShuttingDown || !IsPathUnderRoot(full, root) ||
-                    !PluginAvailabilityStore.Current.IsEnabled(full))
+                string root = loader.GetDefaultPluginRoot();
+                if (loader._isShuttingDown || !IsPathUnderRoot(full, root) || !loader.Availability.IsEnabled(full))
                     throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
+                if (loader.HasInteractiveConflict(full, null))
+                    throw new InvalidOperationException("此插件已有设置或菜单操作，请先关闭或等待上次操作完成。");
 
-                var existing = loader.GetHost(full);
-                if (existing is not null && IsHandleAlive(existing) && IsModuleUnchanged(existing))
+                KeyValuePair<string, PluginHostHandle>[] existing;
+                lock (loader._hostsLock)
+                    existing = loader._hosts.Where(p => string.Equals(p.Value.ModulePath, full, StringComparison.OrdinalIgnoreCase)).ToArray();
+                // Never use the interactive route to downgrade a verified host into an unpinned one.
+                if (existing.Length != 0)
                 {
-                    var existingResult = SendCommand(existing, new HostCommand("menu-items"));
-                    if (!existingResult.Ok || existingResult.MenuItems is null)
-                        throw new InvalidOperationException(Brief(existingResult.Error, "读取插件菜单失败。"));
-                    return new PluginMenuSession(existing, existingResult.MenuItems, false);
+                    if (existing.Length != 1 || !string.Equals(existing[0].Key, full, StringComparison.OrdinalIgnoreCase) ||
+                        !IsHandleAlive(existing[0].Value) || !IsModuleUnchanged(existing[0].Value))
+                        throw new InvalidOperationException("此插件已有已验证或失效宿主，请先停止后重新打开。");
+                    var borrowed = new InteractivePluginLease(loader, existing[0].Value, false);
+                    borrowed.ValidateIdentity();
+                    borrowed.Register();
+                    return borrowed;
                 }
 
                 string pipe = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
-                Process process = StartHostProcess(loader.ResolveHostExecutable(), full, pipe, root,
-                    Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder));
+                Process process = StartHostProcess(loader.ResolveHostExecutable(), full, pipe, root, loader.PluginDataRoot);
                 PluginHostHandle? handle = null;
+                InteractivePluginLease? lease = null;
                 try
                 {
                     handle = loader.ConnectToHost(pipe, process, full);
-                    var metadata = loader.RequestMetadata(handle);
-                    if (loader._isShuttingDown || !PluginAvailabilityStore.Current.IsEnabled(full))
-                        throw new UnauthorizedAccessException("插件已禁用或程序正在退出。");
-                    if (!metadata.HasContextMenu)
-                        throw new InvalidOperationException("插件不支持右键菜单。");
-                    var result = SendCommand(handle, new HostCommand("menu-items"));
-                    if (!result.Ok || result.MenuItems is null)
-                        throw new InvalidOperationException(Brief(result.Error, "读取插件菜单失败。"));
-                    return new PluginMenuSession(handle, result.MenuItems, true);
+                    lease = new InteractivePluginLease(loader, handle, true);
+                    loader.RequestMetadata(handle);
+                    lease.ValidateIdentity();
+                    lease.Register();
+                    return lease;
                 }
                 catch
                 {
@@ -262,121 +292,176 @@ namespace Shortpad.Plugins
                 }
             }
 
-            internal void Invoke(string id)
+            private void Register()
             {
-                lock (_gate)
+                lock (Loader._hostsLock)
                 {
-                    if (_disposed || !Items.Any(i => i.Id == id && i.Enabled) ||
-                        !PluginAvailabilityStore.Current.IsEnabled(_handle.ModulePath) || !IsModuleUnchanged(_handle))
-                        throw new InvalidOperationException("插件菜单已失效，请重新打开。");
-                    var result = SendCommand(_handle, new HostCommand("menu-invoke", JsonSerializer.SerializeToElement(id)));
-                    if (!result.Ok) throw new InvalidOperationException(Brief(result.Error, "插件菜单执行失败。"));
+                    if (Loader._isShuttingDown) throw new InvalidOperationException("程序正在退出。");
+                    Loader._interactiveHosts.Add(Handle.ModulePath, this);
                 }
             }
 
-            public void Dispose()
+            private void ValidateIdentity()
             {
-                lock (_gate)
+                string id = Handle.Metadata?.Id ?? throw new InvalidOperationException("插件身份未知。");
+                lock (Loader._hostsLock)
+                    if (Loader._hosts.Values.Any(h => !ReferenceEquals(h, Handle) &&
+                            string.Equals(h.Metadata?.Id, id, StringComparison.OrdinalIgnoreCase)) ||
+                        Loader._interactiveHosts.Values.Any(l => !ReferenceEquals(l, this) &&
+                            string.Equals(l.Handle.Metadata?.Id, id, StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidOperationException("另一个插件宿主正在使用相同的插件数据，请先关闭。");
+            }
+
+            internal void ValidateCurrent()
+            {
+                if (Volatile.Read(ref _closed) != 0 || Loader._isShuttingDown ||
+                    !Loader.Availability.IsEnabled(Handle.ModulePath) || !IsHandleAlive(Handle) || !IsModuleUnchanged(Handle))
+                    throw new InvalidOperationException("插件设置或菜单已失效，请重新打开。");
+                lock (Loader._hostsLock)
                 {
-                    if (_disposed) return;
-                    _disposed = true;
-                    if (_ownsHandle)
+                    if (!Loader._interactiveHosts.TryGetValue(Handle.ModulePath, out var current) || !ReferenceEquals(current, this))
+                        throw new InvalidOperationException("插件会话已关闭，请重新打开。");
+                    if (!OwnsHandle && (!Loader._hosts.TryGetValue(Handle.ModulePath, out var host) || !ReferenceEquals(host, Handle)))
+                        throw new InvalidOperationException("插件宿主已更换，请重新打开。");
+                }
+                ValidateIdentity();
+            }
+
+            // Closing a form is not cancellation. Reserve the path (and ID) until outstanding
+            // IPC settles and an owned temporary process exits; app exit alone has a shutdown budget.
+            internal void Close()
+            {
+                if (Interlocked.Exchange(ref _closed, 1) != 0) return;
+                _ = Task.Run(FinishCloseAsync);
+            }
+
+            private async Task FinishCloseAsync()
+            {
+                try
+                {
+                    // Wait for any Save/Invoke that acquired the lifecycle gate before Close.
+                    await Loader._lifecycleGate.WaitAsync().ConfigureAwait(false);
+                    Loader._lifecycleGate.Release();
+                    while (!Loader._isShuttingDown && Handle.HasTimedOutCommand && !IsProcessExited(Handle.Process))
+                        await Task.Delay(200).ConfigureAwait(false);
+                    if (Loader._isShuttingDown) return;
+                    if (OwnsHandle)
                     {
-                        TrySendBeforeDeadline(_handle, "shutdown", DateTime.UtcNow + TimeSpan.FromMilliseconds(500));
-                        _handle.Dispose();
+                        await Loader._lifecycleGate.WaitAsync().ConfigureAwait(false);
+                        try
+                        {
+                            if (Loader._isShuttingDown) return;
+                            if (IsHandleAlive(Handle))
+                                TrySendBeforeDeadline(Handle, "shutdown", DateTime.UtcNow + TimeSpan.FromSeconds(5));
+                        }
+                        finally { Loader._lifecycleGate.Release(); }
+                        while (!Loader._isShuttingDown && !IsProcessExited(Handle.Process))
+                            await Task.Delay(200).ConfigureAwait(false);
+                        if (Loader._isShuttingDown) return;
+                        Handle.Dispose();
                     }
+                }
+                finally
+                {
+                    // On application shutdown, UnloadAll owns the registered temporary handle.
+                    if (!Loader._isShuttingDown)
+                        lock (Loader._hostsLock)
+                            if (Loader._interactiveHosts.TryGetValue(Handle.ModulePath, out var current) && ReferenceEquals(current, this))
+                                Loader._interactiveHosts.Remove(Handle.ModulePath);
                 }
             }
         }
 
+        internal sealed class PluginMenuSession : IDisposable
+        {
+            private readonly InteractivePluginLease _lease;
+            internal IReadOnlyList<PluginMenuItem> Items { get; }
+            private PluginMenuSession(InteractivePluginLease lease, IReadOnlyList<PluginMenuItem> items)
+            { _lease = lease; Items = items; }
+
+            internal static PluginMenuSession Open(ModuleLoader loader, string path)
+            {
+                if (!loader._lifecycleGate.Wait(GateWaitTimeout))
+                    throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
+                InteractivePluginLease? lease = null;
+                try
+                {
+                    lease = InteractivePluginLease.Open(loader, path);
+                    lease.ValidateCurrent();
+                    var result = SendCommand(lease.Handle, new HostCommand("menu-items"));
+                    if (!result.Ok || result.MenuItems is null)
+                        throw new InvalidOperationException(Brief(result.Error, "读取插件菜单失败。"));
+                    return new PluginMenuSession(lease, result.MenuItems);
+                }
+                catch { lease?.Close(); throw; }
+                finally { loader._lifecycleGate.Release(); }
+            }
+
+            internal void Invoke(string id)
+            {
+                if (!_lease.Loader._lifecycleGate.Wait(GateWaitTimeout))
+                    throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
+                try
+                {
+                    _lease.ValidateCurrent();
+                    if (!Items.Any(i => i.Id == id && i.Enabled))
+                        throw new InvalidOperationException("插件菜单已失效，请重新打开。");
+                    var result = SendCommand(_lease.Handle, new HostCommand("menu-invoke", JsonSerializer.SerializeToElement(id)));
+                    if (!result.Ok) throw new InvalidOperationException(Brief(result.Error, "插件菜单执行失败。"));
+                }
+                finally { _lease.Loader._lifecycleGate.Release(); }
+            }
+            public void Dispose() => _lease.Close();
+        }
+
         internal sealed class PluginSettingsSession : IDisposable
         {
-            private readonly ModuleLoader _loader;
-            private readonly PluginHostHandle _handle;
-            private readonly bool _ownsHandle;
-            private readonly object _gate = new();
-            private bool _disposed;
+            private readonly InteractivePluginLease _lease;
+            private bool _saveUncertain;
             internal PluginSettingsPage Page { get; }
 
-            private PluginSettingsSession(ModuleLoader loader, PluginHostHandle handle, PluginSettingsPage page, bool ownsHandle)
-            {
-                _loader = loader;
-                _handle = handle;
-                Page = PluginSettingsValidation.Validate(page);
-                _ownsHandle = ownsHandle;
-            }
+            private PluginSettingsSession(InteractivePluginLease lease, PluginSettingsPage page)
+            { _lease = lease; Page = PluginSettingsValidation.Validate(page); }
 
             internal static PluginSettingsSession Open(ModuleLoader loader, string path)
             {
-                string full = NormalizeHostKey(path);
-                string root = GetDefaultPluginRoot();
-                if (loader._isShuttingDown || !IsPathUnderRoot(full, root) ||
-                    !PluginAvailabilityStore.Current.IsEnabled(full))
-                    throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
-
-                var existing = loader.GetHost(full);
-                if (existing is not null && IsHandleAlive(existing) && IsModuleUnchanged(existing))
-                {
-                    var existingResult = SendCommand(existing, new HostCommand("settings-get"));
-                    if (!existingResult.Ok || existingResult.Settings is null)
-                        throw new InvalidOperationException(Brief(existingResult.Error, "读取插件设置失败。"));
-                    return new PluginSettingsSession(loader, existing, existingResult.Settings, false);
-                }
-
-                string pipe = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
-                Process process = StartHostProcess(loader.ResolveHostExecutable(), full, pipe, root,
-                    Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder));
-                PluginHostHandle? handle = null;
+                if (!loader._lifecycleGate.Wait(GateWaitTimeout))
+                    throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
+                InteractivePluginLease? lease = null;
                 try
                 {
-                    handle = loader.ConnectToHost(pipe, process, full);
-                    var metadata = loader.RequestMetadata(handle);
-                    if (loader._isShuttingDown || !PluginAvailabilityStore.Current.IsEnabled(full))
-                        throw new UnauthorizedAccessException("插件已禁用或程序正在退出。");
-                    if (!metadata.HasSettings)
+                    lease = InteractivePluginLease.Open(loader, path);
+                    lease.ValidateCurrent();
+                    if (lease.Handle.Metadata?.HasSettings != true)
                         throw new InvalidOperationException("插件不支持设置。");
-                    var result = SendCommand(handle, new HostCommand("settings-get"));
+                    var result = SendCommand(lease.Handle, new HostCommand("settings-get"));
                     if (!result.Ok || result.Settings is null)
                         throw new InvalidOperationException(Brief(result.Error, "读取插件设置失败。"));
-                    return new PluginSettingsSession(loader, handle, result.Settings, true);
+                    return new PluginSettingsSession(lease, result.Settings);
                 }
-                catch
-                {
-                    if (handle is not null) handle.Dispose();
-                    else
-                    {
-                        try { if (!process.HasExited) process.Kill(true); } catch { }
-                        process.Dispose();
-                    }
-                    throw;
-                }
+                catch { lease?.Close(); throw; }
+                finally { loader._lifecycleGate.Release(); }
             }
 
             internal void Save(IReadOnlyDictionary<string, string> values)
             {
-                lock (_gate)
+                if (!_lease.Loader._lifecycleGate.Wait(GateWaitTimeout))
+                    throw new InvalidOperationException("插件正在加载或卸载，请稍后重试。");
+                try
                 {
-                    if (_disposed || _loader._isShuttingDown || (_ownsHandle && _loader.GetHost(_handle.ModulePath) is not null) || !PluginAvailabilityStore.Current.IsEnabled(_handle.ModulePath) ||
-                        !IsHandleAlive(_handle) || !IsModuleUnchanged(_handle))
-                        throw new InvalidOperationException("插件设置已失效，请重新打开。");
+                    _lease.ValidateCurrent();
+                    if (_saveUncertain)
+                        throw new InvalidOperationException("上次保存结果未知，请关闭设置，等待宿主完成后重新打开核对。");
                     PluginSettingsValidation.ValidateValues(Page, values);
-                    var result = SendCommand(_handle, new HostCommand("settings-save", JsonSerializer.SerializeToElement(values)));
-                    if (!result.Ok) throw new InvalidOperationException(Brief(result.Error, "保存插件设置失败，若超时请重新打开页面确认结果。"));
+                    HostResult result;
+                    try { result = SendCommand(_lease.Handle, new HostCommand("settings-save", JsonSerializer.SerializeToElement(values))); }
+                    catch (Exception ex) when (ex is TimeoutException or IOException or ObjectDisposedException)
+                    { _saveUncertain = true; throw; }
+                    if (!result.Ok) throw new InvalidOperationException(Brief(result.Error, "保存插件设置失败。"));
                 }
+                finally { _lease.Loader._lifecycleGate.Release(); }
             }
-            public void Dispose()
-            {
-                lock (_gate)
-                {
-                    if (_disposed) return;
-                    _disposed = true;
-                    if (_ownsHandle)
-                    {
-                        TrySendBeforeDeadline(_handle, "shutdown", DateTime.UtcNow + TimeSpan.FromMilliseconds(500));
-                        _handle.Dispose();
-                    }
-                }
-            }
+            public void Dispose() => _lease.Close();
         }
 
         /// <summary>
@@ -394,7 +479,9 @@ namespace Shortpad.Plugins
                 List<(string Name, PluginHostHandle Handle)> snapshot;
                 lock (_hostsLock)
                 {
-                    snapshot = _hosts.Select(kv => (Name: kv.Key, Handle: kv.Value)).ToList();
+                    snapshot = _hosts.Select(kv => (Name: kv.Key, Handle: kv.Value)).Concat(
+                        _interactiveHosts.Values.Where(l => l.OwnsHandle).Select(l => (Name: l.Handle.ModulePath, Handle: l.Handle))).ToList();
+                    _interactiveHosts.Clear();
                     _hosts.Clear();
                 }
 
@@ -444,7 +531,7 @@ namespace Shortpad.Plugins
         /// 目录可能不存在（扩展从未激活过）。
         /// </summary>
         public string GetPluginDataPath(string pluginId)
-            => HostProtocol.GetPluginDataDirectory(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder, pluginId);
+            => HostProtocol.GetPluginDataDirectory(PluginDataRoot, pluginId);
 
         /// <summary>
         /// 卸载后按用户选择删除插件的数据目录。
@@ -461,7 +548,7 @@ namespace Shortpad.Plugins
             try
             {
                 string deletedPath = HostProtocol.DeletePluginDataDirectory(
-                    Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder, pluginId);
+                    PluginDataRoot, pluginId);
                 Debug.WriteLine($"[ModuleLoader] 已处理数据目录: {deletedPath}");
             }
             catch (Exception ex)
@@ -477,13 +564,14 @@ namespace Shortpad.Plugins
         private bool LoadModuleCore(string modulePath, PluginActionInvocation? invocation)
         {
             string moduleKey = NormalizeHostKey(modulePath);
+            if (HasInteractiveConflict(moduleKey, GetHost(moduleKey)?.Metadata?.Id)) return false;
             string pluginRoot = GetDefaultPluginRoot();
             if (!IsPathUnderRoot(moduleKey, pluginRoot))
             {
                 _toast.Show($"插件模块不在插件目录内（{pluginRoot}），已取消加载", ToastType.Warning);
                 return false;
             }
-            if (!PluginAvailabilityStore.Current.IsEnabled(moduleKey))
+            if (!Availability.IsEnabled(moduleKey))
             {
                 _toast.Show("此插件已被禁用，请在插件管理中启用。", ToastType.Warning);
                 return false;
@@ -526,7 +614,7 @@ namespace Shortpad.Plugins
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
             string pluginRoot = GetDefaultPluginRoot();
-            string pluginDataRoot = Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder);
+            string pluginDataRoot = PluginDataRoot;
 
             if (authorized is not null && !authorized()) throw new UnauthorizedAccessException("插件授权已撤回。");
             Process process = StartHostProcess(hostPath, modulePath, pipeName, pluginRoot, pluginDataRoot, hash, id);
@@ -543,6 +631,8 @@ namespace Shortpad.Plugins
                 if (id is not null && !string.Equals(metadata.Id, id, StringComparison.Ordinal))
                     throw new UnauthorizedAccessException("插件身份不匹配。");
 
+                if (HasInteractiveConflict(modulePath, metadata.Id))
+                    throw new InvalidOperationException("同一插件正在进行设置或菜单操作，请关闭后重试。");
                 if (!TryRegisterHost(moduleKey, handle))
                 {
                     throw new InvalidOperationException("应用正在退出，已取消加载插件");
@@ -569,7 +659,7 @@ namespace Shortpad.Plugins
 
                     ReleaseHandle(
                         handle,
-                        graceful: true,
+                        graceful: registered,
                         deadline: DateTime.UtcNow + TimeSpan.FromMilliseconds(1500));
                 }
                 else
@@ -618,8 +708,8 @@ namespace Shortpad.Plugins
             return process;
         }
 
-        private static string GetDefaultPluginRoot()
-            => Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginFolder);
+        private string GetDefaultPluginRoot()
+            => _pluginRootOverride ?? Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginFolder);
 
         private static bool IsPathUnderRoot(string fullModulePath, string rootPath)
         {
@@ -1327,6 +1417,7 @@ namespace Shortpad.Plugins
 
         private string ResolveHostExecutable()
         {
+            if (_hostOverride is not null) return _hostOverride;
             string exeName = HostProtocol.HostExecutableName;
             if (!exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 exeName += ".exe";
