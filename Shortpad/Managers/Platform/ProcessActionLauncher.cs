@@ -3,7 +3,6 @@ using Shortpad.Contracts.Launching;
 using Shortpad.Helpers.Platform;
 using File = System.IO.File;
 using System.Diagnostics;
-using IWshRuntimeLibrary;
 using Microsoft.Win32;
 using System.IO;
 
@@ -68,20 +67,8 @@ namespace Shortpad.Managers.Platform
 
         private LaunchResult ProcessShortcutFile(LaunchRequest req)
         {
-            string targetPath = req.Location;
-            if (Path.GetExtension(req.Location).Equals(".lnk", StringComparison.OrdinalIgnoreCase))
-            {
-                try
-                {
-                    // 读取 .lnk 的真实目标与参数，兼容需要工作目录或在快捷方式里带参数的程序。
-                    string realTarget = GetShortcutTargetPath(req.Location);
-                    if (!string.IsNullOrWhiteSpace(realTarget)) targetPath = realTarget;
-                }
-                catch { }
-            }
-
-            string dir = Path.GetDirectoryName(req.Location);
-            RunShellCommand(targetPath, req, dir ?? AppPathHelper.TempDataFolder);
+            // 交给系统解析快捷方式，保留其参数和“起始位置”。
+            RunShellCommand(req.Location, req);
             return LaunchResult.Ok();
         }
 
@@ -207,21 +194,6 @@ namespace Shortpad.Managers.Platform
                 fileName = commandLine.Substring(0, spaceIndex);
                 arguments = commandLine.Substring(spaceIndex + 1).Trim();
             }
-        }
-
-        private static string GetShortcutTargetPath(string shortcutFilePath)
-        {
-            // 通过 WScript.Shell 读取快捷方式属性；无论成功与否都必须释放 COM 对象。
-            WshShell shell = new WshShell();
-            IWshShortcut shortcut = (IWshShortcut)shell.CreateShortcut(shortcutFilePath);
-            string target = shortcut.TargetPath;
-            string args = shortcut.Arguments;
-            Marshal.ReleaseComObject(shortcut);
-            Marshal.ReleaseComObject(shell);
-
-            if (string.IsNullOrWhiteSpace(target)) return string.Empty;
-            string quoted = target.Contains(" ") && !target.StartsWith("\"") ? $"\"{target}\"" : target;
-            return string.IsNullOrWhiteSpace(args) ? quoted : $"{quoted} {args.Trim()}";
         }
 
         private void LaunchDefaultBrowser(string website) => Process.Start(new ProcessStartInfo { FileName = website, UseShellExecute = true });
