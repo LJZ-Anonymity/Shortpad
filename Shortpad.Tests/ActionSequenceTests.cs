@@ -119,4 +119,31 @@ public sealed class ActionSequenceTests
         var ids = new[] { Id(), Id() };
         Assert.Equal(ids, ActionSequenceFormat.Decode(ActionSequenceFormat.Encode(ids)));
     }
+
+    [Fact]
+    public async Task InlineStepsRunWithoutGlobalActionsAndReferencesStillResolve()
+    {
+        string reference = Id(), inlineId = Id();
+        var inline = new ButtonData { ActionUid = inlineId, ActionType = ActionType.TextSnippet,
+            Title = "片段", Location = "内容", Data1 = "copy" };
+        string location = SequenceSteps.Encode([new(null, inline), new(reference, null)]);
+        var seen = new List<string>();
+        var runner = new ActionSequenceRunner(id => id == reference
+            ? new(new ButtonData { ActionUid = id, ActionType = ActionType.OpenFile }, "common") : null,
+            (child, _) => { seen.Add(child.Data.ActionUid); return Task.FromResult(true); });
+        Assert.True(await runner.RunAsync(new ButtonData { ActionUid = Id(), Location = location }, default));
+        Assert.Equal(new[] { inlineId, reference }, seen);
+    }
+
+    [Fact]
+    public void InlineFormatRejectsAmbiguousAndNestedSteps()
+    {
+        var data = new ButtonData { ActionUid = Id(), ActionType = ActionType.OpenFile, Location = "file" };
+        Assert.Throws<ArgumentException>(() => SequenceSteps.Encode([new(Id(), data)]));
+        data.ActionType = ActionType.ActionSequence;
+        Assert.Throws<ArgumentException>(() => SequenceSteps.Encode([new(null, data)]));
+        Assert.True(SequenceSteps.TryDecode(ActionSequenceFormat.Encode([Id()]), out var legacy));
+        Assert.Null(legacy[0].Inline);
+    }
+
 }

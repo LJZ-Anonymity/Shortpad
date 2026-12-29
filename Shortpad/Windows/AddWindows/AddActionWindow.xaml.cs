@@ -36,6 +36,8 @@ namespace Shortpad.Windows.AddWindows
         private string selectedImagePath; // 选中的图片路径
         private Appearance _appearance; // 外观设置
         internal ButtonData? InitialActionData { get; private set; }
+        private readonly bool inlineMode;
+        internal ButtonData? InlineResult { get; private set; }
         private bool isLoading = true; // 是否正在加载
         private bool isEditMode; // 是否为编辑模式
         public string iconPath; // 图标路径
@@ -61,8 +63,10 @@ namespace Shortpad.Windows.AddWindows
         /// <param name="currentbutton"> 当前按钮 </param>
         /// <param name="tableName"> 表名 </param>
         /// <param name="choice"> 选择添加动作类型 </param>
-        public AddActionWindow(int currentbutton, string tableName, int choice)
+        public AddActionWindow(int currentbutton, string tableName, int choice, bool inline = false, ButtonData? initial = null)
         {
+            inlineMode = inline;
+            InitialActionData = initial;
             ButtonID = currentbutton; // 当前按钮
             TableName = tableName; // 表名
             Choice = choice; // 选择添加动作类型
@@ -72,6 +76,7 @@ namespace Shortpad.Windows.AddWindows
             TextSnippetItem.Visibility = Visibility.Collapsed;
             ActionSequenceItem.Visibility = Visibility.Collapsed;
 #endif
+            if (inlineMode) ActionSequenceItem.Visibility = Visibility.Collapsed;
             AppThemeHelper.AttachWindow(this);
             SetButtonViewBackground(); // 设置初始背景色
             ExecuteChoiceAction(); // 执行对应命令
@@ -157,7 +162,7 @@ namespace Shortpad.Windows.AddWindows
         private void LoadActionInfo()
         {
             var db = new ButtonDatabase();
-            var buttonData = db.GetButtonDataByID(ButtonID, TableName);
+            var buttonData = inlineMode ? InitialActionData : db.GetButtonDataByID(ButtonID, TableName);
             InitialActionData = buttonData;
             if (buttonData == null) return;
             switch (buttonData.ActionType)
@@ -248,6 +253,23 @@ namespace Shortpad.Windows.AddWindows
             if (ActionInfoGrid.Children[0] is not IActionEditor editor) return;
             if (!Shortpad.Services.Actions.ActionEditorValidation.IsReady(editor.GetActionType(), editor.GetLocation()))
                 return;
+
+            if (inlineMode)
+            {
+                InlineResult = new ButtonData
+                {
+                    ActionUid = InitialActionData?.ActionUid ?? Guid.NewGuid().ToString("N"),
+                    ActionType = editor.GetActionType(),
+                    Location = editor.GetActionType() is ActionType.ExecuteCommand or ActionType.TextSnippet
+                        ? editor.GetLocation() : ButtonManager.ProcessLocation(editor.GetLocation()),
+                    Title = TitleTextBox.Text,
+                    Description = DescriptionTextBox.Text,
+                    ImagePath = ButtonImage.Visibility == Visibility.Visible ? SaveIconToLocal() : "",
+                    Data1 = editor.GetData1(), Data2 = editor.GetData2(), Data3 = editor.GetData3()
+                };
+                DialogResult = true;
+                return;
+            }
 
             ActionSaveHelper.SaveAction(
                 ButtonID,

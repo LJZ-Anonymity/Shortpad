@@ -39,18 +39,24 @@
     <StackPanel>
         <TextBlock x:Name="InvalidDataHint" Text="原组合数据无效，请重新选择动作。" Visibility="Collapsed"
                    Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-        <TextBlock Text="选择已有动作" Margin="0,0,0,5"/>
-        <TextBox x:Name="Filter" Style="{StaticResource RoundedTextBox}" TextChanged="FilterChanged"/>
-        <ListBox x:Name="Available" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="115" Margin="0,5,0,0"/>
-        <Button Width="Auto" Content="添加到组合" Style="{StaticResource WhiteButton}" Padding="10,0" HorizontalAlignment="Left" Margin="0,5,0,10" Click="AddClick"/>
-        <TextBlock Text="执行顺序" Margin="0,0,0,5"/>
-        <ListBox x:Name="Ordered" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="120"/>
-        <WrapPanel Margin="0,5,0,0">
-            <Button Width="Auto" Content="删除" Style="{StaticResource WhiteButton}" Padding="10,0" Click="RemoveClick" Margin="0,0,5,0"/>
-            <Button Width="Auto" Content="上移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="UpClick" Margin="0,0,5,0"/>
-            <Button Width="Auto" Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick"/>
+        <TextBlock Text="执行步骤" Margin="0,0,0,5"/>
+        <ListBox x:Name="Ordered" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="150"/>
+        <WrapPanel Margin="0,6,0,8">
+            <Button Content="新建步骤" Style="{StaticResource WhiteButton}" Padding="10,0" Click="NewClick" Margin="0,0,5,4"/>
+            <Button Content="编辑步骤" Style="{StaticResource WhiteButton}" Padding="10,0" Click="EditClick" Margin="0,0,5,4"/>
+            <Button Content="删除" Style="{StaticResource WhiteButton}" Padding="10,0" Click="RemoveClick" Margin="0,0,5,4"/>
+            <Button Content="上移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="UpClick" Margin="0,0,5,4"/>
+            <Button Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick" Margin="0,0,5,4"/>
         </WrapPanel>
-        <TextBlock Text="按顺序触发；失败即停止，再次触发组合可取消后续步骤。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0"/>
+        <TextBlock Text="引用已有动作" Margin="0,0,0,5"/>
+        <TextBox x:Name="Filter" Style="{StaticResource RoundedTextBox}" TextChanged="FilterChanged"/>
+        <ListBox x:Name="Available" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="100" Margin="0,5,0,0"/>
+        <WrapPanel Margin="0,5,0,4">
+            <Button Content="添加引用" Style="{StaticResource WhiteButton}" Padding="10,0" Click="AddClick" Margin="0,0,5,4"/>
+            <Button Content="复制为内部步骤" Style="{StaticResource WhiteButton}" Padding="10,0" Click="CopyClick"/>
+        </WrapPanel>
+        <TextBlock Text="内部步骤仅保存在组合中；引用会使用原动作的最新配置。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        <TextBlock Text="按顺序触发；失败即停止，再次触发组合可取消后续步骤。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
         <CheckBox x:Name="FailureNotice" Content="失败时显示提示" IsChecked="True" Margin="0,8,0,0"/>
         <CheckBox x:Name="ShowProgress" Content="触发时显示进度" Margin="0,6,0,0"/>
     </StackPanel>

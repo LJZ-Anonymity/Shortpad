@@ -36,6 +36,60 @@ internal static class ActionSequenceFormat
     }
 }
 
+internal sealed record SequenceStep(string? ReferenceId, ButtonData? Inline)
+{
+    internal string Label => Inline is { } data ? (data.Title + " · 内部步骤") : ReferenceId ?? "";
+}
+
+internal static class SequenceSteps
+{
+    private sealed record Document(int Version, SequenceStep[] Steps);
+    private const int MaxLength = 2 * 1024 * 1024;
+
+    internal static bool IsInlineType(ActionType? type) => type is ActionType.OpenFile or
+        ActionType.OpenUri or ActionType.OpenUwpApp or ActionType.OpenWebsite or
+        ActionType.ExecuteCommand or ActionType.TextSnippet or ActionType.LoadPlugin or ActionType.OpenActionPage;
+
+    internal static string Encode(IEnumerable<SequenceStep> steps)
+    {
+        var document = new Document(1, steps.ToArray());
+        var json = JsonSerializer.Serialize(document);
+        if (!TryDecode(json, out _)) throw new ArgumentException("组合步骤无效。");
+        return json;
+    }
+
+    internal static bool TryDecode(string? value, out SequenceStep[] steps)
+    {
+        steps = [];
+        if (string.IsNullOrWhiteSpace(value) || value.Length > MaxLength) return false;
+        if (ActionSequenceFormat.TryDecode(value, out var ids))
+        {
+            steps = ids.Select(id => new SequenceStep(id, null)).ToArray();
+            return true;
+        }
+        try
+        {
+            var doc = JsonSerializer.Deserialize<Document>(value);
+            if (doc?.Version != 1 || doc.Steps == null || doc.Steps.Length is < 1 or > 100) return false;
+            var inlineIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var step in doc.Steps)
+            {
+                if (step == null) return false;
+                if (step.Inline is { } data)
+                {
+                    if (step.ReferenceId != null || !IsInlineType(data.ActionType) ||
+                        !Guid.TryParseExact(data.ActionUid, "N", out _) || !inlineIds.Add(data.ActionUid) ||
+                        !ActionEditorValidation.IsReady(data.ActionType!.Value, data.Location)) return false;
+                }
+                else if (!Guid.TryParseExact(step.ReferenceId, "N", out _)) return false;
+            }
+            steps = doc.Steps;
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+}
+
 internal sealed record SequenceAction(ButtonData Data, string Table);
 
 internal enum SequenceStepState { Started, Dispatched, Failed }
@@ -74,15 +128,17 @@ internal sealed class ActionSequenceRunner(Func<string, SequenceAction?> resolve
             }
             try
             {
-                if (!ActionSequenceFormat.TryDecode(sequence.Location, out var ids))
+                if (!SequenceSteps.TryDecode(sequence.Location, out var steps))
                 {
                     report?.Invoke(new(count, sequence.Title ?? "组合动作", SequenceStepState.Failed, "组合数据无效。"));
                     return false;
                 }
-                foreach (string id in ids)
+                foreach (var step in steps)
                 {
+                    string id = step.ReferenceId ?? step.Inline?.ActionUid ?? "";
                     token.ThrowIfCancellationRequested();
-                    if (++count > 100 || resolve(id) is not { } child || child.Data.ActionUid != id)
+                    var child = step.Inline is { } inline ? new SequenceAction(inline, "") : resolve(id);
+                    if (++count > 100 || child == null || child.Data.ActionUid != id)
                     {
                         report?.Invoke(new(count, "动作不可用", SequenceStepState.Failed, "动作已删除、标识改变或步骤过多。"));
                         return false;
