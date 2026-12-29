@@ -31,8 +31,15 @@ public partial class ActionSequenceEditor : UserControl, IActionEditor
         Available.ItemsSource = choices;
         if (owner.InitialActionData is { ActionType: ActionType.ActionSequence } initial)
         {
-            foreach (var id in ActionSequenceFormat.Decode(initial.Location))
-                ordered.Add(choices.FirstOrDefault(c => c.Id == id) ?? new(id, "已失效 · " + id));
+            if (ActionSequenceFormat.TryDecode(initial.Location, out var ids))
+            {
+                foreach (var id in ids)
+                    ordered.Add(choices.FirstOrDefault(c => c.Id == id) ?? new(id, "已失效 · " + id));
+            }
+            else
+            {
+                InvalidDataHint.Visibility = Visibility.Visible;
+            }
         }
         Update();
     }
@@ -41,7 +48,14 @@ public partial class ActionSequenceEditor : UserControl, IActionEditor
         if (Available != null) Available.ItemsSource = choices.Where(c => c.Label.Contains(Filter.Text, StringComparison.CurrentCultureIgnoreCase));
     }
     private void AddClick(object sender, RoutedEventArgs e)
-    { if (Available.SelectedItem is Choice c && ordered.Count < 100) { ordered.Add(c); Update(); } }
+    {
+        if (Available.SelectedItem is Choice c && ordered.Count < 100)
+        {
+            ordered.Add(c);
+            InvalidDataHint.Visibility = Visibility.Collapsed;
+            Update();
+        }
+    }
     private void RemoveClick(object sender, RoutedEventArgs e)
     { if (Ordered.SelectedIndex >= 0) { ordered.RemoveAt(Ordered.SelectedIndex); Update(); } }
     private void Move(int delta)

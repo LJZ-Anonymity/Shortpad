@@ -15,9 +15,24 @@ internal static class ActionSequenceFormat
 
     internal static string[] Decode(string? value)
     {
-        var ids = JsonSerializer.Deserialize<string[]>(value ?? "") ?? [];
-        _ = Encode(ids);
+        if (!TryDecode(value, out var ids)) throw new FormatException("组合动作数据无效。");
         return ids;
+    }
+
+    internal static bool TryDecode(string? value, out string[] ids)
+    {
+        ids = [];
+        // 100 个 N 格式 GUID 的正常 JSON 远小于此限制。
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 8192) return false;
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<string[]>(value);
+            if (parsed == null || parsed.Length is < 1 or > 100 ||
+                parsed.Any(id => !Guid.TryParseExact(id, "N", out _))) return false;
+            ids = parsed;
+            return true;
+        }
+        catch (JsonException) { return false; }
     }
 }
 
@@ -37,7 +52,8 @@ internal sealed class ActionSequenceRunner(Func<string, SequenceAction?> resolve
             if (depth > 8 || string.IsNullOrWhiteSpace(sequence.ActionUid) || !active.Add(sequence.ActionUid)) return false;
             try
             {
-                foreach (string id in ActionSequenceFormat.Decode(sequence.Location))
+                if (!ActionSequenceFormat.TryDecode(sequence.Location, out var ids)) return false;
+                foreach (string id in ids)
                 {
                     token.ThrowIfCancellationRequested();
                     if (++count > 100 || resolve(id) is not { } child || child.Data.ActionUid != id) return false;

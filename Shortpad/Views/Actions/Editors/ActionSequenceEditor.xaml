@@ -37,6 +37,8 @@
         </Style>
     </UserControl.Resources>
     <StackPanel>
+        <TextBlock x:Name="InvalidDataHint" Text="原组合数据无效，请重新选择动作。" Visibility="Collapsed"
+                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
         <TextBlock Text="选择已有动作" Margin="0,0,0,5"/>
         <TextBox x:Name="Filter" Style="{StaticResource RoundedTextBox}" TextChanged="FilterChanged"/>
         <ListBox x:Name="Available" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="115" Margin="0,5,0,0"/>

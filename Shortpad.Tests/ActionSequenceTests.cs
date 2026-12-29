@@ -6,6 +6,34 @@ namespace Shortpad.Tests;
 
 public sealed class ActionSequenceTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("{")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    [InlineData("[\"not-an-id\"]")]
+    public async Task MalformedSequencesAreRejectedWithoutDispatch(string? location)
+    {
+        Assert.False(ActionSequenceFormat.TryDecode(location, out var ids));
+        Assert.Empty(ids);
+        var runner = new ActionSequenceRunner(_ => throw new InvalidOperationException(),
+            (_, _) => throw new InvalidOperationException());
+        Assert.False(await runner.RunAsync(new ButtonData { ActionUid = Id(), Location = location }, default));
+    }
+
+    [Fact]
+    public void OversizedSequenceIsRejectedBeforeParsing()
+    {
+        Assert.False(ActionSequenceFormat.TryDecode(new string(' ', 8193), out _));
+        Assert.False(ActionSequenceFormat.TryDecode(
+            System.Text.Json.JsonSerializer.Serialize(Enumerable.Repeat(Id(), 101)), out _));
+        var expected = new[] { Id(), Id() };
+        Assert.True(ActionSequenceFormat.TryDecode(ActionSequenceFormat.Encode(expected), out var actual));
+        Assert.Equal(expected, actual);
+    }
+
     private static string Id() => Guid.NewGuid().ToString("N");
     private static ButtonData Sequence(string id, params string[] children) => new()
     {
