@@ -460,12 +460,15 @@ namespace Shortpad.Database.Core
         /// 增加动作使用次数
         /// </summary>
         /// <param name="buttonID"> 要增加的动作ID </param>
-        public void IncreaseActionUsedTimes(int buttonID, string tableName)
+        public void IncreaseActionUsedTimes(int buttonID, string tableName, string actionUid)
         {
+            if (!Guid.TryParseExact(actionUid, "N", out _)) return;
             using var connection = OpenConnection();
             string quotedTable = QuoteIdentifier(tableName);
-            using var command = new SQLiteCommand($@"UPDATE {quotedTable} SET UsedTimes = UsedTimes + 1 WHERE ButtonID = @ButtonID", connection);
+            // 异步计数期间槽位可能已被其他动作占用，必须同时核对动作身份。
+            using var command = new SQLiteCommand($@"UPDATE {quotedTable} SET UsedTimes = UsedTimes + 1 WHERE ButtonID = @ButtonID AND ActionUid = @uid", connection);
             command.Parameters.AddWithValue("@ButtonID", buttonID);
+            command.Parameters.AddWithValue("@uid", actionUid);
             command.ExecuteNonQuery();
         }
 

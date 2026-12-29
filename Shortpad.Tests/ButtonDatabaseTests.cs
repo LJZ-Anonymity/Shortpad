@@ -70,6 +70,25 @@ public sealed class ButtonDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void IncreaseActionUsedTimes_DoesNotCountReplacementAction()
+    {
+        var db = CreateDatabase();
+        Insert(db, 100, "原动作");
+        string originalUid = db.GetButtonDataByID(100, Table).ActionUid;
+        var replacement = new ButtonData
+        {
+            ButtonID = 100, Title = "替换动作", ActionType = ActionType.OpenFile,
+            ActionUid = Guid.NewGuid().ToString("N"), UsedTimes = 0
+        };
+        db.UpdateAction(replacement, Table);
+
+        db.IncreaseActionUsedTimes(100, Table, originalUid);
+        Assert.Equal(0, db.GetButtonDataByID(100, Table).UsedTimes);
+        db.IncreaseActionUsedTimes(100, Table, replacement.ActionUid);
+        Assert.Equal(1, db.GetButtonDataByID(100, Table).UsedTimes);
+    }
+
+    [Fact]
     public void ActionIdentity_SurvivesEditMoveAndSwap_ButCopyGetsNewIdentity()
     {
         var db = CreateDatabase();

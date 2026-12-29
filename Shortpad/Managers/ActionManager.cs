@@ -51,6 +51,9 @@ namespace Shortpad.Managers
         /// </summary>
         public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
         {
+            // 执行过程中动作可能被移动或替换，保留触发时的身份。
+            int buttonId = data.ButtonID;
+            string actionUid = data.ActionUid;
             ActivityLog.ActionTriggered(data);
             try
             {
@@ -113,7 +116,7 @@ namespace Shortpad.Managers
                     try
                     {
                         var db = new ButtonDatabase();
-                        db.IncreaseActionUsedTimes(data.ButtonID, tableName);
+                        db.IncreaseActionUsedTimes(buttonId, tableName, actionUid);
                     }
                     catch (Exception ex) { AppLog.Warn("更新动作使用次数失败：" + ex.GetType().Name); }
                 });
