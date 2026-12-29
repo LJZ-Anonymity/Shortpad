@@ -91,10 +91,10 @@ public sealed class McpExternalSearchTests
         var tools = new ShortpadSearchTools(new McpActionService(external: external));
         string id;
         using (McpRequestOrigin.Enter(IPAddress.Loopback))
-            id = Assert.Single(tools.Search("#Browser").Items).ActionId;
+            id = Assert.Single((await tools.Search("#Browser")).Items).ActionId;
         using (McpRequestOrigin.Enter(IPAddress.Parse("192.0.2.1")))
         {
-            Assert.Empty(tools.Search("/app Browser").Items);
+            Assert.Empty((await tools.Search("/app Browser")).Items);
             Assert.Equal("forbidden", (await tools.Run(id, default)).Code);
         }
         using (McpRequestOrigin.Enter(IPAddress.Loopback))

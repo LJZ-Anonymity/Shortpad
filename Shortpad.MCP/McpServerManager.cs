@@ -125,6 +125,12 @@ namespace Shortpad.Mcp
                             return;
                         }
 
+                        if (!McpTransportSecurity.IsTrustedRequest(context.Request, options.AllowLanAccess))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                            return;
+                        }
+
                         if (!IsAuthorized(context.Request, options.AccessToken))
                         {
                             context.Response.StatusCode = StatusCodes.Status401Unauthorized;

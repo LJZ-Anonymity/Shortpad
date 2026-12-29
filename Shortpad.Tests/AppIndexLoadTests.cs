@@ -67,13 +67,13 @@ public sealed class AppIndexLoadTests(ITestOutputHelper output)
                 searchRead: McpWindowsTargets.ReadForSearch);
             var tools = new ShortpadSearchTools(new McpActionService(external: external));
             var watch = Stopwatch.StartNew();
-            var result = tools.Search("# " + query);
+            var result = await tools.Search("# " + query);
             watch.Stop();
             double firstMs = watch.Elapsed.TotalMilliseconds;
             Assert.Contains(result.Items, item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase));
             Assert.True(result.Items.Single(item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase)).Executable);
             watch.Restart();
-            for (int i = 0; i < 10; i++) tools.Search("# " + query);
+            for (int i = 0; i < 10; i++) await tools.Search("# " + query);
             watch.Stop();
             double warmMs = watch.Elapsed.TotalMilliseconds / 10;
             var listed = Assert.Single(McpWindowsTargets.List(McpExternalKind.Application, default)

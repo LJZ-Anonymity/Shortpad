@@ -10,7 +10,7 @@ using System.Text.Json;
 
 namespace Shortpad.Managers
 {
-    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession
+    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession, IMcpCancellableSearchSession
     {
         private readonly ButtonDatabase _db = new();
         private readonly Func<ActionType, bool>? _isActionAllowed;
@@ -20,6 +20,7 @@ namespace Shortpad.Managers
         private readonly McpSearchSession _session;
         private readonly McpExternalSearchSession? _external;
         private readonly Func<ButtonData, McpVerifiedPlugin?> _describePlugin;
+        private readonly McpPluginSearchCache? _pluginSearchCache;
         private readonly Func<ButtonData, McpVerifiedPlugin?, bool>? _verifiedGrant;
         private readonly Func<McpVerifiedPlugin, Func<bool>, Task<bool>>? _verifiedDispatch;
 
@@ -40,6 +41,7 @@ namespace Shortpad.Managers
             _dispatch = dispatch;
             _external = external;
             _describePlugin = describePlugin ?? McpPluginVerification.Describe;
+            _pluginSearchCache = describePlugin is null ? new(_describePlugin) : null;
             _verifiedDispatch = verifiedDispatch;
             _verifiedGrant = verifiedGrant;
             _onCallLogged = onCallLogged;
@@ -47,25 +49,33 @@ namespace Shortpad.Managers
                 () => _db.GetAllButtons().Where(x => x.Data.ActionType.HasValue)
                     .Select(x => Snapshot(x.Data, x.TableName)).ToArray(),
                 (id, table) => ReadSnapshot(id, table),
-                ExecuteSnapshot, searchList: SearchSnapshots);
+                ExecuteSnapshot, orderedCandidates: SearchSnapshots,
+                score: (title, query) => SearchMatcher.Score(title, query));
         }
 
-        private IReadOnlyList<McpActionSnapshot> SearchSnapshots(string query)
+        private IEnumerable<McpActionSnapshot> SearchSnapshots(string query, CancellationToken token)
         {
-            // 在计算动作哈希或打开插件二进制文件之前，先按名称和禁用类型过滤。
-            return Shortpad.Services.Search.WindowsSearchService.GetActionSnapshot(CancellationToken.None)
-                .Where(x => x.Data.ActionType is { } type && Allowed(type) &&
-                    McpSearchSession.MatchScore(x.Data.Title ?? "", query) >= 0)
-                .Select(x => Snapshot(x.Data, x.TableName)).Where(x => x.Allowed).ToArray();
+            var candidates = Shortpad.Services.Search.WindowsSearchService.GetActionSnapshot(token)
+                .Where(x => { token.ThrowIfCancellationRequested(); return x.Data.ActionType is { } type && Allowed(type); })
+                .Select(x => { token.ThrowIfCancellationRequested(); return (Action: x, Score: SearchMatcher.Score(x.Data.Title ?? "", query)); })
+                .Where(x => x.Score.HasValue).OrderBy(x => x.Score)
+                .ThenBy(x => x.Action.Data.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(x => x.Action.TableName, StringComparer.Ordinal).ThenBy(x => x.Action.Data.ButtonID);
+            foreach (var candidate in candidates)
+            {
+                token.ThrowIfCancellationRequested();
+                yield return Snapshot(candidate.Action.Data, candidate.Action.TableName, forSearch: true);
+            }
         }
 
         private bool Allowed(ActionType type) => (type == ActionType.LoadPlugin ? McpRequestOrigin.IsLoopback : !IsBlockedActionType(type)) &&
             (_isActionAllowed?.Invoke(type) ?? false);
 
-        private McpActionSnapshot Snapshot(ButtonData data, string table)
+        private McpActionSnapshot Snapshot(ButtonData data, string table, bool forSearch = false)
         {
             var type = data.ActionType!.Value;
-            var plugin = type == ActionType.LoadPlugin && Allowed(type) ? _describePlugin(data) : null;
+            var plugin = type == ActionType.LoadPlugin && Allowed(type)
+                ? forSearch && _pluginSearchCache is not null ? _pluginSearchCache.Get(data) : _describePlugin(data) : null;
             string? pluginGrant = type == ActionType.LoadPlugin ? McpActionConsent.Fingerprint(data, plugin) : null;
             // 使用次数在执行时改变，不属于动作身份的一部分。
             var bytes = JsonSerializer.SerializeToUtf8Bytes(new
@@ -141,11 +151,18 @@ namespace Shortpad.Managers
         }
 
         public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8)
+            => SearchCore(query, limit, default);
+
+        public Task<IReadOnlyList<McpSearchItem>> SearchAsync(string query, int limit, CancellationToken cancellationToken)
+            => Task.Run(() => SearchCore(query, limit, cancellationToken), cancellationToken);
+
+        private IReadOnlyList<McpSearchItem> SearchCore(string query, int limit, CancellationToken token)
         {
+            token.ThrowIfCancellationRequested();
             var scope = ScopedSearchQuery.Parse(query);
             if (_external is not null && scope.Scope is SearchScope.Applications or SearchScope.Windows)
-                return _external.Search(scope, limit);
-            return _session.Search(query, limit);
+                return _external.Search(scope, limit, token);
+            return _session.Search(query, limit, token);
         }
 
         public Task<McpCommandResult> Run(string actionId, CancellationToken cancellationToken)

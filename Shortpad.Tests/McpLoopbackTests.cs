@@ -15,6 +15,33 @@ namespace Shortpad.Tests;
 public sealed class McpLoopbackTests
 {
     [Fact]
+    public async Task RejectsForeignOriginsAndReboundHostsBeforeAuthentication()
+    {
+        await using var host = McpServerManager.CreateIsolatedTestHost(new Fake());
+        await host.StartAsync(new McpServerOptions(0, false, "test-token", 100));
+        var endpoint = host.BoundTestEndpoint!;
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        async Task<HttpStatusCode> Probe(string? origin, string? hostHeader)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+            { Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "ping" }) };
+            request.Headers.Authorization = new("Bearer", "test-token");
+            request.Headers.Accept.ParseAdd("application/json");
+            request.Headers.Accept.ParseAdd("text/event-stream");
+            if (origin != null) request.Headers.TryAddWithoutValidation("Origin", origin);
+            if (hostHeader != null) request.Headers.Host = hostHeader;
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, await Probe("https://example.org", null));
+        Assert.Equal(HttpStatusCode.Forbidden, await Probe("null", null));
+        Assert.Equal(HttpStatusCode.Forbidden, await Probe(null, $"example.org:{endpoint.Port}"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Probe($"http://localhost:{endpoint.Port}", null));
+        Assert.NotEqual(HttpStatusCode.Forbidden, await Probe(endpoint.GetLeftPart(UriPartial.Authority), null));
+        Assert.NotEqual(HttpStatusCode.Forbidden, await Probe(null, null));
+    }
+
+    [Fact]
     public async Task ExternalScopeUsesHttpOriginAndRechecksFakeTarget()
     {
         bool allowed = true;

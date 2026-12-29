@@ -10,7 +10,9 @@ public sealed class McpSearchSession(
     Func<int, string, McpActionSnapshot?> read,
     Func<McpActionSnapshot, CancellationToken, Task<McpCommandResult>> execute,
     Func<long>? clock = null,
-    Func<string, IReadOnlyList<McpActionSnapshot>>? searchList = null) : IMcpSearchSession
+    Func<string, IReadOnlyList<McpActionSnapshot>>? searchList = null,
+    Func<string, CancellationToken, IEnumerable<McpActionSnapshot>>? orderedCandidates = null,
+    Func<string, string, int?>? score = null) : IMcpSearchSession
 {
     private readonly Dictionary<string, (McpActionSnapshot Snapshot, long Expires)> handles = new();
     private readonly object gate = new();
@@ -23,31 +25,44 @@ public sealed class McpSearchSession(
         if (title.StartsWith(query, StringComparison.OrdinalIgnoreCase)) return 1;
         if (title.Contains(query, StringComparison.OrdinalIgnoreCase)) return 2;
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.Length > 1 && words.All(w => title.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 3 : -1;
+        if (words.Length > 1 && words.All(w => title.Contains(w, StringComparison.OrdinalIgnoreCase))) return 3;
+        string initials = string.Concat(title.Split([' ', '-', '_', '.', '/', '\\', '(', ')'],
+            StringSplitOptions.RemoveEmptyEntries).Where(w => char.IsAsciiLetter(w[0])).Select(w => w[0]));
+        return initials.Length > 1 && initials.Equals(query, StringComparison.OrdinalIgnoreCase) ? 10 : -1;
     }
 
-    public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8)
+    public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8) => Search(query, limit, default);
+
+    public IReadOnlyList<McpSearchItem> Search(string query, int limit, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(query)) return Array.Empty<McpSearchItem>();
         query = query.Trim();
-        var matches = (searchList?.Invoke(query) ?? list()).Where(s => s.Allowed)
-            .Select(s => (Snapshot: s, Score: MatchScore(s.Info.Name, query)))
-            .Where(x => x.Score >= 0).OrderBy(x => x.Score)
-            .ThenBy(x => x.Snapshot.Info.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.Snapshot.Info.TableName, StringComparer.Ordinal)
-            .ThenBy(x => x.Snapshot.Info.ButtonId).Take(Math.Clamp(limit, 1, 50)).ToArray();
+        int Score(string title) => score is null ? MatchScore(title, query) : score(title, query) ?? -1;
+        int maximum = Math.Clamp(limit, 1, 50);
+        var matches = orderedCandidates is not null
+            ? orderedCandidates(query, token).Where(s => { token.ThrowIfCancellationRequested(); return s.Allowed; })
+                .Take(maximum).ToArray()
+            : (searchList?.Invoke(query) ?? list()).Where(s => s.Allowed)
+                .Select(s => { token.ThrowIfCancellationRequested(); return (Snapshot: s, Score: Score(s.Info.Name)); })
+                .Where(x => x.Score >= 0).OrderBy(x => x.Score)
+                .ThenBy(x => x.Snapshot.Info.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(x => x.Snapshot.Info.TableName, StringComparer.Ordinal)
+                .ThenBy(x => x.Snapshot.Info.ButtonId).Take(maximum).Select(x => x.Snapshot).ToArray();
+        token.ThrowIfCancellationRequested();
         lock (gate)
         {
             long now = Now;
             foreach (var key in handles.Where(p => p.Value.Expires <= now).Select(p => p.Key).ToArray())
                 handles.Remove(key);
-            if (handles.Count + matches.Length > 2048) handles.Clear();
-            return matches.Select(x =>
+            foreach (var key in handles.OrderBy(p => p.Value.Expires)
+                .Take(Math.Max(0, handles.Count + matches.Length - 2048)).Select(p => p.Key).ToArray()) handles.Remove(key);
+            return matches.Select(snapshot =>
             {
                 string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-                handles.Add(id, (x.Snapshot, now + LifetimeMs));
-                return new McpSearchItem(id, x.Snapshot.Info.Name, x.Snapshot.Info.ActionType.ToString(), true,
-                    BoundDescription(x.Snapshot.Description));
+                handles.Add(id, (snapshot, now + LifetimeMs));
+                return new McpSearchItem(id, snapshot.Info.Name, snapshot.Info.ActionType.ToString(), true,
+                    BoundDescription(snapshot.Description));
             }).ToArray();
         }
     }

@@ -34,11 +34,37 @@ public sealed class McpSearchSessionTests
         Assert.Contains("triggered", run.ProtocolTool.Description);
         Assert.NotNull(search.ProtocolTool.OutputSchema);
         Assert.NotNull(run.ProtocolTool.OutputSchema);
-        Assert.Equal("id", Assert.Single(tools.Search("test").Items).ActionId);
+        Assert.Equal("id", Assert.Single((await tools.Search("test")).Items).ActionId);
         Assert.Equal("triggered", (await tools.Run("id", default)).Status);
     }
     private static McpActionSnapshot Item(int id, string title, bool allowed = true) =>
         new(new ActionInfo(id, title, "_global", ActionType.OpenWebsite), "v1", allowed);
+
+    [Fact]
+    public void SearchSupportsInitialsAndStopsVerifyingAfterLimit()
+    {
+        int inspected = 0;
+        IEnumerable<McpActionSnapshot> Candidates(string query, CancellationToken token)
+        {
+            Assert.Equal("vsc", query);
+            foreach (var item in new[] { Item(1, "Visual Studio Code", false), Item(2, "Visual Studio Code"), Item(3, "Visual Studio Code") })
+            { token.ThrowIfCancellationRequested(); inspected++; yield return item; }
+        }
+        Assert.True(McpSearchSession.MatchScore("Visual Studio Code", "vsc") >= 0);
+        var session = new McpSearchSession(() => [], (_, _) => null, (_, _) => throw new Exception(),
+            orderedCandidates: Candidates);
+        Assert.Single(session.Search("vsc", 1));
+        Assert.Equal(2, inspected);
+        Assert.ThrowsAny<OperationCanceledException>(() => session.Search("vsc", 1, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task ToolRejectsCancelledOrOversizedSearch()
+    {
+        var tools = new ShortpadSearchTools(new Fake());
+        Assert.Equal("cancelled", (await tools.Search("test", cancellationToken: new CancellationToken(true))).Code);
+        Assert.Equal("invalid_query", (await tools.Search(new string('a', 257))).Code);
+    }
 
     [Fact]
     public void SearchReturnsOnlyBoundedUserDescriptionForAllowedActions()
@@ -116,6 +142,21 @@ public sealed class McpSearchSessionTests
         string id = session.Search("test")[0].ActionId;
         now = 300_000;
         Assert.Equal("expired", (await session.Run(id, default)).Code);
+    }
+
+    [Fact]
+    public async Task CapacityEvictsOldestHandlesWithoutClearingNewerOnes()
+    {
+        long now = 0;
+        var item = Item(1, "test");
+        var session = new McpSearchSession(() => Enumerable.Repeat(item, 50).ToArray(), (_, _) => item,
+            (_, _) => Task.FromResult(new McpCommandResult("triggered", "ok", "")), () => now);
+        string oldest = session.Search("test", 50)[0].ActionId;
+        now++;
+        string newer = session.Search("test", 50)[^1].ActionId;
+        for (int i = 0; i < 40; i++) { now++; session.Search("test", 50); }
+        Assert.Equal("invalid_id", (await session.Run(oldest, default)).Code);
+        Assert.Equal("triggered", (await session.Run(newer, default)).Status);
     }
 
     [Fact]

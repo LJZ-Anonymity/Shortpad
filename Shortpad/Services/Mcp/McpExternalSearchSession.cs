@@ -39,7 +39,7 @@ internal sealed class McpExternalSearchSession(
             !isLoopback() || !scopeEnabled(kind.Value)) return [];
 
         var matches = list(kind.Value, token)
-            .Where(t => t.Kind == kind && !string.IsNullOrEmpty(t.Key) && !string.IsNullOrEmpty(t.Identity) && authorized(t, false))
+            .Where(t => { token.ThrowIfCancellationRequested(); return t.Kind == kind && !string.IsNullOrEmpty(t.Key) && !string.IsNullOrEmpty(t.Identity) && authorized(t, false); })
             .Select(t => (Target: t, Score: SearchMatcher.Score(t.Name, query.Text, t.Alias is null ? null : [t.Alias])))
             .Where(x => x.Score.HasValue).OrderBy(x => x.Score).ThenBy(x => x.Target.Name, StringComparer.OrdinalIgnoreCase)
             .Take(Math.Clamp(limit, 1, 50)).ToArray();
@@ -47,6 +47,7 @@ internal sealed class McpExternalSearchSession(
 
         var resolved = matches.Select(x =>
         {
+            token.ThrowIfCancellationRequested();
             bool executable = authorized(x.Target, true);
             var target = executable ? (searchRead ?? read)(x.Target.Kind, x.Target.Key) : null;
             // 应用列表只携带索引键。在发出可执行文件句柄前，先解析
@@ -63,7 +64,8 @@ internal sealed class McpExternalSearchSession(
         {
             long now = Now;
             foreach (var key in handles.Where(x => x.Value.Expires <= now).Select(x => x.Key).ToArray()) handles.Remove(key);
-            if (handles.Count + resolved.Length > 512) handles.Clear();
+            foreach (var key in handles.OrderBy(x => x.Value.Expires)
+                .Take(Math.Max(0, handles.Count + resolved.Length - 512)).Select(x => x.Key).ToArray()) handles.Remove(key);
             return resolved.Where(x => authorized(x.Target, false)).Select(x =>
             {
                 bool executable = x.Executable;
