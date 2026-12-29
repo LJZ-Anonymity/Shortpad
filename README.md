@@ -49,6 +49,8 @@ Shortpad 是一个基于 WPF（.NET 10）开发的 Windows 桌面工具。通过
 
 感谢 [Quicker](https://getquicker.net/) 提供的交互思路参考。
 
+SearchWindow 的搜索设计与模糊匹配实现参考了开源项目 [Flow Launcher](https://github.com/Flow-Launcher/Flow.Launcher)。其 MIT 许可与版权声明见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
+
 ---
 
 ## 开发
