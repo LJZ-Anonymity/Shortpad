@@ -11,8 +11,9 @@ internal static class InertNativeImport
 }
 
 // 仅测试使用的模块，启用后不产生任何外部影响。
-public sealed class InertPlugin : IPluginModule, IPluginContextMenu
+public sealed class InertPlugin : IPluginModule, IPluginContextMenu, IPluginInitialization
 {
+    private IPluginHostContext? context;
     public string Id => "com.shortpad.tests.verified";
     public string Name => "Verified fixture";
     public Version Version => new(1, 0);
@@ -21,9 +22,20 @@ public sealed class InertPlugin : IPluginModule, IPluginContextMenu
     public byte[] IconData => [];
     public bool HasContextMenu => true;
     public int MinHostApiVersion => HostProtocol.Version;
+    public Task InitializeAsync(IPluginHostContext host)
+    {
+        context = host;
+        return Task.CompletedTask;
+    }
     public Task ActivateAsync(IPluginHostContext context) => Task.CompletedTask;
-    public Task DeactivateAsync() => Task.CompletedTask;
+    public Task DeactivateAsync()
+    {
+        context = null;
+        return Task.CompletedTask;
+    }
     public IReadOnlyList<PluginMenuItem> GetMenuItems() =>
+        context is null ? throw new InvalidOperationException("缺少宿主上下文。") :
         [new("enabled", "Enabled"), new("disabled", "Disabled", false)];
-    public Task InvokeMenuItemAsync(string itemId) => Task.CompletedTask;
+    public Task InvokeMenuItemAsync(string itemId) =>
+        context is null ? throw new InvalidOperationException("缺少宿主上下文。") : Task.CompletedTask;
 }

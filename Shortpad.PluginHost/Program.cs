@@ -336,6 +336,7 @@ internal static class Program
         string pipeName,
         ConcurrentQueue<ToastEvent> pendingToasts)
     {
+        var lifecycle = new PluginLifecycle(ext, context);
         using var server = CreateNamedPipeServer(pipeName);
 
         using (var cts = new CancellationTokenSource(ConnectionWaitTimeout))
@@ -444,7 +445,7 @@ internal static class Program
                 try
                 {
                     var innerTask = await app.Dispatcher
-                        .InvokeAsync(() => ExecuteCommandAsync(ext, context, envelope))
+                        .InvokeAsync(() => ExecuteCommandAsync(ext, context, lifecycle, envelope))
                         .Task.ConfigureAwait(false);
                     result = await innerTask.ConfigureAwait(false);
                 }
@@ -465,6 +466,12 @@ internal static class Program
         }
         finally
         {
+            try
+            {
+                await app.Dispatcher.InvokeAsync(() => lifecycle.StopAsync())
+                    .Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            }
+            catch (Exception ex) { HostLog.Write($"[插件清理失败] {ex.Message}"); }
             if (context is PluginHostContext ctx2) ctx2.DetachOutbox();
             outbox.Writer.TryComplete();
             try { await writerTask.ConfigureAwait(false); } catch { }
@@ -499,7 +506,7 @@ internal static class Program
     // ── 命令执行 ──────────────────────────────────────────────────
 
     private static async Task<HostResult> ExecuteCommandAsync(
-        IPluginModule ext, IPluginHostContext context, HostEnvelope envelope)
+        IPluginModule ext, IPluginHostContext context, PluginLifecycle lifecycle, HostEnvelope envelope)
     {
         try
         {
@@ -512,23 +519,32 @@ internal static class Program
                     return GetMetadata(ext);
 
                 case "menu-items":
+                    if (ext.HasContextMenu && ext is IPluginContextMenu)
+                        await lifecycle.EnsureInitializedAsync();
                     return GetMenuItems(ext);
 
                 case "menu-invoke":
+                    if (ext.HasContextMenu && ext is IPluginContextMenu)
+                        await lifecycle.EnsureInitializedAsync();
                     return await InvokeMenuItemAsync(ext, envelope.Payload);
 
                 case "activate":
+                    await lifecycle.EnsureInitializedAsync();
+                    lifecycle.MarkUsed();
                     await ext.ActivateAsync(context).ConfigureAwait(true);
                     return new HostResult(true);
 
                 case "plugin-action":
+                    if (ext is IPluginActions && envelope.Payload is not null)
+                        await lifecycle.EnsureInitializedAsync();
                     return await InvokePluginActionAsync(ext, envelope.Payload);
 
                 case "deactivate":
-                    await ext.DeactivateAsync().ConfigureAwait(true);
+                    await lifecycle.StopAsync(force: true);
                     return new HostResult(true);
 
                 case "shutdown":
+                    await lifecycle.StopAsync();
                     return new HostResult(true);
 
                 default:
@@ -541,6 +557,40 @@ internal static class Program
         {
             HostLog.Write($"[命令执行异常] Type={envelope.Type}: {ex}");
             return new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
+        }
+    }
+
+    // All lifecycle calls run on the host dispatcher. Initialization must never
+    // invoke the default action, which can have visible or destructive effects.
+    private sealed class PluginLifecycle(IPluginModule module, IPluginHostContext context)
+    {
+        private bool initialized;
+        private bool needsCleanup;
+
+        public async Task EnsureInitializedAsync()
+        {
+            if (initialized) return;
+            if (module is IPluginInitialization initialization)
+            {
+                needsCleanup = true;
+                try { await initialization.InitializeAsync(context); }
+                catch
+                {
+                    try { await StopAsync(); } catch { }
+                    throw;
+                }
+            }
+            initialized = true;
+        }
+
+        public void MarkUsed() => needsCleanup = true;
+
+        public async Task StopAsync(bool force = false)
+        {
+            if (!needsCleanup && !force) return;
+            needsCleanup = false;
+            initialized = false;
+            await module.DeactivateAsync();
         }
     }
 

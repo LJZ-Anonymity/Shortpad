@@ -26,7 +26,7 @@ public class HostProtocolTests
     public void ProtocolVersion_IsExplicitlyPinned()
     {
         // 改动这里必须同时升级 Version，并确认旧宿主会被握手拒绝
-        Assert.Equal(6, HostProtocol.Version);
+        Assert.Equal(7, HostProtocol.Version);
     }
 
     [Fact]

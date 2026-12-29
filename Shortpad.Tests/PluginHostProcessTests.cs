@@ -12,8 +12,9 @@ using System.Text.Json;
 namespace Shortpad.Tests;
 
 // 协议测试只加载此模块，它不产生任何外部副作用。
-public sealed class FakePlugin : IPluginModule, IPluginActions
+public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitialization
 {
+    private IPluginHostContext? context;
     public string Id => "com.shortpad.tests.fake";
     public string Name => "Fake";
     public Version Version => new(1, 0);
@@ -22,10 +23,20 @@ public sealed class FakePlugin : IPluginModule, IPluginActions
     public byte[] IconData => [];
     public bool HasContextMenu => false;
     public int MinHostApiVersion => HostProtocol.Version;
+    public Task InitializeAsync(IPluginHostContext host)
+    {
+        context = host;
+        return Task.CompletedTask;
+    }
     public Task ActivateAsync(IPluginHostContext context) => Task.CompletedTask;
-    public Task DeactivateAsync() => Task.CompletedTask;
+    public Task DeactivateAsync()
+    {
+        context = null;
+        return Task.CompletedTask;
+    }
     public IReadOnlyList<PluginActionDefinition> GetActions() => [new("test", "Test")];
-    public Task<bool> InvokeActionAsync(PluginActionInvocation invocation) => Task.FromResult(invocation.ActionId == "test");
+    public Task<bool> InvokeActionAsync(PluginActionInvocation invocation) =>
+        Task.FromResult(context is not null && invocation.ActionId == "test");
 }
 
 /// <summary>
@@ -159,7 +170,6 @@ public class PluginHostProcessTests
             Assert.True((await Send("handshake", new HandshakeRequest(HostProtocol.Version))).Ok);
             Assert.Equal(HostProtocol.ErrorVersionMismatch, (await Send("handshake", new HandshakeRequest(4))).ErrorCode);
             Assert.Equal(verified ? "com.shortpad.tests.verified" : "com.shortpad.tests.fake", (await Send("metadata")).Metadata?.Id);
-            Assert.True((await Send("activate")).Ok);
             if (verified)
             {
                 var items = await Send("menu-items");
@@ -176,6 +186,7 @@ public class PluginHostProcessTests
                 Assert.True((await Send("plugin-action", new PluginActionInvocation("test", null, null))).Ok);
                 Assert.False((await Send("plugin-action", new PluginActionInvocation("unknown", null, null))).Ok);
             }
+            Assert.True((await Send("activate")).Ok);
             Assert.True((await Send("deactivate")).Ok);
             Assert.True((await Send("shutdown")).Ok);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));

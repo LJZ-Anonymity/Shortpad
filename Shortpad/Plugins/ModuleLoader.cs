@@ -464,6 +464,13 @@ namespace Shortpad.Plugins
                 handle.Ready = true;
                 NotifyPluginStateChanged();
             }
+            catch (TimeoutException) when (registered && handle is not null && handle.HasTimedOutCommand)
+            {
+                // 动作可能已开始。保留宿主等待迟到的响应，避免超时清理中断动作。
+                handle.Ready = true;
+                NotifyPluginStateChanged();
+                throw;
+            }
             catch
             {
                 if (handle is not null)
@@ -1172,6 +1179,8 @@ namespace Shortpad.Plugins
             HostCommand command,
             int timeoutMs = CommandTimeoutMs)
         {
+            if (handle.HasTimedOutCommand)
+                throw new TimeoutException("上一次插件操作仍未返回，请先确认执行结果。");
             if (handle.ConnectionLost)
                 throw new IOException("插件宿主连接已断开");
 
@@ -1185,6 +1194,7 @@ namespace Shortpad.Plugins
             if (!handle.TryRegisterPending(requestId, tcs))
                 throw new IOException("插件宿主连接已断开");
 
+            bool timedOut = false;
             try
             {
                 var envelope = new HostEnvelope(
@@ -1197,6 +1207,8 @@ namespace Shortpad.Plugins
 
                 lock (handle.WriteLock)
                 {
+                    if (handle.HasTimedOutCommand)
+                        throw new TimeoutException("上一次插件操作仍未返回，请先确认执行结果。");
                     if (handle.ConnectionLost)
                         throw new IOException("插件宿主连接已断开");
                     handle.Writer.WriteLine(line);
@@ -1204,9 +1216,10 @@ namespace Shortpad.Plugins
 
                 if (!tcs.Task.Wait(timeoutMs))
                 {
-                    // 先从等待表移除，避免晚到的响应错误投递
-                    handle.RemovePending(requestId);
-                    throw new TimeoutException("插件宿主响应超时");
+                    // 保留等待项直到宿主回复，期间拒绝重复提交。
+                    timedOut = true;
+                    handle.TrackTimedOutCommand(tcs.Task);
+                    throw new TimeoutException("插件宿主响应超时，操作可能仍在执行，请先确认结果再重试。");
                 }
 
                 // GetAwaiter().GetResult() 会解包异常，保持原始类型
@@ -1218,7 +1231,7 @@ namespace Shortpad.Plugins
             }
             finally
             {
-                handle.RemovePending(requestId);
+                if (!timedOut) handle.RemovePending(requestId);
             }
         }
 
@@ -1307,6 +1320,16 @@ namespace Shortpad.Plugins
             /// </summary>
             public ModuleMetadata? Metadata { get; set; }
             private int _disposed;
+            private int _timedOutCommands;
+
+            public bool HasTimedOutCommand => Volatile.Read(ref _timedOutCommands) != 0;
+
+            public void TrackTimedOutCommand(Task completion)
+            {
+                Interlocked.Increment(ref _timedOutCommands);
+                _ = completion.ContinueWith(_ => Interlocked.Decrement(ref _timedOutCommands),
+                    CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
 
             public PluginHostHandle(
                 string modulePath,
