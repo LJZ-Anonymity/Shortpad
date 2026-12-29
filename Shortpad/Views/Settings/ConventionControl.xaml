@@ -17,8 +17,8 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <RadioButton Content="常规" ToolTip="常规选项设置" Style="{StaticResource SettingsTabRadioButtonStyle}" IsChecked="True" Margin="1,14,0,0" Grid.Column="1"/>
-        <Grid Margin="10,43,0,0" Grid.ColumnSpan="2">
-            <ScrollViewer Margin="8,8,8,0" VerticalScrollBarVisibility="Auto">
+        <Grid Margin="10,49,8,0" Grid.ColumnSpan="2">
+            <ScrollViewer Margin="0,0,0,0" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <!-- 启动 -->
                     <GroupBox Header="启动" Style="{StaticResource SettingsCardGroup}">

@@ -19,8 +19,11 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <!-- 基础设置-关于Shortpad-关于Shortpad -->
-        <RadioButton Content="关于Shortpad" IsChecked="True" ToolTip="基本信息" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="1,14,0,0" Click="AboutShortpadButton_Click" Grid.Column="1"/>
-        <Grid x:Name="AboutShortpadButtonGrid" Margin="10,43,8,0" Grid.ColumnSpan="2">
+        <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="10,14,0,0">
+            <RadioButton Content="关于Shortpad" IsChecked="True" ToolTip="基本信息" Style="{StaticResource SettingsTabRadioButtonStyle}" Click="AboutShortpadButton_Click"/>
+            <RadioButton x:Name="Privacy_StatementButton" Content="隐私声明" ToolTip="隐私声明" Style="{StaticResource SettingsTabRadioButtonStyle}" Click="Privacy_StatementButton_Click" BorderThickness="0"/>
+        </StackPanel>
+        <Grid x:Name="AboutShortpadButtonGrid" Margin="10,49,8,0" Grid.ColumnSpan="2">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <GroupBox Header="应用信息" Style="{StaticResource SettingsCardGroup}">
@@ -121,11 +124,21 @@
             </StackPanel>
         </ScrollViewer>
         </Grid>
-        <RadioButton x:Name="Privacy_StatementButton" Content="隐私声明" ToolTip="隐私声明" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="109,14,0,0" Click="Privacy_StatementButton_Click" BorderThickness="0" Grid.Column="1"/>
-        <Grid x:Name="Privacy_StatementButtonGrid" Margin="10,43,317,0" Visibility="Hidden" Grid.ColumnSpan="2">
-            <Label Content="键盘钩子(HOOK):" HorizontalAlignment="Left" Margin="16,43,0,0" VerticalAlignment="Top" FontWeight="Bold" FontSize="16"/>
-            <Label Content="隐私声明" HorizontalAlignment="Left" Margin="5,10,0,0" VerticalAlignment="Top" FontWeight="Bold" FontSize="18"/>
-            <Label Content="本软件会使用全局键盘钩子(HOOK)判断按键状态，实现激活面板、扩展热键和文本指令等功能。&#xD;&#xA;安全软件可能会因此弹出安全提示。&#xD;&#xA;本软件不会监听和记录您的普通按键输入，也不会将这些输入内容发送到网络，请放心使用。" HorizontalAlignment="Left" Margin="27,73,0,0" VerticalAlignment="Top" FontSize="14"/>
+
+        <Grid x:Name="Privacy_StatementButtonGrid" Margin="10,49,8,0" Visibility="Hidden" Grid.ColumnSpan="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <GroupBox Header="隐私声明" Style="{StaticResource SettingsCardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="键盘钩子 (HOOK)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock Text="本软件会使用全局键盘钩子 (HOOK) 判断按键状态，实现激活面板、扩展热键和文本指令等功能。安全软件可能会因此弹出安全提示。"
+                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <TextBlock Text="本软件不会监听和记录您的普通按键输入，也不会将这些输入内容发送到网络，请放心使用。"
+                                       TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </GroupBox>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

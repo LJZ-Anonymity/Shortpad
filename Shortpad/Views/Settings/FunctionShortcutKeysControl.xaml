@@ -17,7 +17,7 @@
         </Grid.ColumnDefinitions>
         <!-- 功能快捷键 -->
         <RadioButton Content="功能快捷键" ToolTip="设置用于控制Shortpad功能的快捷键" IsChecked="True" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="1,14,0,0" Grid.Column="1"/>
-        <ScrollViewer Grid.ColumnSpan="2" Margin="10,43,8,0" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.ColumnSpan="2" Margin="10,49,8,0" VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <TextBlock Text="设置用于触发 Shortpad 功能的全局快捷键。即使在黑名单应用下，快捷键也生效。"
                            Style="{StaticResource SettingsCaption}" Margin="0,0,0,12"/>

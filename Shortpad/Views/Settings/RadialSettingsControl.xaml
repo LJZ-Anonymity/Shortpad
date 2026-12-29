@@ -44,7 +44,7 @@
             <RadioButton x:Name="MenuSection" Content="轮盘菜单设置" GroupName="RadialSection" Style="{StaticResource SettingsTabRadioButtonStyle}" IsChecked="True" Click="SectionClick"/>
             <RadioButton x:Name="ActionsSection" Content="轮盘动作管理" GroupName="RadialSection" Style="{StaticResource SettingsTabRadioButtonStyle}" Click="SectionClick"/>
         </StackPanel>
-        <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="0" SelectionChanged="SectionChanged" Background="Transparent" BorderThickness="0" Padding="0,8,0,0" ItemContainerStyle="{StaticResource SettingsTabItem}">
+        <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="0" SelectionChanged="SectionChanged" Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource SettingsTabItem}">
             <TabControl.Template>
                 <ControlTemplate TargetType="TabControl">
                     <Grid KeyboardNavigation.TabNavigation="Local">

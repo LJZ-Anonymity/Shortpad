@@ -123,7 +123,7 @@
         </Grid.ColumnDefinitions>
         <!-- 基础设置-外观-面板窗口 -->
         <RadioButton IsChecked="True" Content="面板窗口" ToolTip="外观设置" Style="{StaticResource SettingsTabRadioButtonStyle}" Margin="1,14,0,0" Grid.Column="1"/>
-        <Grid Margin="10,43,0,0" Grid.ColumnSpan="2">
+        <Grid Margin="10,49,8,0" Grid.ColumnSpan="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="186*"/>
                 <ColumnDefinition Width="133*"/>
@@ -131,7 +131,7 @@
             <!-- 设置界面 -->
             <Grid x:Name="SettingGrid" Grid.Column="0" Margin="0,0,0,10">
                 <ScrollViewer x:Name="ScrollViewer" VerticalScrollBarVisibility="Hidden" ScrollChanged="ScrollViewer_ScrollChanged">
-                    <StackPanel Margin="8,4,8,12">
+                    <StackPanel Margin="0,0,8,12">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                             <RadioButton x:Name="DefaultAppearanceSettingButton" Content="默认设置" ToolTip="浅色主题配色" Style="{StaticResource SettingsTabRadioButtonStyle}" Foreground="{DynamicResource TextBrush}" Click="DefaultAppearanceSettingButton_Click" IsChecked="True"/>
                             <RadioButton x:Name="DarkThemeSettingButton" Content="深色主题设置" ToolTip="深色主题配色" Style="{StaticResource SettingsTabRadioButtonStyle}" Foreground="{DynamicResource TextBrush}" BorderThickness="0" Click="DarkThemeSettingButton_Click"/>
