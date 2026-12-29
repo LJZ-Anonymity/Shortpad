@@ -934,12 +934,7 @@ namespace Shortpad.Managers
         /// 处理地址文本内容（去掉首尾引号与空格）
         /// </summary>
         public static string ProcessLocation(string location)
-        {
-            if (string.IsNullOrEmpty(location)) return location ?? string.Empty;
-            if (location.StartsWith("\"") && location.EndsWith("\""))
-                return location.Substring(1, location.Length - 2).Trim();
-            return location;
-        }
+            => Shortpad.Services.Actions.ActionLocationText.Unwrap(location);
 
         /// <summary>
         /// 通过拖拽删除动作
