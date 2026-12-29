@@ -49,7 +49,7 @@ internal static class PluginActionAdder
 
     private static async Task<string> GetIconPathAsync(string path, string expectedId)
     {
-        ImageSource icon = LucideIcons.Puzzle;
+        ImageSource? icon = null;
         try
         {
             var metadata = await Task.Run(() => ActionManager.SharedModuleLoader.InspectPluginFile(path));
@@ -62,9 +62,19 @@ internal static class PluginActionAdder
         {
             // 图标检查是可选的。宿主或解码器失败时，动作仍应可用。
         }
-        var icons = new IconManager();
-        Directory.CreateDirectory(AppPathHelper.LocalIconsFolder);
-        return icons.SaveIconToFile(icon) ?? "";
+        // 默认图标保留矢量路径，才能跟随主题着色。
+        if (icon != null)
+        {
+            try
+            {
+                var icons = new IconManager();
+                Directory.CreateDirectory(AppPathHelper.LocalIconsFolder);
+                string? saved = icons.SaveIconToFile(icon);
+                if (!string.IsNullOrWhiteSpace(saved)) return saved;
+            }
+            catch (Exception) { }
+        }
+        return LegacyIconMap.TryGetActionDefaultPath(LucideIcons.Puzzle, out string fallback) ? fallback : "";
     }
 
     private static bool IsValidSlot(string table, int slot)
