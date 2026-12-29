@@ -78,7 +78,7 @@ namespace Shortpad.Database.Upgrade
                 string target = Path.Combine(_databaseFolder, fileName);
                 if (!File.Exists(backup)) continue;
 
-                DeleteSidecarFiles(fileName);
+                if (!DeleteSidecarFiles(fileName)) { ok = false; continue; }
                 if (!TryCopyWithRetry(backup, target)) ok = false;
             }
 
@@ -137,8 +137,9 @@ namespace Shortpad.Database.Upgrade
         /// <summary>
         /// 还原主文件前必须清掉旧的 WAL/SHM，否则它们会覆盖刚恢复的数据。
         /// </summary>
-        private void DeleteSidecarFiles(string fileName)
+        private bool DeleteSidecarFiles(string fileName)
         {
+            bool ok = true;
             foreach (string suffix in new[] { "-wal", "-shm" })
             {
                 string path = Path.Combine(_databaseFolder, fileName + suffix);
@@ -146,8 +147,10 @@ namespace Shortpad.Database.Upgrade
                 {
                     if (File.Exists(path)) File.Delete(path);
                 }
-                catch { }
+                catch (IOException) { ok = false; }
+                catch (UnauthorizedAccessException) { ok = false; }
             }
+            return ok;
         }
     }
 }

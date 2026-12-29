@@ -105,6 +105,21 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Restore_DoesNotOverwriteDatabaseWhenSidecarIsLocked()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string dbPath = CreateDatabase("Setting.db", "keep-me");
+        var snapshot = DatabaseSnapshot.Create(_folder, new[] { "Setting.db" }, DateTime.Now);
+        using (var connection = Open(dbPath)) Execute(connection, "DELETE FROM Items;");
+        SQLiteConnection.ClearAllPools();
+        using (var locked = new FileStream(dbPath + "-wal", FileMode.Create, FileAccess.Write, FileShare.None))
+            Assert.False(snapshot.Restore());
+        File.Delete(dbPath + "-wal");
+        Assert.Equal(0, CountRows(dbPath));
+        snapshot.Delete();
+    }
+
+    [Fact]
     public void Restore_BringsBackRowsAndDropsStaleWal()
     {
         string dbPath = CreateDatabase("Setting.db", "keep-me");
