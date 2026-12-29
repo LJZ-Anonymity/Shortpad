@@ -57,7 +57,7 @@ namespace Shortpad.Managers
             }
         }
 
-        private sealed class ActionLaunchException(string message) : Exception(message);
+        private sealed class ActionLaunchException(string message) : Exception(message) { }
 
         private static IReadOnlyList<FileTarget> ReadFileTargets(string? location)
         {
