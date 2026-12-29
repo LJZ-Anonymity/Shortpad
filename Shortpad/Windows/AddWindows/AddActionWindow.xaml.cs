@@ -213,8 +213,7 @@ namespace Shortpad.Windows.AddWindows
         // 删除图标
         private void DeleteImage(object sender, RoutedEventArgs e)
         {
-            ButtonImage.Source = null;
-            ButtonImage.Visibility = Visibility.Collapsed;
+            SetImageSource(null);
         }
 
         // 处理选中的应用
@@ -227,8 +226,7 @@ namespace Shortpad.Windows.AddWindows
                 TitleTextBox.Text = selectedApp.Name; // 设置标题
 
                 // 设置图标
-                ButtonImage.Source = selectedApp.Icon; // 设置图标
-                ButtonImage.Visibility = Visibility.Visible; // 显示图标
+                SetImageSource(selectedApp.Icon);
                 findAppsWindow.ApplicationSelected -= OnApplicationSelected; // 取消事件订阅
             }
         }
@@ -354,8 +352,7 @@ namespace Shortpad.Windows.AddWindows
                     // 设置图标
                     if (e.ProcessIcon != null)
                     {
-                        ButtonImage.Source = e.ProcessIcon; // 设置图标
-                        ButtonImage.Visibility = Visibility.Visible; // 显示图标
+                        SetImageSource(e.ProcessIcon);
                     }
                 }
                 catch { }
@@ -432,6 +429,14 @@ namespace Shortpad.Windows.AddWindows
                     }
                     break; // 其他情况
             }
+        }
+
+        internal void SetImageSource(ImageSource? source)
+        {
+            WpfAnimatedGif.ImageBehavior.SetAnimatedSource(ButtonImage, null);
+            iconPath = null;
+            ButtonImage.Source = source;
+            ButtonImage.Visibility = source is null ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>

@@ -207,8 +207,7 @@ namespace Shortpad.Views.Actions.Editors
                 if (icon == null) return;
 
                 // 设置图标
-                _addWindow.ButtonImage.Source = icon;
-                _addWindow.ButtonImage.Visibility = Visibility.Visible;
+                _addWindow.SetImageSource(icon);
                 _addWindow.iconPath = _iconManager.SaveIconToFile(icon);
             }
             catch { }

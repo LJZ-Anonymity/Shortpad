@@ -104,8 +104,7 @@ namespace Shortpad.Views.Actions.Editors
             TargetInput.Text = appInfo.Location; // 设置地址
             if (appInfo.Icon != null)
             {
-                _addWindow.ButtonImage.Source = appInfo.Icon; // 设置图标
-                _addWindow.ButtonImage.Visibility = Visibility.Visible; // 显示图标
+                _addWindow.SetImageSource(appInfo.Icon);
             }
         }
 
@@ -429,9 +428,7 @@ namespace Shortpad.Views.Actions.Editors
                 ImageSource iconSource = IconManager.GetIcon(path); // 获取图标
                 if (iconSource != null)
                 {
-                    _addWindow.ButtonImage.Source = iconSource; // 设置图标
-                    _addWindow.ButtonImage.Visibility = Visibility.Visible; // 显示图标
-                    _addWindow.iconPath = ""; // 清空旧的图标路径，保证保存时从当前图像源导出
+                    _addWindow.SetImageSource(iconSource);
                 }
                 else
                 {
