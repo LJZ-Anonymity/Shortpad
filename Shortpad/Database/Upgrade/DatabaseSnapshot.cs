@@ -76,7 +76,7 @@ namespace Shortpad.Database.Upgrade
             {
                 string backup = Path.Combine(Folder, fileName);
                 string target = Path.Combine(_databaseFolder, fileName);
-                if (!File.Exists(backup)) continue;
+                if (!File.Exists(backup)) { ok = false; continue; }
 
                 if (!DeleteSidecarFiles(fileName)) { ok = false; continue; }
                 if (!TryCopyWithRetry(backup, target)) ok = false;

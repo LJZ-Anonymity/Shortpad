@@ -105,6 +105,16 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Restore_ReportsMissingSnapshotFile()
+    {
+        CreateDatabase("Setting.db", "keep-me");
+        var snapshot = DatabaseSnapshot.Create(_folder, new[] { "Setting.db" }, DateTime.Now);
+        File.Delete(Path.Combine(snapshot.Folder, "Setting.db"));
+        Assert.False(snapshot.Restore());
+        snapshot.Delete();
+    }
+
+    [Fact]
     public void Restore_DoesNotOverwriteDatabaseWhenSidecarIsLocked()
     {
         if (!OperatingSystem.IsWindows()) return;
