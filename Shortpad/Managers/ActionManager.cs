@@ -49,12 +49,15 @@ namespace Shortpad.Managers
         public async Task DoActionFromUiAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
         {
             try { await DoActionAsync(data, tableName, originalWindow); }
+            catch (ActionLaunchException ex) { ShowToast(ex.Message, ToastType.Error); }
             catch (Exception ex)
             {
                 AppLog.Warn("界面动作执行失败：" + ex.GetType().Name);
                 ShowToast("动作执行失败，请检查动作配置。", ToastType.Error);
             }
         }
+
+        private sealed class ActionLaunchException(string message) : Exception(message);
 
         private static IReadOnlyList<FileTarget> ReadFileTargets(string? location)
         {
@@ -76,11 +79,16 @@ namespace Shortpad.Managers
                 switch (data.ActionType)
                 {
                     case ActionType.OpenFile:
+                        ActionLaunchException? launchFailure = null;
                         foreach (var target in ReadFileTargets(data.Location))
-                            await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
+                        {
+                            try { await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
                             {
                                 Location = target.Path, Arguments = target.Arguments, WorkingDirectory = target.WorkingDirectory
-                            });
+                            }); }
+                            catch (ActionLaunchException ex) { launchFailure ??= ex; }
+                        }
+                        if (launchFailure != null) throw launchFailure;
                         break;
                     case ActionType.OpenWebsite:
                         await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenWebsite));
@@ -240,7 +248,7 @@ namespace Shortpad.Managers
                     LaunchKind.OpenUwpApp => ActionType.OpenUwpApp,
                     _ => ActionType.OpenUri
                 }, "启动请求失败");
-                ShowToast($"打开失败：{result.ErrorMessage}", ToastType.Error);
+                throw new ActionLaunchException($"打开失败：{result.ErrorMessage}");
             }
         }
 
