@@ -24,7 +24,7 @@ public sealed class LucideIconsTests
                 .Where(property => property.PropertyType == typeof(DrawingImage))
                 .ToList();
 
-            Assert.Equal(57, properties.Count);
+            Assert.Equal(58, properties.Count);
             foreach (var property in properties)
             {
                 var vector = Assert.IsType<DrawingImage>(property.GetValue(null));
