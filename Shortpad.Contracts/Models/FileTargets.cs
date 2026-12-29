@@ -28,4 +28,17 @@ public static class FileTargets
             throw new FormatException("目标路径不能为空。");
         return targets;
     }
+
+    public static bool TryDecode(string? location, out IReadOnlyList<FileTarget> targets)
+    {
+        try
+        {
+            targets = Decode(location);
+            return true;
+        }
+        catch (JsonException) { }
+        catch (FormatException) { }
+        targets = [];
+        return false;
+    }
 }

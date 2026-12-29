@@ -62,6 +62,8 @@
                     </Grid>
                 </local:ActionTargetInput.MenuContent>
             </local:ActionTargetInput>
+        <TextBlock x:Name="InvalidTargetsHint" Text="原目标列表无效，请重新填写路径。" Visibility="Collapsed"
+                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
         <WrapPanel Margin="0,8,0,8">
             <Button Width="Auto" x:Name="ConvertLnkButton" Content="转换为直接打开目标程序" Style="{StaticResource WhiteButton}" Padding="10,0" Visibility="Collapsed" Click="ConvertLnkButton_Click" Margin="0,0,6,0"/>
             <Button Width="Auto" Content="管理目标与参数" Style="{StaticResource WhiteButton}" Padding="10,0" Click="ManageTargetsClick"/>

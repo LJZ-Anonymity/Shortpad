@@ -35,6 +35,7 @@ namespace Shortpad.Views.Actions.Editors
         public ActionType GetActionType() => DetermineActionType();
         public string GetLocation()
         {
+            if (string.IsNullOrWhiteSpace(TargetInput.Text)) return "";
             if (targets.Count == 0) return TargetInput.Text;
             var current = targets.ToArray();
             current[0] = current[0] with { Path = TargetInput.Text.Trim() };
@@ -193,6 +194,8 @@ namespace Shortpad.Views.Actions.Editors
         // 如果地址栏不为空，则启用保存按钮
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (InvalidTargetsHint != null && !string.IsNullOrWhiteSpace(TargetInput.Text))
+                InvalidTargetsHint.Visibility = Visibility.Collapsed;
             _addWindow.UpdateSaveAvailability(ActionType.OpenFile, TargetInput.Text);
             UpdateConvertLnkButtonVisibility();
         }
@@ -356,8 +359,21 @@ namespace Shortpad.Views.Actions.Editors
                 _addWindow.ButtonTitle.Text = buttonData.Title; // 设置按钮标题
             }
             _addWindow.TitleTextBox.Text = buttonData.Title; // 设置标题
-            targets = buttonData.ActionType == ActionType.OpenFile ? FileTargets.Decode(buttonData.Location) : [];
-            TargetInput.Text = targets.Count > 0 ? targets[0].Path : buttonData.Location;
+            if (buttonData.ActionType == ActionType.OpenFile)
+            {
+                if (!FileTargets.TryDecode(buttonData.Location, out targets))
+                {
+                    TargetInput.Text = "";
+                    InvalidTargetsHint.Visibility = Visibility.Visible;
+                    return;
+                }
+                TargetInput.Text = targets.Count > 0 ? targets[0].Path : "";
+            }
+            else
+            {
+                targets = [];
+                TargetInput.Text = buttonData.Location;
+            }
         }
 
         /// <summary>
