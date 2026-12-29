@@ -80,6 +80,19 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void SnapshotsWithSameTimestampDoNotOverwriteEachOther()
+    {
+        CreateDatabase("Setting.db", "keep-me");
+        var timestamp = DateTime.Now;
+        var first = DatabaseSnapshot.Create(_folder, new[] { "Setting.db" }, timestamp);
+        var second = DatabaseSnapshot.Create(_folder, new[] { "Setting.db" }, timestamp);
+        Assert.NotEqual(first.Folder, second.Folder);
+        second.Delete();
+        Assert.True(File.Exists(Path.Combine(first.Folder, "Setting.db")));
+        first.Delete();
+    }
+
+    [Fact]
     public void Snapshot_FailsAndCleansUp_WhenDatabaseIsNotReadable()
     {
         File.WriteAllText(Path.Combine(_folder, "Setting.db"), "not a database");

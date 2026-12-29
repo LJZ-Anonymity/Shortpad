@@ -38,7 +38,7 @@ namespace Shortpad.Database.Upgrade
         internal static DatabaseSnapshot Create(string databaseFolder, IEnumerable<string> databaseFiles, DateTime timestamp)
         {
             string folder = Path.Combine(databaseFolder, BackupFolderName,
-                $"snapshot-{timestamp:yyyyMMdd-HHmmss-fff}");
+                $"snapshot-{timestamp:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(folder);
 
             var files = new List<string>();
