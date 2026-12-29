@@ -26,6 +26,7 @@ namespace Shortpad.Views.Actions.Editors
         private readonly IconManager _iconManager = new(); // 图标管理器接口
         private const string DefaultUrlPrefix = "https://"; // 默认URL前缀
         private bool isLoading = true; // 是否正在加载
+        private int _iconRequestVersion;
 
         #region IActionEditor
         public ActionType GetActionType() => ActionType.OpenWebsite;
@@ -64,7 +65,13 @@ namespace Shortpad.Views.Actions.Editors
         // 复制地址
         private async void CopyLocation(object sender, RoutedEventArgs e)
         {
-            string clipboardText = System.Windows.Clipboard.GetText(); // 获取剪贴板文本
+            string clipboardText;
+            try { clipboardText = System.Windows.Clipboard.GetText(); }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                new ToastManager().Show("无法读取剪贴板，请稍后重试。", ToastType.Warning);
+                return;
+            }
             TargetInput.Text = ButtonManager.ProcessLocation(clipboardText); // 设置地址栏文本
             TargetInput.IsMenuOpen = false; // 关闭弹出菜单
             await FetchWebsiteIcon();
@@ -73,6 +80,7 @@ namespace Shortpad.Views.Actions.Editors
         // 如果地址栏不为空，则启用保存按钮
         private void LocationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            ++_iconRequestVersion;
             _addWindow.UpdateSaveAvailability(ActionType.OpenWebsite, TargetInput.Text);
         }
 
@@ -177,6 +185,7 @@ namespace Shortpad.Views.Actions.Editors
         {
             if (string.IsNullOrWhiteSpace(TargetInput.Text)) return;
             string url = TargetInput.Text.Trim();
+            int version = ++_iconRequestVersion;
 
             // 在这里创建和显示 LoadingWindow
             LoadingWindow loadingWindow = null;
@@ -188,6 +197,7 @@ namespace Shortpad.Views.Actions.Editors
 
                 // 调用异步版本，UI 线程不会阻塞，可以继续渲染 LoadingWindow
                 ImageSource icon = await _iconManager.GetWebsiteIconAsync(url); // 注意：这里需要调用新的异步方法
+                if (version != _iconRequestVersion || _addWindow is null) return;
                 if (string.IsNullOrWhiteSpace(_addWindow.TitleTextBox.Text)) // 如果标题为空，则自动获取网站名称
                 {
                     _addWindow.TitleTextBox.Text = DomainHelper.GetWebsiteNameFromUrl(url);
@@ -214,6 +224,7 @@ namespace Shortpad.Views.Actions.Editors
         // 清理资源
         private void CleanupResources()
         {            
+            ++_iconRequestVersion;
             // 清空引用
             _addWindow = null;
             
