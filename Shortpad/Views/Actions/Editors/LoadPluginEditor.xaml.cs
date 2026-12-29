@@ -36,6 +36,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
 
     private void LoadPlugin_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!_initializing) return;
         if (_addWindow?.Choice == 0 && _addWindow.InitialActionData is { ActionType: ActionType.LoadPlugin } data)
         {
             if (!string.IsNullOrWhiteSpace(data.Title))
@@ -164,9 +165,7 @@ public partial class LoadPluginEditor : UserControl, IActionEditor
 
     private void LoadPlugin_Unloaded(object sender, RoutedEventArgs e)
     {
-        // 控件卸载后递增版本，使尚未返回的检查结果被忽略并解除窗口引用。
+        // 控件卸载后忽略尚未返回的检查结果。
         _inspectionVersion++;
-        _selectedPath = null;
-        _addWindow = null;
     }
 }

@@ -58,6 +58,7 @@ namespace Shortpad.Views.Actions.Editors
         // UI 加载完成后执行
         private void OpenWebsite_Loaded(object sender, RoutedEventArgs e)
         {
+            if (!isLoading) return;
             ExecuteChoiceAction(); // 执行对应命令
             isLoading = false; // 加载完成
         }
@@ -225,13 +226,9 @@ namespace Shortpad.Views.Actions.Editors
         private void CleanupResources()
         {            
             ++_iconRequestVersion;
-            // 清空引用
-            _addWindow = null;
             
             // 清理UI元素
             TargetInput.IsMenuOpen = false;
-            TargetInput.MenuContent = null;
-            GetWebsiteIconButton = null;
         }
 
         #endregion

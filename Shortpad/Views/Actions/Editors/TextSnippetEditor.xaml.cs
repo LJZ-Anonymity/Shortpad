@@ -9,6 +9,7 @@ namespace Shortpad.Views.Actions.Editors;
 public partial class TextSnippetEditor : UserControl, IActionEditor
 {
     private readonly AddActionWindow owner;
+    private bool initialized;
     public TextSnippetEditor(AddActionWindow owner) { this.owner = owner; InitializeComponent(); }
     public ActionType GetActionType() => ActionType.TextSnippet;
     public string GetLocation() => SnippetText.Text;
@@ -17,6 +18,8 @@ public partial class TextSnippetEditor : UserControl, IActionEditor
     public string GetData3() => "";
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (initialized) return;
+        initialized = true;
         if (owner.InitialActionData is { ActionType: ActionType.TextSnippet } data)
         { SnippetText.Text = data.Location; ModeBox.SelectedIndex = data.Data1 == "paste" ? 1 : 0; }
     }

@@ -64,6 +64,7 @@ namespace Shortpad.Views.Actions.Editors
         // UI 加载完成后执行
         private void OpenFile_Loaded(object sender, RoutedEventArgs e)
         {
+            if (!isLoading) return;
             ExecuteChoiceAction(); // 根据上个窗口数据执行对应命令
             isLoading = false; // 加载完成
             UpdateConvertLnkButtonVisibility(); // 加载后重新计算布局，确保转换按钮留出空间
@@ -513,15 +514,6 @@ namespace Shortpad.Views.Actions.Editors
                 findAppsWindow = null;
             }
 
-            // 重置UI控件状态
-            TargetInput.Text = "";
-            WindowStateComboBox.SelectedIndex = -1;
-            RunasAdministrator.IsChecked = false;
-            TryToOpenExitingWindow.IsChecked = false;
-            _wasConvertLnkButtonVisible = false; // 重置按钮可见性状态
-
-            // 清空引用
-            _addWindow = null;
         }
 
         /// <summary>
