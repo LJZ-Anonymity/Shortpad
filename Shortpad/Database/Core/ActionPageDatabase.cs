@@ -565,16 +565,13 @@ namespace Shortpad.Database.Core
             var buttons = new ButtonDatabase();
             var buttonDatas = buttons.GetButtonDataByPage(tableName, actionPageIndex);
 
-            int totalSize = 0;
+            long totalSize = 0;
             foreach (var buttonData in buttonDatas.Values)
             {
                 totalSize += ButtonDatabase.CalculateActionSizeInBytes(buttonData);
             }
 
-            int convertedSize = DataSizeHelper.ConversionData(totalSize);
-            string sizeString = DataSizeHelper.ConversionUnits(convertedSize);
-
-            return $"{convertedSize} {sizeString}";
+            return DataSizeHelper.FormatBytes(totalSize);
         }
 
 

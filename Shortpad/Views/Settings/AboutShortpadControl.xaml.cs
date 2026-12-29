@@ -29,6 +29,7 @@ namespace Shortpad.Views.Settings
         private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private DateTime _usageLoadedAt;
         private double _usageAtLoad;
+        private int _tempSizeVersion;
 
         public AboutShortpadControl(Shortpad.Windows.MainWindows.SettingWindow settingWindow)
         {
@@ -332,37 +333,27 @@ namespace Shortpad.Views.Settings
         // 获取临时数据大小
         private async void GetTempDataSize()
         {
-            TempSize.Text = await GetTempDataSizeAsync();
-        }
-
-        // 获取临时数据大小（异步）
-        public async Task<string> GetTempDataSizeAsync()
-        {
+            int version = ++_tempSizeVersion;
             string tempDataPath = AppPathHelper.TempDataFolder;
-            if (Directory.Exists(tempDataPath)) // 检查文件夹是否存在
+            try
             {
-                try
+                long size = await Task.Run(() =>
                 {
-                    long folderSize = 0;
-                    string folderSizeString = "B"; // 默认单位为字节
-                    DirectoryInfo directoryInfo = new DirectoryInfo(tempDataPath); // 创建 DirectoryInfo 对象
-                    var files = directoryInfo.EnumerateFiles("*", SearchOption.AllDirectories); // 获取所有文件（包括子文件夹）                 
-                    foreach (var file in files) // 遍历所有文件并累加大小
-                    {
-                        folderSize += file.Length;
-                    }
-
-                    // 转换数据大小和单位
-                    folderSize = DataSizeHelper.ConversionData((int)folderSize); // 转换数据大小
-                    folderSizeString = DataSizeHelper.ConversionUnits((int)folderSize); // 转换单位
-
-                    if (folderSize > 0)
-                        CleanTempDataButton.IsEnabled = true; // 启用清理按钮
-                    return $"{folderSize} {folderSizeString}"; // 返回数据大小和单位
-                }
-                catch{}
+                    if (!Directory.Exists(tempDataPath)) return 0L;
+                    var options = new EnumerationOptions
+                    { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
+                    return new DirectoryInfo(tempDataPath).EnumerateFiles("*", options).Sum(file => file.Length);
+                });
+                if (version != _tempSizeVersion) return;
+                TempSize.Text = DataSizeHelper.FormatBytes(size);
+                CleanTempDataButton.IsEnabled = size > 0;
             }
-            return "0 B"; // 返回0字节
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (version != _tempSizeVersion) return;
+                TempSize.Text = "无法读取";
+                CleanTempDataButton.IsEnabled = false;
+            }
         }
 
         // 清理临时数据
@@ -378,6 +369,7 @@ namespace Shortpad.Views.Settings
                 Directory.CreateDirectory(tempDataPath); // 重新创建空文件夹
                 var toastSuccess = new ToastManager();
                 toastSuccess.Show("清理完成！", ToastType.Success);
+                GetTempDataSize();
             }
             catch (Exception ex)
             {
