@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
+using Shortpad.UI.Media;
+using Shortpad.Services.Actions;
 using Shortpad.Views.Actions.Editors;
 using Shortpad.Windows.AddWindows;
 using Xunit;
@@ -12,6 +14,47 @@ namespace Shortpad.Tests.UI;
 [Collection(SharedDatabaseCollection.Name)]
 public sealed class ActionEditorLoadingTests
 {
+    [Fact]
+    public void EditingSequencePreservesTitleAndIconWhenWindowLoads()
+    {
+        WpfTestHost.Run(() =>
+        {
+            const int id = 987652;
+            const string icon = "/Resources/Images/Actions/action_copy.png";
+            var db = new ButtonDatabase();
+            Assert.Null(db.GetButtonDataByID(id, "common"));
+            var data = new ButtonData { ButtonID = id, ActionType = ActionType.ActionSequence,
+                Title = "工作组合", Description = "用途", ImagePath = icon,
+                Location = ActionSequenceFormat.Encode([Guid.NewGuid().ToString("N")]) };
+            AddActionWindow? window = null;
+            try
+            {
+                db.UpdateAction(data, "common");
+                window = new AddActionWindow(id, "common", 0);
+                window.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                var grid = Assert.IsType<Grid>(window.FindName("ActionInfoGrid"));
+                Assert.IsType<ActionSequenceEditor>(Assert.Single(grid.Children))
+                    .RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.Equal("工作组合", window.TitleTextBox.Text);
+                Assert.Equal("用途", window.DescriptionTextBox.Text);
+                Assert.True(LegacyIconMap.TryResolve(icon, out var expected));
+                Assert.Same(expected, window.ButtonImage.Source);
+                Assert.Equal(icon, window.iconPath);
+                window.TitleTextBox.Text = "正在编辑";
+                window.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.Equal("正在编辑", window.TitleTextBox.Text);
+            }
+            finally
+            {
+                window?.Close();
+                using var connection = db.OpenConnection();
+                using var command = new SQLiteCommand("DELETE FROM common WHERE ButtonID = @id", connection);
+                command.Parameters.AddWithValue("@id", id);
+                command.ExecuteNonQuery();
+            }
+        });
+    }
+
     [Theory]
     [InlineData(ActionType.OpenFile, typeof(OpenFileEditor))]
     [InlineData(ActionType.OpenWebsite, typeof(OpenWebsiteEditor))]

@@ -80,8 +80,15 @@ namespace Shortpad.Windows.AddWindows
         // 初始化标题和Button视图，并根据上个窗口数据执行对应命令
         private void AddWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            if (!isLoading) return;
             InitializeTitle(); // 初始化标题
             SetDefaultImage(); // 设置默认图标
+            if (InitialActionData is { } data)
+            {
+                TitleTextBox.Text = data.Title ?? "";
+                DescriptionTextBox.Text = data.Description ?? "";
+                if (!string.IsNullOrWhiteSpace(data.ImagePath)) SetButtonImage(data.ImagePath);
+            }
             isLoading = false; // 加载完成
         }
 
