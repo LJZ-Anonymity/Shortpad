@@ -12,6 +12,8 @@ namespace Shortpad.Helpers.Platform
         // 程序根目录与配置文件名
         private static readonly string ProgramRoot = AppDomain.CurrentDomain.BaseDirectory;
         private const string CustomPathConfigFileName = "settings.ini"; // 放在程序同目录
+        private static readonly object RootLock = new();
+        private static string? _appDataRoot;
 
         /// <summary>
         /// 应用程序数据根目录
@@ -20,13 +22,8 @@ namespace Shortpad.Helpers.Platform
         {
             get
             {
-                var custom = GetCustomAppDataRootIfConfigured(); // 获取自定义的应用数据根目录
-                if (!string.IsNullOrWhiteSpace(custom))
-                {
-                    return custom; // 使用自定义的应用数据根目录
-                }
-
-                return DefaultAppDataRoot; // 默认的应用数据根目录
+                lock (RootLock)
+                    return _appDataRoot ??= GetCustomAppDataRootIfConfigured() ?? DefaultAppDataRoot;
             }
         }
 
@@ -202,8 +199,9 @@ namespace Shortpad.Helpers.Platform
         /// </summary>
         /// <param name="configPath">配置文件路径</param>
         /// <param name="defaultRoot">默认根目录</param>
-        private static void WriteDefaultConfig(string configPath, string defaultRoot)
+        private static bool WriteDefaultConfig(string configPath, string defaultRoot)
         {
+            string temporary = configPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 var content = new[]
@@ -211,12 +209,15 @@ namespace Shortpad.Helpers.Platform
                     "# Shortpad 应用数据根目录配置",
                     string.Concat("path=", defaultRoot)
                 };
-                File.WriteAllLines(configPath, content);
+                File.WriteAllLines(temporary, content);
+                File.Move(temporary, configPath, true);
+                return true;
             }
             catch
             {
-                // 忽略写入失败，保持回退逻辑
+                return false;
             }
+            finally { try { if (File.Exists(temporary)) File.Delete(temporary); } catch { } }
         }
 
         /// <summary>
@@ -245,7 +246,11 @@ namespace Shortpad.Helpers.Platform
                 EnsureDirectoryExists(resolved);
 
                 var configPath = Path.Combine(ProgramRoot, CustomPathConfigFileName);
-                WriteDefaultConfig(configPath, resolved);
+                lock (RootLock)
+                {
+                    if (!WriteDefaultConfig(configPath, resolved)) return false;
+                    _appDataRoot = resolved;
+                }
 
                 resolvedPath = resolved;
                 return true;
