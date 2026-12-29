@@ -52,7 +52,7 @@ namespace Shortpad.Managers.Platform
             if (req.TryActivateExistingWindow)
             {
                 string windowTitle = Path.GetFileNameWithoutExtension(actualFileName);
-                WindowHelper.TryToOpenExitingWindow(windowTitle);
+                if (WindowHelper.TryToOpenExitingWindow(windowTitle)) return LaunchResult.Ok();
             }
 
             string ext = Path.GetExtension(actualFileName);

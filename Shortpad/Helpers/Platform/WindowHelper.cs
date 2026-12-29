@@ -44,6 +44,12 @@ namespace Shortpad.Helpers.Platform
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(nint hWnd); // 设置前台窗口
 
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(nint hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindowAsync(nint hWnd, int command);
+
         // 获取当前活动窗口句柄
         [DllImport("user32.dll")]
         private static extern nint GetForegroundWindow(); // 当前活动窗口句柄
@@ -152,15 +158,13 @@ namespace Shortpad.Helpers.Platform
         /// </summary>
         /// <param name="windowTitle"> 窗口标题 </param>
         /// <param name="windowHandle"> 窗口句柄 </param>
-        public static void TryToOpenExitingWindow(string windowTitle, nint windowHandle = default)
+        public static bool TryToOpenExitingWindow(string? windowTitle, nint windowHandle = default)
         {
-            if (windowHandle != nint.Zero) // 窗口句柄不为空
-                SetForegroundWindow(windowHandle); // 尝试打开已存在的窗口
-            else
-            {
-                nint hWnd = FindWindow(null, windowTitle); // 查找窗口句柄
-                if (hWnd != nint.Zero) SetForegroundWindow(hWnd); // 尝试打开已存在的窗口
-            }
+            if (windowHandle == 0 && !string.IsNullOrWhiteSpace(windowTitle))
+                windowHandle = FindWindow(null, windowTitle);
+            if (windowHandle == 0) return false;
+            if (IsIconic(windowHandle)) ShowWindowAsync(windowHandle, 9);
+            return SetForegroundWindow(windowHandle);
         }
 
         /// <summary>
