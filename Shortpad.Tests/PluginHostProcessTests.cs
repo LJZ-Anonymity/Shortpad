@@ -12,7 +12,7 @@ using System.Text.Json;
 namespace Shortpad.Tests;
 
 // 协议测试只加载此模块，它不产生任何外部副作用。
-public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitialization, IPluginSettings
+public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitialization, IPluginSettings, IPluginActionExecution
 {
     private IPluginHostContext? context;
     private int activations;
@@ -57,7 +57,40 @@ public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitializ
         context = null;
         return Task.CompletedTask;
     }
-    public IReadOnlyList<PluginActionDefinition> GetActions() => [new("test", "Test"), new("typed", "Typed") { Parameter = new(PluginActionParameterKind.Integer, Required: true, Minimum: 1, Maximum: 5) }];
+    public IReadOnlyList<PluginActionDefinition> GetActions() => [
+        new("test", "Test"),
+        new("typed", "Typed") { Parameter = new(PluginActionParameterKind.Integer, Required: true, Minimum: 1, Maximum: 5) },
+        new("result-ok", "Result OK") { ExecutionKind = PluginActionExecutionKind.Result },
+        new("result-fail", "Result failure") { ExecutionKind = PluginActionExecutionKind.Result },
+        new("cancel", "Cancel") { ExecutionKind = PluginActionExecutionKind.Cancellable },
+        new("late", "Late") { ExecutionKind = PluginActionExecutionKind.Cancellable },
+        new("result-wait", "Result wait") { ExecutionKind = PluginActionExecutionKind.Result }
+    ];
+
+    public async Task<PluginActionOutcome> ExecuteActionAsync(PluginActionInvocation invocation, CancellationToken cancellationToken)
+    {
+        if (context is null) throw new InvalidOperationException("Missing initialization.");
+        switch (invocation.ActionId)
+        {
+            case "result-ok": return new(PluginActionCompletion.Completed, "result succeeded");
+            case "result-fail": return new(PluginActionCompletion.Failed, "result failed");
+            case "cancel":
+                File.WriteAllText(Path.Combine(context.DataDirectory, "cancel-started"), "started");
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return new(PluginActionCompletion.Completed);
+            case "late":
+            case "result-wait":
+                File.AppendAllText(Path.Combine(context.DataDirectory, invocation.ActionId + "-started"), "started" + Environment.NewLine);
+                string release = Path.Combine(context.DataDirectory, invocation.ActionId + "-release");
+                var deadline = DateTime.UtcNow.AddSeconds(45);
+                while (!File.Exists(release) && DateTime.UtcNow < deadline) await Task.Delay(50);
+                if (!File.Exists(release)) return new(PluginActionCompletion.Failed, "test did not release");
+                if (invocation.ActionId == "result-wait" && cancellationToken.CanBeCanceled)
+                    return new(PluginActionCompletion.Failed, "result-only received cancel capability");
+                return new(PluginActionCompletion.Completed, "late completed");
+            default: return new(PluginActionCompletion.Failed);
+        }
+    }
     public Task<bool> InvokeActionAsync(PluginActionInvocation invocation) =>
         Task.FromResult(context is not null && (invocation.ActionId == "test" || invocation.ActionId == "typed"));
 }
@@ -381,5 +414,126 @@ public class PluginHostProcessTests
             Assert.Single(loader.GetAllCachedMetadata());
         }
         finally { await Task.Run(loader.UnloadAll); }
+    }
+
+    private static async Task WaitForMarkerAsync(string folder, string marker)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!File.Exists(Path.Combine(folder, marker)) && DateTime.UtcNow < deadline) await Task.Delay(50);
+        Assert.True(File.Exists(Path.Combine(folder, marker)), "Missing marker: " + marker);
+    }
+
+    [Fact]
+    public async Task CancelControlUsesUniqueRequestIdAndDoesNotDispatchOtherBusinessCommands()
+    {
+        string exe = FindHostExecutable() ?? throw new InvalidOperationException("Missing test host.");
+        string root = AppContext.BaseDirectory, data = TempRoot("cancel-control");
+        string module = typeof(FakePlugin).Assembly.Location;
+        string pluginData = HostProtocol.GetPluginDataDirectory(data, "com.shortpad.tests.fake");
+        string pipe = "Shortpad-plugin-test-" + Guid.NewGuid().ToString("N");
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
+        foreach (string arg in new[] { module, pipe, root, data }) start.ArgumentList.Add(arg);
+        using var process = Process.Start(start)!;
+        try
+        {
+            using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await client.ConnectAsync(10000);
+            using var reader = new StreamReader(client, Encoding.UTF8, leaveOpen: true);
+            using var writer = new StreamWriter(client, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            async Task Send(string id, string type, object? payload = null) => await writer.WriteLineAsync(JsonSerializer.Serialize(
+                new HostEnvelope(id, MessageKind.Request, type, payload is null ? null : JsonSerializer.SerializeToElement(payload))));
+            async Task<(string Id, HostResult Result)> Read()
+            {
+                string line = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15)) ?? throw new IOException("closed");
+                var envelope = JsonSerializer.Deserialize<HostEnvelope>(line)!;
+                return (envelope.RequestId, envelope.Payload!.Value.Deserialize<HostResult>()!);
+            }
+            await Send("handshake", "handshake", new HandshakeRequest(HostProtocol.Version));
+            Assert.True((await Read()).Result.Ok);
+            await Send("action", "plugin-action", new PluginActionInvocation("cancel", null, null));
+            await WaitForMarkerAsync(pluginData, "cancel-started");
+            await Send("wrong", "cancel-operation", "different");
+            Assert.Equal(HostProtocol.ErrorCancelUnavailable, (await Read()).Result.ErrorCode);
+            await Send("settings-busy", "settings-save", new Dictionary<string,string> { ["count"] = "5" });
+            var busy = await Read();
+            Assert.Equal("settings-busy", busy.Id);
+            Assert.Equal(HostProtocol.ErrorBusy, busy.Result.ErrorCode);
+            Assert.False(File.Exists(Path.Combine(pluginData, "count.txt")));
+            await Send("cancel-ack", "cancel-operation", "action");
+            var first = await Read();
+            var second = await Read();
+            var responses = new[] { first, second }.ToDictionary(x => x.Id, x => x.Result);
+            Assert.True(responses["cancel-ack"].Ok);
+            Assert.False(responses["action"].Ok);
+            Assert.Equal(PluginActionCompletion.Cancelled, responses["action"].ActionOutcome?.Completion);
+            await Send("stale", "cancel-operation", "action");
+            Assert.Equal(HostProtocol.ErrorCancelUnavailable, (await Read()).Result.ErrorCode);
+
+            await Send("result-only", "plugin-action", new PluginActionInvocation("result-wait", null, null));
+            await WaitForMarkerAsync(pluginData, "result-wait-started");
+            await Send("not-cancellable", "cancel-operation", "result-only");
+            Assert.Equal(HostProtocol.ErrorCancelUnavailable, (await Read()).Result.ErrorCode);
+            File.WriteAllText(Path.Combine(pluginData, "result-wait-release"), "released");
+            Assert.Equal(PluginActionCompletion.Completed, (await Read()).Result.ActionOutcome?.Completion);
+            await Send("shutdown", "shutdown");
+            Assert.True((await Read()).Result.Ok);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+    }
+
+    [Fact]
+    public async Task ModuleLoaderPropagatesConfirmedCancelAndPreservesLateCompletion()
+    {
+        string exe = FindHostExecutable() ?? throw new InvalidOperationException("Missing test host.");
+        string root = AppContext.BaseDirectory, data = TempRoot("cancel-loader");
+        string module = typeof(FakePlugin).Assembly.Location;
+        var loader = new Shortpad.Plugins.ModuleLoader(root, data, Path.Combine(data, "disabled.json"), exe);
+        string pluginData = loader.GetPluginDataPath("com.shortpad.tests.fake");
+        try
+        {
+            // Legacy and structured result actions still use the same named-action endpoint.
+            Assert.True(await Task.Run(() => loader.TryLoadModule(module, new("test", null, null))));
+            Assert.True(await Task.Run(() => loader.TryLoadModule(module, new("result-ok", null, null))));
+            Assert.False(await Task.Run(() => loader.TryLoadModule(module, new("result-fail", null, null))));
+            using var cancel = new CancellationTokenSource();
+            PluginActionDefinition? started = null;
+            var action = Task.Run(() => loader.TryLoadModule(module, new("cancel", null, null), cancel.Token, d => started = d));
+            await WaitForMarkerAsync(pluginData, "cancel-started");
+            Assert.Equal(PluginActionExecutionKind.Cancellable, started?.ExecutionKind);
+            cancel.Cancel();
+            await Assert.ThrowsAsync<OperationCanceledException>(async () => { await action; });
+            Assert.Single(loader.GetAllCachedMetadata());
+
+            using var ignored = new CancellationTokenSource();
+            var late = Task.Run(() => loader.TryLoadModule(module, new("late", null, null), ignored.Token));
+            await WaitForMarkerAsync(pluginData, "late-started");
+            ignored.Cancel();
+            Assert.False(await late); // timeout unknown, not a confirmed cancellation
+            Assert.Single(loader.GetAllCachedMetadata());
+            Assert.False(await Task.Run(() => loader.TryLoadModule(module, new("late", null, null))));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => loader.SetPluginEnabled(module, false)));
+            File.WriteAllText(Path.Combine(pluginData, "late-release"), "released");
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            bool completed = false;
+            while (DateTime.UtcNow < deadline)
+            {
+                if (await Task.Run(() => loader.TryLoadModule(module, new("result-ok", null, null)))) { completed = true; break; }
+                await Task.Delay(250);
+            }
+            Assert.True(completed);
+            Assert.Single(File.ReadAllLines(Path.Combine(pluginData, "late-started")));
+        }
+        finally { await Task.Run(loader.UnloadAll); }
+    }
+
+    [Fact]
+    public void NamedPluginActionsRemainOutsideMcpVerifiedDefaultActivation()
+    {
+        Assert.Null(Shortpad.Services.Mcp.McpPluginVerification.Describe(new ButtonData
+        {
+            ActionType = ActionType.LoadPlugin, Location = typeof(FakePlugin).Assembly.Location,
+            Data1 = "cancel"
+        }));
     }
 }

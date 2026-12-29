@@ -65,4 +65,38 @@ public sealed class PluginActionDispatchTests
         })
             Assert.Throws<InvalidDataException>(() => PluginActionDispatcher.Validate([new("x", "A") { Parameter = p }]));
     }
+
+    private sealed class ResultFake : IPluginActions, IPluginActionExecution
+    {
+        internal PluginActionExecutionKind Kind = PluginActionExecutionKind.Result;
+        internal PluginActionOutcome Outcome = new(PluginActionCompletion.Completed);
+        internal bool SawCancelableToken;
+        public IReadOnlyList<PluginActionDefinition> GetActions() => [new("result", "Result") { ExecutionKind = Kind }];
+        public Task<bool> InvokeActionAsync(PluginActionInvocation invocation) => Task.FromResult(true);
+        public Task<PluginActionOutcome> ExecuteActionAsync(PluginActionInvocation invocation, CancellationToken cancellationToken)
+        { SawCancelableToken = cancellationToken.CanBeCanceled; return Task.FromResult(Outcome); }
+    }
+
+    [Fact]
+    public async Task StructuredActionValidationRejectsFalseCancellationAndUnboundedResult()
+    {
+        using var cts = new CancellationTokenSource();
+        var plugin = new ResultFake { Outcome = new(PluginActionCompletion.Cancelled) };
+        cts.Cancel();
+        bool declared = true;
+        var result = await PluginActionDispatcher.ExecuteAsync(plugin, new("result", null, null), cts.Token, b => declared = b);
+        Assert.False(declared);
+        Assert.False(plugin.SawCancelableToken);
+        Assert.Equal(PluginActionCompletion.Failed, result.Completion);
+
+        plugin.Kind = PluginActionExecutionKind.Cancellable;
+        result = await PluginActionDispatcher.ExecuteAsync(plugin, new("result", null, null), cts.Token, b => declared = b);
+        Assert.True(declared);
+        Assert.True(plugin.SawCancelableToken);
+        Assert.Equal(PluginActionCompletion.Cancelled, result.Completion);
+        plugin.Outcome = new(PluginActionCompletion.Completed, new string('x', 513));
+        Assert.Equal(PluginActionCompletion.Failed, (await PluginActionDispatcher.ExecuteAsync(plugin, new("result", null, null))).Completion);
+        plugin.Outcome = new((PluginActionCompletion)999);
+        Assert.Equal(PluginActionCompletion.Failed, (await PluginActionDispatcher.ExecuteAsync(plugin, new("result", null, null))).Completion);
+    }
 }

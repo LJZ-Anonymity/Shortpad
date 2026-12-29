@@ -8,6 +8,7 @@ namespace Shortpad.Windows.ToolWindows;
 public partial class SequenceProgressWindow : Window
 {
     private readonly CancellationTokenSource cancellation;
+    private bool pluginExecution;
 
     internal SequenceProgressWindow(string title, CancellationTokenSource cancellation)
     {
@@ -42,7 +43,24 @@ public partial class SequenceProgressWindow : Window
         }
     }
 
-    private void CancelClick(object sender, RoutedEventArgs e) => cancellation.Cancel();
+    internal void ConfigurePluginExecution(bool supportsCancel)
+    {
+        pluginExecution = true;
+        CurrentStep.Text = "正在执行插件动作…";
+        LastStep.Text = supportsCancel ? "取消需等待插件确认。" : "此动作不支持取消。";
+        CancelButton.Content = "请求取消";
+        CancelButton.Visibility = supportsCancel ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CancelClick(object sender, RoutedEventArgs e)
+    {
+        cancellation.Cancel();
+        if (pluginExecution)
+        {
+            CancelButton.IsEnabled = false;
+            LastStep.Text = "已请求取消，等待插件最终结果。";
+        }
+    }
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);

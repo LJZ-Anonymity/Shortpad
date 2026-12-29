@@ -392,6 +392,41 @@ internal static class Program
             }
         }
 
+        ActionControl? activeAction = null;
+        Task? activeActionTask = null;
+
+        async Task<HostResult> DispatchAsync(HostEnvelope request, ActionControl? control = null)
+        {
+            try
+            {
+                var innerTask = await app.Dispatcher.InvokeAsync(() =>
+                    ExecuteCommandAsync(ext, context, lifecycle, request, control)).Task.ConfigureAwait(false);
+                return await innerTask.ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                HostLog.Write($"[派发失败] Type={request.Type}: {ex}");
+                return new HostResult(false, request.Type == "plugin-action" ? "插件动作执行失败。" : ex.ToString(),
+                    HostProtocol.ErrorUnknownCommand);
+            }
+        }
+
+        async Task DispatchActionAsync(HostEnvelope request, ActionControl control)
+        {
+            HostResult result;
+            try { result = await DispatchAsync(request, control).ConfigureAwait(false); }
+            finally { await control.CompleteAsync().ConfigureAwait(false); }
+            outbox.Writer.TryWrite(MakeResponse(request.RequestId, result));
+        }
+
+        async Task SendCancelResponseAsync(HostEnvelope request, ActionControl control)
+        {
+            bool accepted = await control.RequestCancelAsync().ConfigureAwait(false);
+            outbox.Writer.TryWrite(MakeResponse(request.RequestId, accepted
+                ? new HostResult(true)
+                : new HostResult(false, "动作不可取消、已结束或已请求取消。", HostProtocol.ErrorCancelUnavailable)));
+        }
+
         try
         {
             while (server.IsConnected)
@@ -441,20 +476,43 @@ internal static class Program
 
                 HostLog.Write($"收到命令: Type={envelope.Type}, RequestId={envelope.RequestId}");
 
-                HostResult result;
-                try
+                // Only the control message can bypass an in-flight named action. All other
+                // business requests remain serialized, including settings, menus and shutdown.
+                if (activeAction is { IsCompleted: false } running)
                 {
-                    var innerTask = await app.Dispatcher
-                        .InvokeAsync(() => ExecuteCommandAsync(ext, context, lifecycle, envelope))
-                        .Task.ConfigureAwait(false);
-                    result = await innerTask.ConfigureAwait(false);
+                    if (envelope.RequestId == running.RequestId)
+                    {
+                        HostLog.Write("忽略重复的运行中 RequestId。");
+                        continue;
+                    }
+                    if (envelope.Type == "cancel-operation")
+                    {
+                        string? target = envelope.Payload is { ValueKind: JsonValueKind.String } payload ? payload.GetString() : null;
+                        if (target == running.RequestId)
+                            _ = SendCancelResponseAsync(envelope, running);
+                        else
+                            outbox.Writer.TryWrite(MakeResponse(envelope.RequestId,
+                                new HostResult(false, "取消目标不存在。", HostProtocol.ErrorCancelUnavailable)));
+                    }
+                    else
+                        outbox.Writer.TryWrite(MakeResponse(envelope.RequestId,
+                            new HostResult(false, "插件动作执行中。", HostProtocol.ErrorBusy)));
+                    continue;
                 }
-                catch (Exception ex)
+                if (envelope.Type == "cancel-operation")
                 {
-                    HostLog.Write($"[派发失败] Type={envelope.Type}: {ex}");
-                    result = new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
+                    outbox.Writer.TryWrite(MakeResponse(envelope.RequestId,
+                        new HostResult(false, "取消目标不存在。", HostProtocol.ErrorCancelUnavailable)));
+                    continue;
+                }
+                if (envelope.Type == "plugin-action")
+                {
+                    activeAction = new ActionControl(envelope.RequestId);
+                    activeActionTask = DispatchActionAsync(envelope, activeAction);
+                    continue;
                 }
 
+                var result = await DispatchAsync(envelope).ConfigureAwait(false);
                 outbox.Writer.TryWrite(MakeResponse(envelope.RequestId, result));
 
                 if (envelope.Type == "shutdown")
@@ -466,6 +524,9 @@ internal static class Program
         }
         finally
         {
+            // Pipe closure does not cancel a business action; avoid deactivation during writes.
+            if (activeActionTask is not null)
+                try { await activeActionTask.ConfigureAwait(false); } catch (Exception ex) { HostLog.Write(ex.Message); }
             try
             {
                 await app.Dispatcher.InvokeAsync(() => lifecycle.StopAsync())
@@ -505,8 +566,50 @@ internal static class Program
 
     // ── 命令执行 ──────────────────────────────────────────────────
 
+    private sealed class ActionControl(string requestId)
+    {
+        private readonly object gate = new();
+        private readonly CancellationTokenSource cancellation = new();
+        private readonly TaskCompletionSource<bool> capability = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool completing, completed, requested;
+        private Task? cancelCallbacks;
+        internal string RequestId { get; } = requestId;
+        internal bool IsCompleted { get { lock (gate) return completed; } }
+        internal CancellationToken Token => cancellation.Token;
+        internal void SetCancelable(bool supported) => capability.TrySetResult(supported);
+        internal async Task CompleteAsync()
+        {
+            Task? callbacks;
+            lock (gate)
+            {
+                completing = true;
+                capability.TrySetResult(false);
+                callbacks = cancelCallbacks;
+            }
+            try
+            {
+                if (callbacks is not null) await callbacks.ConfigureAwait(false);
+            }
+            catch (Exception ex) { HostLog.Write($"取消回调失败：{ex.GetType().Name}"); }
+            finally { cancellation.Dispose(); lock (gate) completed = true; }
+        }
+        internal async Task<bool> RequestCancelAsync()
+        {
+            if (!await capability.Task.ConfigureAwait(false)) return false;
+            lock (gate)
+            {
+                if (completing || completed || requested) return false;
+                requested = true;
+                // CancelAsync sets the token but runs arbitrary plugin callbacks asynchronously.
+                // An ACK is acknowledgement of the request, never confirmation of final outcome.
+                cancelCallbacks = cancellation.CancelAsync();
+                return true;
+            }
+        }
+    }
+
     private static async Task<HostResult> ExecuteCommandAsync(
-        IPluginModule ext, IPluginHostContext context, PluginLifecycle lifecycle, HostEnvelope envelope)
+        IPluginModule ext, IPluginHostContext context, PluginLifecycle lifecycle, HostEnvelope envelope, ActionControl? control = null)
     {
         try
         {
@@ -555,7 +658,7 @@ internal static class Program
                 case "plugin-action":
                     if (ext is IPluginActions && envelope.Payload is not null)
                         await lifecycle.EnsureInitializedAsync();
-                    return await InvokePluginActionAsync(ext, envelope.Payload);
+                    return await InvokePluginActionAsync(ext, envelope.Payload, control);
 
                 case "deactivate":
                     await lifecycle.StopAsync(force: true);
@@ -574,7 +677,7 @@ internal static class Program
         catch (Exception ex)
         {
             HostLog.Write($"[命令执行异常] Type={envelope.Type}: {ex}");
-            return new HostResult(false, ex.ToString(), HostProtocol.ErrorUnknownCommand);
+            return new HostResult(false, envelope.Type == "plugin-action" ? "插件动作执行失败。" : ex.ToString(), HostProtocol.ErrorUnknownCommand);
         }
     }
 
@@ -612,14 +715,17 @@ internal static class Program
         }
     }
 
-    private static async Task<HostResult> InvokePluginActionAsync(IPluginModule ext, JsonElement? payload)
+    private static async Task<HostResult> InvokePluginActionAsync(IPluginModule ext, JsonElement? payload, ActionControl? control)
     {
         if (ext is not IPluginActions actions || payload is null)
             return new(false, "插件不支持此动作。");
         var request = payload.Value.Deserialize<PluginActionInvocation>();
         if (request is null)
             return new(false, "插件动作参数无效。");
-        return await PluginActionDispatcher.InvokeAsync(actions, request) ? new(true) : new(false, "插件动作未完成。");
+        var outcome = await PluginActionDispatcher.ExecuteAsync(actions, request, control?.Token ?? default, control is null ? null : control.SetCancelable);
+        return new(outcome.Completion == PluginActionCompletion.Completed,
+            outcome.Completion == PluginActionCompletion.Failed ? outcome.Message ?? "插件动作未完成。" : null)
+        { ActionOutcome = outcome };
     }
 
     private static HostResult GetMenuItems(IPluginModule ext)
@@ -691,7 +797,7 @@ internal static class Program
                 Icon: ext.IconData,
                 MinHostApiVersion: ext.MinHostApiVersion)
             {
-                Actions = ext is IPluginActions actions ? PluginActionDispatcher.Validate(actions.GetActions()) : null,
+                Actions = ext is IPluginActions actions ? PluginActionDispatcher.ValidateForPlugin(actions) : null,
                 HasSettings = ext is IPluginSettings
             };
 

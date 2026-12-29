@@ -71,7 +71,8 @@ namespace Shortpad.Plugins
         public void LoadModule(string modulePath)
             => TryLoadModule(modulePath);
 
-        internal bool TryLoadModule(string modulePath, PluginActionInvocation? invocation = null)
+        internal bool TryLoadModule(string modulePath, PluginActionInvocation? invocation = null,
+            CancellationToken cancellationToken = default, Action<PluginActionDefinition>? started = null)
         {
             if (_isShuttingDown) return false;
 
@@ -84,8 +85,9 @@ namespace Shortpad.Plugins
             try
             {
                 if (_isShuttingDown) return false;
-                return LoadModuleCore(modulePath, invocation);
+                return LoadModuleCore(modulePath, invocation, cancellationToken, started);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception ex)
             {
                 _toast.Show($"加载或激活模块时出错：{Brief(ex.Message, "未知错误")}", ToastType.Error);
@@ -104,7 +106,7 @@ namespace Shortpad.Plugins
             try
             {
                 string path = NormalizeHostKey(modulePath);
-                if (_isShuttingDown || HasInteractiveConflict(path, id) || !IsPathUnderRoot(path, GetDefaultPluginRoot()) ||
+                if (_isShuttingDown || (HasInteractiveConflict(path, id) || HasUnknownExecutionConflict(path, id)) || !IsPathUnderRoot(path, GetDefaultPluginRoot()) ||
                     !Availability.IsEnabled(path) || !authorized()) return false;
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 string actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
@@ -147,6 +149,11 @@ namespace Shortpad.Plugins
                     if (_interactiveHosts.Values.Any(l => string.Equals(l.Handle.ModulePath, NormalizeHostKey(moduleName), StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(Path.GetFileNameWithoutExtension(l.Handle.ModulePath), moduleName, StringComparison.OrdinalIgnoreCase)))
                         throw new InvalidOperationException("请先关闭插件设置或菜单。");
+                lock (_hostsLock)
+                    if (_hosts.Values.Any(h => (h.HasTimedOutCommand || h.ActionResultUnknown) && !IsProcessExited(h.Process) &&
+                        (string.Equals(h.ModulePath, NormalizeHostKey(moduleName), StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(Path.GetFileNameWithoutExtension(h.ModulePath), moduleName, StringComparison.OrdinalIgnoreCase))))
+                        throw new InvalidOperationException("请等待上次插件操作结果确认。");
                 PluginHostHandle? handle = RemoveHost(moduleName);
                 if (handle is not null)
                 {
@@ -224,8 +231,8 @@ namespace Shortpad.Plugins
                 {
                     if (HasInteractiveConflict(full, null) ||
                         _hosts.Values.Where(h => string.Equals(h.ModulePath, full, StringComparison.OrdinalIgnoreCase))
-                            .Any(h => HasInteractiveConflict(full, h.Metadata?.Id)))
-                        throw new InvalidOperationException("请先关闭插件设置或菜单，等待上次操作完成。");
+                            .Any(h => HasInteractiveConflict(full, h.Metadata?.Id) || h.HasTimedOutCommand || h.ActionResultUnknown))
+                        throw new InvalidOperationException("请先关闭插件设置或菜单，并等待上次操作结果确认。");
                 }
                 operation(full);
             }
@@ -294,6 +301,14 @@ namespace Shortpad.Plugins
                     id is not null && string.Equals(l.Handle.Metadata?.Id, id, StringComparison.OrdinalIgnoreCase));
         }
 
+        private bool HasUnknownExecutionConflict(string path, string? id)
+        {
+            lock (_hostsLock)
+                return _hosts.Values.Any(h => (h.HasTimedOutCommand || h.ActionResultUnknown) && !IsProcessExited(h.Process) &&
+                    (string.Equals(h.ModulePath, path, StringComparison.OrdinalIgnoreCase) ||
+                        id is not null && string.Equals(h.Metadata?.Id, id, StringComparison.OrdinalIgnoreCase)));
+        }
+
         private sealed class InteractivePluginLease
         {
             internal ModuleLoader Loader { get; }
@@ -311,7 +326,7 @@ namespace Shortpad.Plugins
                 string root = loader.GetDefaultPluginRoot();
                 if (loader._isShuttingDown || !IsPathUnderRoot(full, root) || !loader.Availability.IsEnabled(full))
                     throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
-                if (loader.HasInteractiveConflict(full, null))
+                if (loader.HasInteractiveConflict(full, null) || loader.HasUnknownExecutionConflict(full, null))
                     throw new InvalidOperationException("此插件已有设置或菜单操作，请先关闭或等待上次操作完成。");
 
                 KeyValuePair<string, PluginHostHandle>[] existing;
@@ -623,10 +638,10 @@ namespace Shortpad.Plugins
         /// 调用方需已持有 _lifecycleGate。
         /// 复用校验：进程存活、连接正常、模块文件时间戳一致，三者全满足才复用。
         /// </summary>
-        private bool LoadModuleCore(string modulePath, PluginActionInvocation? invocation)
+        private bool LoadModuleCore(string modulePath, PluginActionInvocation? invocation, CancellationToken cancellationToken, Action<PluginActionDefinition>? started)
         {
             string moduleKey = NormalizeHostKey(modulePath);
-            if (HasInteractiveConflict(moduleKey, GetHost(moduleKey)?.Metadata?.Id)) return false;
+            if (HasInteractiveConflict(moduleKey, GetHost(moduleKey)?.Metadata?.Id) || HasUnknownExecutionConflict(moduleKey, GetHost(moduleKey)?.Metadata?.Id)) return false;
             string pluginRoot = GetDefaultPluginRoot();
             if (!IsPathUnderRoot(moduleKey, pluginRoot))
             {
@@ -642,6 +657,8 @@ namespace Shortpad.Plugins
             PluginHostHandle? existing = GetHost(moduleKey);
             if (existing is not null)
             {
+                if (existing.ActionResultUnknown && !IsProcessExited(existing.Process))
+                    throw new InvalidOperationException("上次插件动作结果未知，请等待宿主退出。");
                 bool alive = IsHandleAlive(existing);
                 bool unchanged = alive && IsModuleUnchanged(existing);
 
@@ -649,10 +666,10 @@ namespace Shortpad.Plugins
                 {
                     try
                     {
-                        ActivateHandle(existing, invocation);
+                        ActivateHandle(existing, invocation, cancellationToken, started);
                         return true;
                     }
-                    catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+                    catch (Exception ex) when (invocation is null && (ex is IOException or ObjectDisposedException))
                     {
                         // 连接已不可用：丢弃旧句柄，下面重建
                     }
@@ -661,7 +678,7 @@ namespace Shortpad.Plugins
                 DiscardHost(moduleKey, existing);
             }
 
-            StartNewHost(moduleKey, moduleKey, invocation: invocation);
+            StartNewHost(moduleKey, moduleKey, invocation: invocation, cancellationToken: cancellationToken, started: started);
             return true;
         }
 
@@ -671,7 +688,8 @@ namespace Shortpad.Plugins
         /// 任何一步失败都会清理进程和管道，并撤销登记。
         /// </summary>
         private void StartNewHost(string moduleKey, string modulePath, string? hash = null, string? id = null, Func<bool>? authorized = null,
-            PluginActionInvocation? invocation = null)
+            PluginActionInvocation? invocation = null, CancellationToken cancellationToken = default,
+            Action<PluginActionDefinition>? started = null)
         {
             string hostPath = ResolveHostExecutable();
             string pipeName = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
@@ -693,7 +711,7 @@ namespace Shortpad.Plugins
                 if (id is not null && !string.Equals(metadata.Id, id, StringComparison.Ordinal))
                     throw new UnauthorizedAccessException("插件身份不匹配。");
 
-                if (HasInteractiveConflict(modulePath, metadata.Id))
+                if (HasInteractiveConflict(modulePath, metadata.Id) || HasUnknownExecutionConflict(modulePath, metadata.Id))
                     throw new InvalidOperationException("同一插件正在进行设置或菜单操作，请关闭后重试。");
                 if (!TryRegisterHost(moduleKey, handle))
                 {
@@ -702,9 +720,25 @@ namespace Shortpad.Plugins
                 registered = true;
 
                 if (authorized is not null && !authorized()) throw new UnauthorizedAccessException("插件授权已撤回。");
-                ActivateHandle(handle, invocation);
+                ActivateHandle(handle, invocation, cancellationToken, started);
                 handle.Ready = true;
                 NotifyPluginStateChanged();
+            }
+            catch (OperationCanceledException) when (registered && handle is not null && cancellationToken.IsCancellationRequested)
+            {
+                handle.Ready = true;
+                NotifyPluginStateChanged();
+                throw;
+            }
+            catch (Exception ex) when (registered && handle is not null && invocation is not null &&
+                (ex is IOException or ObjectDisposedException))
+            {
+                // A transport failure is not proof that a named action never ran; retain the
+                // process and prohibit automatic retries or forceful cleanup until it exits.
+                handle.ActionResultUnknown = true;
+                handle.Ready = true;
+                NotifyPluginStateChanged();
+                throw;
             }
             catch (TimeoutException) when (registered && handle is not null && handle.HasTimedOutCommand)
             {
@@ -829,14 +863,52 @@ namespace Shortpad.Plugins
         /// <summary>
         /// 向宿主发送 activate 并等待响应；失败抛异常，交由调用方决定是否重建。
         /// </summary>
-        private void ActivateHandle(PluginHostHandle handle, PluginActionInvocation? invocation = null)
+        private void ActivateHandle(PluginHostHandle handle, PluginActionInvocation? invocation = null,
+            CancellationToken cancellationToken = default, Action<PluginActionDefinition>? started = null)
         {
-            var activateResult = SendCommand(handle, invocation is null ? new HostCommand("activate") :
-                new HostCommand("plugin-action", JsonSerializer.SerializeToElement(invocation)));
-            if (!activateResult.Ok)
+            cancellationToken.ThrowIfCancellationRequested();
+            var definition = invocation is null ? null : handle.Metadata?.Actions?.SingleOrDefault(a => a.Id == invocation.ActionId);
+            bool rich = definition is not null && definition.ExecutionKind != PluginActionExecutionKind.Legacy;
+            if (rich) started?.Invoke(definition!);
+            HostResult result;
+            try
             {
-                throw new InvalidOperationException(Brief(activateResult.Error, "激活失败"));
+                result = SendCommand(handle, invocation is null ? new HostCommand("activate") :
+                    new HostCommand("plugin-action", JsonSerializer.SerializeToElement(invocation)),
+                    cancelToken: definition?.ExecutionKind == PluginActionExecutionKind.Cancellable ? cancellationToken : default,
+                    lateResult: rich ? ShowLateActionResult : null);
             }
+            catch (Exception ex) when (invocation is not null && (ex is IOException or ObjectDisposedException))
+            {
+                handle.ActionResultUnknown = true;
+                throw;
+            }
+
+            if (rich && result.ActionOutcome is { } outcome)
+            {
+                if (outcome.Completion == PluginActionCompletion.Cancelled && cancellationToken.IsCancellationRequested)
+                {
+                    _toast.Show(Brief(outcome.Message, "插件已确认取消。"), ToastType.Common);
+                    throw new OperationCanceledException(cancellationToken);
+                }
+                if (result.Ok && outcome.Completion == PluginActionCompletion.Completed)
+                {
+                    _toast.Show(Brief(outcome.Message, "插件动作已完成。"), ToastType.Success);
+                    return;
+                }
+            }
+            if (!result.Ok)
+                throw new InvalidOperationException(Brief(result.Error, invocation is null ? "激活失败" : "插件动作未完成。"));
+        }
+
+        private void ShowLateActionResult(HostResult result)
+        {
+            var outcome = result.ActionOutcome;
+            if (outcome?.Completion == PluginActionCompletion.Completed && result.Ok)
+                _toast.Show("迟到结果： " + Brief(outcome.Message, "插件动作已完成。"), ToastType.Success);
+            else if (outcome?.Completion == PluginActionCompletion.Cancelled)
+                _toast.Show("迟到结果： " + Brief(outcome.Message, "插件已确认取消。"), ToastType.Common);
+            else _toast.Show("迟到结果： " + Brief(result.Error ?? outcome?.Message, "插件动作未完成。"), ToastType.Warning);
         }
 
         /// <summary>
@@ -1419,7 +1491,8 @@ namespace Shortpad.Plugins
         private static HostResult SendCommand(
             PluginHostHandle handle,
             HostCommand command,
-            int timeoutMs = CommandTimeoutMs)
+            int timeoutMs = CommandTimeoutMs, CancellationToken cancelToken = default,
+            Action<HostResult>? lateResult = null)
         {
             if (handle.HasTimedOutCommand)
                 throw new TimeoutException("上一次插件操作仍未返回，请先确认执行结果。");
@@ -1436,6 +1509,7 @@ namespace Shortpad.Plugins
             if (!handle.TryRegisterPending(requestId, tcs))
                 throw new IOException("插件宿主连接已断开");
 
+            CancellationTokenRegistration cancellation = default;
             bool timedOut = false;
             try
             {
@@ -1456,11 +1530,16 @@ namespace Shortpad.Plugins
                     handle.Writer.WriteLine(line);
                 }
 
+                if (cancelToken.CanBeCanceled)
+                    cancellation = cancelToken.Register(() => _ = Task.Run(() => SendCancellation(handle, requestId)));
+
                 if (!tcs.Task.Wait(timeoutMs))
                 {
                     // 保留等待项直到宿主回复，期间拒绝重复提交。
                     timedOut = true;
-                    handle.TrackTimedOutCommand(tcs.Task);
+                    handle.TrackTimedOutCommand(tcs.Task, command.Action == "plugin-action");
+                    if (lateResult is not null) _ = tcs.Task.ContinueWith(t => lateResult(t.Result),
+                        TaskContinuationOptions.OnlyOnRanToCompletion);
                     throw new TimeoutException("插件宿主响应超时，操作可能仍在执行，请先确认结果再重试。");
                 }
 
@@ -1473,8 +1552,40 @@ namespace Shortpad.Plugins
             }
             finally
             {
+                cancellation.Dispose();
                 if (!timedOut) handle.RemovePending(requestId);
             }
+        }
+
+        // Separate control request, correlated to the pending named action. An ACK is not an outcome.
+        private static void SendCancellation(PluginHostHandle handle, string target)
+        {
+            string id = Guid.NewGuid().ToString("N");
+            var tcs = new TaskCompletionSource<HostResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!handle.HasPending(target) || !handle.TryRegisterPending(id, tcs)) return;
+            try
+            {
+                lock (handle.WriteLock)
+                {
+                    if (!handle.HasPending(target) || handle.ConnectionLost) return;
+                    handle.Writer.WriteLine(JsonSerializer.Serialize(new HostEnvelope(id, MessageKind.Request,
+                        "cancel-operation", JsonSerializer.SerializeToElement(target))));
+                }
+                if (tcs.Task.Wait(2000))
+                {
+                    var response = tcs.Task.GetAwaiter().GetResult();
+                    if (handle.HasPending(target))
+                        handle.Toast.Show(response.Ok ? "已请求取消，等待插件确认。" : "插件未接受取消请求。", ToastType.Common);
+                }
+                else if (handle.HasPending(target))
+                    handle.Toast.Show("取消请求尚未确认，请等待插件最终结果。", ToastType.Warning);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ModuleLoader] 取消请求传输失败：{ex.GetType().Name}");
+                if (handle.HasPending(target)) handle.Toast.Show("取消请求结果未知。", ToastType.Warning);
+            }
+            finally { handle.RemovePending(id); }
         }
 
         private string ResolveHostExecutable()
@@ -1565,12 +1676,14 @@ namespace Shortpad.Plugins
             private int _disposed;
             private int _timedOutCommands;
 
+            public volatile bool ActionResultUnknown;
+            public bool HasPending(string id) => _pending.ContainsKey(id);
             public bool HasTimedOutCommand => Volatile.Read(ref _timedOutCommands) != 0;
 
-            public void TrackTimedOutCommand(Task completion)
+            public void TrackTimedOutCommand(Task completion, bool protectUnknown = false)
             {
                 Interlocked.Increment(ref _timedOutCommands);
-                _ = completion.ContinueWith(_ => Interlocked.Decrement(ref _timedOutCommands),
+                _ = completion.ContinueWith(t => { if (protectUnknown && !t.IsCompletedSuccessfully) ActionResultUnknown = true; Interlocked.Decrement(ref _timedOutCommands); },
                     CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
 

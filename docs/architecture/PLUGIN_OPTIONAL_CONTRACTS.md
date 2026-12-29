@@ -31,3 +31,7 @@
 ## 命名动作的可选类型参数（宿主 API 8）
 
 旧的三参数 `PluginActionDefinition` 构造函数和字符串 `Argument` 保持兼容。可以通过对象初始化器设置 `Parameter`，声明 Text、Boolean、Integer 或 Choice、是否必填及可选编辑器默认值；整数可声明上下界，Choice 必须给出有限的唯一候选。布尔值用小写 true/false，整数按不依赖区域设置的十进制解析，Choice 区分大小写。空值仅允许非必填参数。默认值仅用于编辑器新选择动作时填充，不会悄悄替换已保存或直接调用的参数。宿主在真正执行前再次验证，不依赖编辑界面的校验。
+
+## 可选动作执行反馈与取消（API 9）
+
+实现 IPluginActionExecution，并为具体动作声明 ExecutionKind=Result（结构化反馈）或 Cancellable（协作式取消）；不声明则保持旧布尔接口。详见 [执行生命周期](PLUGIN_EXECUTION_LIFECYCLE.md)，包括 RequestId、ACK、超时未知和旧协议边界。

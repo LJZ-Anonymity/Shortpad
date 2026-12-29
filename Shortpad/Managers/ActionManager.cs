@@ -320,7 +320,37 @@ namespace Shortpad.Managers
                 invocation = new(data.Data1, data.Data2, target is null ? null :
                     new PluginWindowTarget(target.Handle, target.ProcessId, target.ProcessStartUtcTicks));
             }
-            return await Task.Run(() => _moduleLoader.TryLoadModule(dllPath, invocation), token);
+            if (invocation is null) return await Task.Run(() => _moduleLoader.TryLoadModule(dllPath), token);
+
+            // Combination steps already have a cancellation source; standalone opt-in plugin
+            // actions display the existing non-activating progress window with their own token.
+            using var source = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var dispatcher = !token.CanBeCanceled ? Application.Current?.Dispatcher : null;
+            SequenceProgressWindow? progress = null;
+            int finished = 0;
+            void Started(PluginActionDefinition definition)
+            {
+                if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+                dispatcher.BeginInvoke(() =>
+                {
+                    if (Volatile.Read(ref finished) != 0) return;
+                    progress = new SequenceProgressWindow(data.Title ?? definition.Name, source);
+                    progress.ConfigurePluginExecution(definition.ExecutionKind == PluginActionExecutionKind.Cancellable);
+                    progress.Show();
+                });
+            }
+            try
+            {
+                return await Task.Run(() => _moduleLoader.TryLoadModule(dllPath, invocation, source.Token, Started), token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested && source.IsCancellationRequested)
+            { return false; } // standalone confirmed cancellation; ModuleLoader reported the outcome
+            finally
+            {
+                Interlocked.Exchange(ref finished, 1);
+                if (dispatcher is not null && !dispatcher.HasShutdownStarted)
+                    await dispatcher.InvokeAsync(() => { if (progress?.IsLoaded == true) progress.Close(); });
+            }
         }
 
         private void OpenActionPage(ButtonData data)

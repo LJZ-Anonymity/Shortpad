@@ -5,7 +5,7 @@ namespace Shortpad.Contracts.Constants
     public static partial class HostProtocol
     {
         // 协议版本：插件契约及宿主命名迁移 → 5
-        public const int Version = 8;
+        public const int Version = 9;
 
         public const string PipePrefix = "Shortpad-plugin-";
         public const string HostExecutableName = "Shortpad.PluginHost.exe";
@@ -18,6 +18,8 @@ namespace Shortpad.Contracts.Constants
         public const string ErrorConnectionLost = "ERR_CONNECTION_LOST";
         public const string ErrorHandshakeFailed = "ERR_HANDSHAKE_FAILED";
         public const string ErrorDeserialize = "ERR_DESERIALIZE";
+        public const string ErrorBusy = "ERR_BUSY";
+        public const string ErrorCancelUnavailable = "ERR_CANCEL_UNAVAILABLE";
 
         // 契约升级新增
         public const string ErrorInvalidPluginId = "ERR_INVALID_PLUGIN_ID";

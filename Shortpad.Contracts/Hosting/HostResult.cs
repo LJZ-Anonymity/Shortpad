@@ -17,5 +17,7 @@ namespace Shortpad.Contracts.Hosting
         public IReadOnlyList<PluginMenuItem>? MenuItems { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public PluginSettingsPage? Settings { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PluginActionOutcome? ActionOutcome { get; init; }
     }
 }
