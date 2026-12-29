@@ -162,7 +162,7 @@
                         <StackPanel x:Name="stackPanel">
                             <Button x:Name="RunasCommandButton" Style="{StaticResource SearchButtonStyle}" Click="RunasCommandButton_Click" Visibility="Collapsed">
                                 <Grid>
-                                    <ui:IconImage x:Name="RunCommandIcon" Source="{x:Static icons:LucideIcons.FilePlay}" Color="{DynamicResource ImageBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Height="38" Width="36" Margin="10,0,0,0"/>
+                                    <ui:IconImage x:Name="RunCommandIcon" Source="{x:Static icons:LucideIcons.SquareTerminal}" Color="{DynamicResource ImageBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Height="38" Width="36" Margin="10,0,0,0"/>
                                     <TextBlock Text="作为命令运行" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="51,8,0,0"/>
                                     <TextBlock Text="运行命令" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="51,0,0,9" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock Text="{Binding Text, ElementName=SearchBox, Mode=OneWay}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="96,0,0,9" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
