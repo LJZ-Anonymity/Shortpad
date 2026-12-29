@@ -22,7 +22,8 @@ namespace Shortpad.Database.Core
         public static string GetConnectionString(string databaseFolder, string databaseFileName)
         {
             string dbPath = Path.Combine(databaseFolder, databaseFileName);
-            return $"Data Source={dbPath};Pooling=true;Max Pool Size=100;Journal Mode=Wal;";
+            return new SQLiteConnectionStringBuilder("Pooling=true;Max Pool Size=100;Journal Mode=Wal;")
+                { DataSource = dbPath }.ConnectionString;
         }
 
         /// <summary>
@@ -44,8 +45,8 @@ namespace Shortpad.Database.Core
         {
             var connection = new SQLiteConnection(GetConnectionString(databaseFolder, databaseFileName));
             connection.BusyTimeout = 30000; // 设置超时时间为 30 秒
-            connection.Open();
-            return connection;
+            try { connection.Open(); return connection; }
+            catch { connection.Dispose(); throw; }
         }
     }
 } 

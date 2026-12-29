@@ -174,6 +174,14 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void ConnectionString_PreservesSemicolonInPath()
+    {
+        string folder = Path.Combine(_folder, "semi;colon");
+        var connection = new SQLiteConnectionStringBuilder(Shortpad.Database.Core.DatabaseHelper.GetConnectionString(folder, "Setting.db"));
+        Assert.Equal(Path.Combine(folder, "Setting.db"), connection.DataSource);
+    }
+
+    [Fact]
     public void Ledger_ReportsCorruptDatabaseInsteadOfSkippingIt()
     {
         CreateVersioned("Setting.db", 4);
