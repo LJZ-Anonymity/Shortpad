@@ -45,15 +45,17 @@ namespace Shortpad.Database.Upgrade
         {
             var (lowest, highest) = DetectSchemaVersions();
 
-            // 任一库已达最新，说明迁移实际执行过（可能只是其余库的记录没写成功），
-            // 此时只补齐版本记录，绝不重复执行迁移步骤。
-            if (highest >= _latestSchemaVersion)
+            if (highest > _latestSchemaVersion)
+            {
+                AppLog.Error("数据库版本高于当前程序支持的版本");
+                return false;
+            }
+
+            if (lowest >= _latestSchemaVersion)
             {
                 AlignSchemaVersionRecords(_latestSchemaVersion);
                 return true;
             }
-
-            if (lowest >= _latestSchemaVersion) return true;
 
             int currentSchemaVersion = lowest;
             DatabaseSnapshot? snapshot = null;
@@ -77,7 +79,8 @@ namespace Shortpad.Database.Upgrade
                     using (var transaction = conn.BeginTransaction())
                     {
                         step.Upgrade(conn, this);
-                        SchemaVersionStore.Write(conn, step.ToSchemaVersion);
+                        if ((SchemaVersionStore.Read(conn) ?? 1) < step.ToSchemaVersion)
+                            SchemaVersionStore.Write(conn, step.ToSchemaVersion);
                         transaction.Commit();
                     }
 
@@ -124,8 +127,7 @@ namespace Shortpad.Database.Upgrade
         /// </summary>
         private (int Lowest, int Highest) DetectSchemaVersions()
         {
-            // 首次安装：库是本次启动才创建的，直接标记为最新，不执行历史迁移。
-            if (SettingDatabase.WasCreatedThisRun) return (_latestSchemaVersion, _latestSchemaVersion);
+            _ = SettingDatabase.WasCreatedThisRun;
 
             var found = SchemaVersionLedger.ReadVersions();
             if (found.Count == 0) return (1, 1);

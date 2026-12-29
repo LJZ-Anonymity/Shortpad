@@ -64,7 +64,7 @@ namespace Shortpad.Database.Upgrade
 
                 try
                 {
-                    if (SchemaVersionStore.Read(connection) == version) continue;
+                    if (SchemaVersionStore.Read(connection) is int current && current >= version) continue;
                     SchemaVersionStore.Write(connection, version);
                 }
                 catch (SQLiteException)

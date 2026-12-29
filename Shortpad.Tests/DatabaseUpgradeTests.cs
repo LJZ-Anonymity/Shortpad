@@ -122,6 +122,17 @@ public sealed class DatabaseUpgradeTests : IDisposable
         Assert.Equal(new[] { 2 }, SchemaVersionLedger.ReadVersions(_folder));
     }
 
+    [Fact]
+    public void Ledger_DoesNotDowngradeNewerDatabase()
+    {
+        CreateVersioned("Setting.db", 4);
+        CreateVersioned("Button.db", 2);
+
+        SchemaVersionLedger.AlignRecords(_folder, 3);
+
+        Assert.Equal(new[] { 4, 3 }, SchemaVersionLedger.ReadVersions(_folder));
+    }
+
     private string CreateDatabase(string fileName, string row)
     {
         string path = Path.Combine(_folder, fileName);
