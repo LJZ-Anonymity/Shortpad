@@ -1,6 +1,7 @@
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
+using Shortpad.Helpers.Common;
 using Shortpad.Models;
 using System;
 
@@ -69,7 +70,11 @@ namespace Shortpad.Helpers.Business
             }
 
             Db2.UpdateAction(buttonData, tableName);
-            if (notify) AppStateManager.NotifyActionPageChanged(tableName);
+            if (notify)
+            {
+                try { AppStateManager.NotifyActionPageChanged(tableName); }
+                catch (Exception ex) { AppLog.Warn("动作已保存，刷新通知失败：" + ex.GetType().Name); }
+            }
             return buttonData;
         }
     }

@@ -1,5 +1,6 @@
 ﻿using Shortpad.Contracts.Models;
 using Shortpad.Helpers.Platform;
+using Shortpad.Helpers.Common;
 using Shortpad.Database.Core;
 using System.Windows.Input;
 using System.Data.SQLite;
@@ -157,8 +158,14 @@ namespace Shortpad.Database.Core
             transaction.Commit();
             Services.Search.WindowsSearchService.InvalidateActions();
 
-            ActionPageDatabase db3 = new();
-            db3.UpdateActionPageLastEditTime(tableName, buttonData.ButtonID / 100);
+            try
+            {
+                new ActionPageDatabase().UpdateActionPageLastEditTime(tableName, buttonData.ButtonID / 100);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("更新动作页编辑时间失败：" + ex.GetType().Name);
+            }
         }
 
         internal bool TryInsertActionIntoEmptySlot(ButtonData data, string table)
