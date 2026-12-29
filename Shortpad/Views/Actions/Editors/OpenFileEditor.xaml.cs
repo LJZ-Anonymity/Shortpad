@@ -73,14 +73,19 @@ namespace Shortpad.Views.Actions.Editors
         private void ChooseApplications(object sender, RoutedEventArgs e)
         {
             findAppsWindow = new() { Owner = _addWindow }; // 创建 FindAppsWindow 实例，并设置所有者为当前窗口
-            findAppsWindow.ApplicationSelected += OnApplicationSelected; // 订阅 ApplicationSelected 事件
-            findAppsWindow.ShowDialog(); // 显示为模式对话框
+            var window = findAppsWindow;
+            window.ApplicationSelected += OnApplicationSelected;
+            try { window.ShowDialog(); }
+            finally
+            {
+                window.ApplicationSelected -= OnApplicationSelected;
+                findAppsWindow = null;
+            }
         }
 
         // 处理选中的应用
         private void OnApplicationSelected(object sender, FindAppsWindow.ApplicationSelectedEventArgs e)
         {
-            findAppsWindow.ApplicationSelected -= OnApplicationSelected; // 取消事件订阅
             AppInfo selectedApp = e.SelectedApp; // 获取选中的应用信息
             if (selectedApp != null)
             {
@@ -113,7 +118,6 @@ namespace Shortpad.Views.Actions.Editors
             };
             if (openFileDialog.ShowDialog() == true) // 检查用户是否点击了"确定"
             {
-                findAppsWindow?.Close(); // 关闭 FindAppsWindow
                 string fileName = Path.GetFileNameWithoutExtension(openFileDialog.FileName); // 获取文件名
                 UpdateUIWithFileInfo(openFileDialog.FileName, fileName); // 更新UI
             }
@@ -162,7 +166,13 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private void CopyLocation(object sender, RoutedEventArgs e)
         {
-            string clipboardText = System.Windows.Clipboard.GetText(); // 获取剪贴板文本
+            string clipboardText;
+            try { clipboardText = System.Windows.Clipboard.GetText(); }
+            catch (ExternalException)
+            {
+                new ToastManager().Show("无法读取剪贴板，请稍后重试。", ToastType.Warning);
+                return;
+            }
             string processedLocation = ButtonManager.ProcessLocation(clipboardText); // 处理地址
             ProcessLocationFromClipboard(processedLocation); // 处理剪贴板中的地址
             TargetInput.IsMenuOpen = false; // 关闭弹出菜单
