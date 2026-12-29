@@ -24,6 +24,27 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void ConsistentCopy_SupportsSemicolonsInPaths()
+    {
+        string source = Path.Combine(_folder, "source;data.db");
+        string target = Path.Combine(_folder, "copy;data.db");
+        var options = new SQLiteConnectionStringBuilder { DataSource = source, Pooling = false };
+        using (var connection = new SQLiteConnection(options.ConnectionString))
+        {
+            connection.Open();
+            Execute(connection, "CREATE TABLE Items(Id INTEGER PRIMARY KEY, Name TEXT);");
+            Execute(connection, "INSERT INTO Items(Name) VALUES ('keep-me');");
+        }
+
+        DatabaseSnapshot.CreateConsistentCopy(source, target);
+        options.DataSource = target;
+        using var copy = new SQLiteConnection(options.ConnectionString);
+        copy.Open();
+        using var count = new SQLiteCommand("SELECT COUNT(*) FROM Items", copy);
+        Assert.Equal(1L, count.ExecuteScalar());
+    }
+
+    [Fact]
     public void Snapshot_IncludesDataStillInWal()
     {
         // 显式启用 WAL 并保留连接，让最后一条写入停留在 -wal 文件里

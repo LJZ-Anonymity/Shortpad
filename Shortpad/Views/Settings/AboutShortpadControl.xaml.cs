@@ -174,11 +174,15 @@ namespace Shortpad.Views.Settings
                 string folderPath = folderDialog.SelectedPath;
                 string sourceFolderPath = AppPathHelper.AppDataRoot;
                 string backupFolderPath = Path.Combine(folderPath, "ShortpadData");
-                if (!Directory.Exists(backupFolderPath)) Directory.CreateDirectory(backupFolderPath);
-                CopyFolder(sourceFolderPath, backupFolderPath);
                 var toast = new ToastManager();
-                toast.Show("操作完成！", ToastType.Success);
-                OpenFolder(folderPath);
+                try
+                {
+                    EnsureSeparateFolders(sourceFolderPath, backupFolderPath);
+                    CopyFolder(sourceFolderPath, backupFolderPath);
+                    toast.Show("操作完成！", ToastType.Success);
+                    OpenFolder(folderPath);
+                }
+                catch (Exception ex) { toast.Show("备份失败：" + ex.Message, ToastType.Error); }
             }
         }
 
@@ -282,30 +286,47 @@ namespace Shortpad.Views.Settings
         /// <param name="targetFolder"> 目标文件夹路径 </param>
         private void CopyFolder(string sourceFolder, string targetFolder)
         {
-            try
+            Directory.CreateDirectory(targetFolder);
+            if ((File.GetAttributes(targetFolder) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("不支持复制到链接目录。");
+            foreach (string file in Directory.GetFiles(sourceFolder))
             {
-                Directory.CreateDirectory(targetFolder); // 创建目标文件夹
-                string[] files = Directory.GetFiles(sourceFolder); // 获取源文件夹中的所有文件
-                foreach (string file in files) // 遍历并复制每个文件
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("不支持复制链接文件。");
+                string name = Path.GetFileName(file);
+                if ((name.EndsWith(".db-wal", StringComparison.OrdinalIgnoreCase) ||
+                     name.EndsWith(".db-shm", StringComparison.OrdinalIgnoreCase) ||
+                     name.EndsWith(".db-journal", StringComparison.OrdinalIgnoreCase)) &&
+                    File.Exists(file[..file.LastIndexOf('-')])) continue;
+                string destination = Path.Combine(targetFolder, name);
+                if (File.Exists(destination) && (File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("不支持覆盖链接文件。");
+                if (name.EndsWith(".db", StringComparison.OrdinalIgnoreCase))
                 {
-                    string name = Path.GetFileName(file); // 获取文件名
-                    string dest = Path.Combine(targetFolder, name); // 构造目标文件路径
-                    File.Copy(file, dest, true); // 复制文件并覆盖已存在的文件
+                    if (File.Exists(destination + "-wal") || File.Exists(destination + "-shm") || File.Exists(destination + "-journal"))
+                        throw new IOException("目标数据库正在使用，请选择其他目录。");
+                    string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        Database.Upgrade.DatabaseSnapshot.CreateConsistentCopy(file, temporary);
+                        File.Move(temporary, destination, true);
+                    }
+                    finally { if (File.Exists(temporary)) File.Delete(temporary); }
                 }
+                else File.Copy(file, destination, true);
+            }
+            foreach (string folder in Directory.GetDirectories(sourceFolder))
+            {
+                if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("不支持复制链接目录。");
+                CopyFolder(folder, Path.Combine(targetFolder, Path.GetFileName(folder)));
+            }
+        }
 
-                string[] folders = Directory.GetDirectories(sourceFolder); // 获取源文件夹中的所有子文件夹
-                foreach (string folder in folders) // 遍历并递归复制每个子文件夹
-                {
-                    string name = Path.GetFileName(folder); // 获取子文件夹名
-                    string dest = Path.Combine(targetFolder, name); // 构造目标文件夹路径
-                    CopyFolder(folder, dest); // 递归复制子文件夹
-                }
-            }
-            catch
-            {
-                var toast = new ToastManager(); // 创建 ToastManager 的实例
-                toast.Show("备份失败！", ToastType.Error); // 显示提示
-            }
+        private static void EnsureSeparateFolders(string source, string target)
+        {
+            if (IsSamePath(source, target) || IsSubdirectory(source, target) || IsSubdirectory(target, source))
+                throw new IOException("源目录和目标目录不能相同或互相包含。");
         }
 
         // 获取临时数据大小
@@ -406,10 +427,10 @@ namespace Shortpad.Views.Settings
                 string selectedPath = folderDialog.SelectedPath;
                 string oldRoot = AppPathHelper.AppDataRoot; // 切换前旧根目录
                 var toast = new ToastManager();
+                if (!HandleMigrationIfNeeded(oldRoot, Path.GetFullPath(selectedPath), toast)) return;
                 if (AppPathHelper.TrySetAppDataRoot(selectedPath, out var resolved))
                 {
                     string newRoot = resolved ?? AppPathHelper.AppDataRoot;
-                    HandleMigrationIfNeeded(oldRoot, newRoot, toast); // 根据用户选择执行数据迁移与可选删除旧目录
 
                     // 迁移数据库中路径引用
                     try
@@ -448,17 +469,18 @@ namespace Shortpad.Views.Settings
         /// <param name="oldRoot">旧根目录</param>
         /// <param name="newRoot">新根目录</param>
         /// <param name="toast">ToastManager 实例</param>
-        private void HandleMigrationIfNeeded(string oldRoot, string newRoot, ToastManager toast)
+        private bool HandleMigrationIfNeeded(string oldRoot, string newRoot, ToastManager toast)
         {
             if (IsSamePath(oldRoot, newRoot))
             {
-                return;
+                return true;
             }
 
-            if (IsSubdirectory(oldRoot, newRoot))
+            try { EnsureSeparateFolders(oldRoot, newRoot); }
+            catch (IOException ex)
             {
-                toast.Show("新目录位于旧目录内部，已取消自动迁移。", ToastType.Warning);
-                return;
+                toast.Show(ex.Message, ToastType.Warning);
+                return false;
             }
 
             var migrate = MessageBox.Show(
@@ -472,21 +494,15 @@ namespace Shortpad.Views.Settings
                 try
                 {
                     CopyFolder(oldRoot, newRoot);
-                    var deleteOld = MessageBox.Show(
-                        $"迁移完成。是否删除旧数据目录？\n{oldRoot}",
-                        "删除旧数据",
-                        MessageBoxButton.YesNo,
-                        MessageBoxImage.Question);
-                    if (deleteOld == MessageBoxResult.Yes)
-                    {
-                        TryDeleteDirectory(oldRoot, toast);
-                    }
+                    toast.Show("数据已复制，旧目录已保留。", ToastType.Common);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    toast.Show("迁移失败，请检查磁盘空间与权限。", ToastType.Error);
+                    toast.Show("迁移失败：" + ex.Message, ToastType.Error);
+                    return false;
                 }
             }
+            return true;
         }
 
         /// <summary>
@@ -521,24 +537,6 @@ namespace Shortpad.Views.Settings
                 return childFull.StartsWith(parentFull, StringComparison.OrdinalIgnoreCase); // 判断是否为子目录
             }
             catch { return false; }
-        }
-
-        /// <summary>
-        /// 尝试删除目录
-        /// </summary>
-        /// <param name="folderPath">目录路径</param>
-        /// <param name="toast">ToastManager 实例</param>
-        private static void TryDeleteDirectory(string folderPath, ToastManager toast)
-        {
-            try
-            {
-                Directory.Delete(folderPath, true);
-            }
-            catch (DirectoryNotFoundException){ /* 目录不存在，忽略 */ }
-            catch
-            {
-                toast.Show("删除旧数据目录失败，请手动清理。", ToastType.Warning);
-            }
         }
 
         // 查看开源组件与协议

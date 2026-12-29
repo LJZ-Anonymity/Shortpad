@@ -124,9 +124,10 @@ namespace Shortpad.Database.Upgrade
             catch { }
         }
 
-        private static void CreateConsistentCopy(string source, string target)
+        internal static void CreateConsistentCopy(string source, string target)
         {
-            using var connection = new SQLiteConnection($"Data Source={source};Pooling=false;");
+            var options = new SQLiteConnectionStringBuilder { DataSource = source, Pooling = false };
+            using var connection = new SQLiteConnection(options.ConnectionString);
             connection.Open();
             using var command = new SQLiteCommand("VACUUM INTO @target;", connection);
             command.Parameters.AddWithValue("@target", target);
