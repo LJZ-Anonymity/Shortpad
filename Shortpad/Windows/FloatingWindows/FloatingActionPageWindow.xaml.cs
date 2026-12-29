@@ -83,7 +83,7 @@ namespace Shortpad.Windows.FloatingWindows
             {
                 // 执行按钮动作
                 var actionManager = new ActionManager();
-                await actionManager.DoActionAsync(buttonData, TableName);
+                await actionManager.DoActionFromUiAsync(buttonData, TableName);
             }
         }
 

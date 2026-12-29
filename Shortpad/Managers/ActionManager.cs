@@ -46,12 +46,28 @@ namespace Shortpad.Managers
             new ToastManager().Show(message, type);
         }
 
+        public async Task DoActionFromUiAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
+        {
+            try { await DoActionAsync(data, tableName, originalWindow); }
+            catch (Exception ex)
+            {
+                AppLog.Warn("界面动作执行失败：" + ex.GetType().Name);
+                ShowToast("动作执行失败，请检查动作配置。", ToastType.Error);
+            }
+        }
+
+        private static IReadOnlyList<FileTarget> ReadFileTargets(string? location)
+        {
+            if (!FileTargets.TryDecode(location, out var targets) || targets.Count == 0)
+                throw new FormatException("文件目标为空或格式无效。");
+            return targets;
+        }
+
         /// <summary>
         /// 执行动作
         /// </summary>
         public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
         {
-            // 执行过程中动作可能被移动或替换，保留触发时的身份。
             int buttonId = data.ButtonID;
             string actionUid = data.ActionUid;
             ActivityLog.ActionTriggered(data);
@@ -60,7 +76,7 @@ namespace Shortpad.Managers
                 switch (data.ActionType)
                 {
                     case ActionType.OpenFile:
-                        foreach (var target in FileTargets.Decode(data.Location))
+                        foreach (var target in ReadFileTargets(data.Location))
                             await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
                             {
                                 Location = target.Path, Arguments = target.Arguments, WorkingDirectory = target.WorkingDirectory
@@ -179,7 +195,7 @@ namespace Shortpad.Managers
             switch (data.ActionType)
             {
                 case ActionType.OpenFile:
-                    foreach (var target in FileTargets.Decode(data.Location))
+                    foreach (var target in ReadFileTargets(data.Location))
                     {
                         token.ThrowIfCancellationRequested();
                         var result = await _launcher.LaunchAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with

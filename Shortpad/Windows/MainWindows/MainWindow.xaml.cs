@@ -627,7 +627,7 @@ namespace Shortpad.Windows.MainWindows
 
                 if (HandleShiftKeyAction(button, buttonType)) return; // 处理Shift键动作
                 var actionManager = new ActionManager();
-                await actionManager.DoActionAsync(data, buttonType);
+                await actionManager.DoActionFromUiAsync(data, buttonType);
             }
             else
             {

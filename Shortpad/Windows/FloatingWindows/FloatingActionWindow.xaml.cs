@@ -108,7 +108,7 @@ namespace Shortpad.Windows.FloatingWindows
             if (!_isDragging && viewModel.ButtonData != null)
             {
                 var actionManager = new ActionManager();
-                await actionManager.DoActionAsync(viewModel.ButtonData, viewModel.TableName); // 执行动作
+                await actionManager.DoActionFromUiAsync(viewModel.ButtonData, viewModel.TableName); // 执行动作
             }
         }
 

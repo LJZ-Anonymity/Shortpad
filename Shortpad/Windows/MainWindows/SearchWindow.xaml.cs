@@ -604,7 +604,7 @@ namespace Shortpad.Windows.MainWindows
                      data.ActionType == ActionType.LoadPlugin && !string.IsNullOrEmpty(data.Data1) ||
                      data.ActionType == ActionType.TextSnippet && data.Data1 == "paste"))
                     Close();
-                await actionManager.DoActionAsync(data, tableName, _originalWindow);
+                await actionManager.DoActionFromUiAsync(data, tableName, _originalWindow);
             }
         }
 
