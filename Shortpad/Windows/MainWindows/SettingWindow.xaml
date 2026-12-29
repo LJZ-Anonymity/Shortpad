@@ -72,7 +72,7 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <Grid>
+    <Grid x:Name="SettingsContent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="218"/>
             <ColumnDefinition Width="*"/>

@@ -70,8 +70,31 @@ namespace Shortpad.Windows.MainWindows
 
         #region 设置保存与撤销
 
+        private bool _savingSettings;
+
+        private async Task RunSettingsOperationAsync(Func<Task> operation)
+        {
+            if (_savingSettings) return;
+            _savingSettings = true;
+            SettingsContent.IsEnabled = false;
+            try { await operation(); }
+            catch (Exception ex)
+            {
+                AppLog.Error("处理设置失败", ex);
+                new ToastManager().Show("处理设置失败，请检查日志。", ToastType.Error);
+            }
+            finally
+            {
+                SettingsContent.IsEnabled = true;
+                _savingSettings = false;
+            }
+        }
+
         // 撤销修改
         private async void CancelSettingsButton_Click(object sender, RoutedEventArgs e)
+            => await RunSettingsOperationAsync(CancelSettingsAsync);
+
+        private async Task CancelSettingsAsync()
         {
             var previousConventions = _settingManager.conventions;
             var previousPanel = _settingManager.openMainWindowConditions;
@@ -106,6 +129,9 @@ namespace Shortpad.Windows.MainWindows
 
         // 应用设置
         private async void ApplySettings(object sender, RoutedEventArgs e)
+            => await RunSettingsOperationAsync(ApplySettingsAsync);
+
+        private async Task ApplySettingsAsync()
         {
             var radialCheckpoint = _radial?.CreateSaveCheckpoint();
             if (_radial != null && !_radial.ApplyDraft(out var radialError))
