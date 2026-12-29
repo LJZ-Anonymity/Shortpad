@@ -97,11 +97,13 @@ public partial class FindAppsWindow : Window
         if (windowSelectWindow != null) return;
         windowSelectWindow = new WindowSelectWindow();
         windowSelectWindow.WindowSelected += OnWindowSelected;
-        windowSelectWindow.Closed += (_, _) => windowSelectWindow = null;
-        windowSelectWindow.StartSelecting(this);
+        windowSelectWindow.SelectionEnded += (_, _) => windowSelectWindow = null;
+        if (!windowSelectWindow.StartSelecting(this)) windowSelectWindow = null;
     }
     private void OnWindowSelected(object sender, WindowSelectWindow.WindowSelectedEventArgs e)
     {
+        if (windowSelectWindow != null) windowSelectWindow.WindowSelected -= OnWindowSelected;
+        windowSelectWindow = null;
         if (string.IsNullOrEmpty(e.ProcessPath) && e.WindowHandle == 0) return;
         string path = e.ProcessPath ?? "";
         var app = new AppInfo

@@ -20,6 +20,7 @@ namespace Shortpad.Windows.ToolWindows
         // 定义窗口选择事件委托和事件
         public delegate void WindowSelectedEventHandler(object sender, WindowSelectedEventArgs e); // 窗口选择事件委托
         public event WindowSelectedEventHandler WindowSelected; // 窗口选择事件
+        public event EventHandler? SelectionEnded;
 
         private bool isSelecting = false; // 是否正在选择
         private Window ownerWindow; // 所有者窗口
@@ -40,9 +41,9 @@ namespace Shortpad.Windows.ToolWindows
         /// 开始窗口选择
         /// </summary>
         /// <param name="owner"> 所有者窗口 </param>
-        public void StartSelecting(Window owner)
+        public bool StartSelecting(Window? owner)
         {
-            if (isSelecting) return;
+            if (isSelecting) return false;
             ++_selectionVersion;
             ownerWindow = owner; // 保存所有者窗口
             try { MouseHook.MouseDown += MouseHook_MouseDown; }
@@ -50,7 +51,7 @@ namespace Shortpad.Windows.ToolWindows
             {
                 new ToastManager().Show($"无法启动窗口选择：{ex.Message}", ToastType.Error);
                 ownerWindow = null;
-                return;
+                return false;
             }
             if (ownerWindow != null) ownerWindow.Closing += OwnerClosing;
             isSelecting = true; // 开始选择
@@ -60,6 +61,7 @@ namespace Shortpad.Windows.ToolWindows
                 _previousOwnerState = ownerWindow.WindowState;
                 ownerWindow.WindowState = WindowState.Minimized;
             }
+            return true;
         }
 
         private void OwnerClosing(object? sender, CancelEventArgs e) => Close();
@@ -278,12 +280,15 @@ namespace Shortpad.Windows.ToolWindows
 
         public void Close()
         {
+            bool wasSelecting = isSelecting || ownerWindow != null || WindowSelected != null;
             ++_selectionVersion;
             isSelecting = false;
             MouseHook.MouseDown -= MouseHook_MouseDown; // 取消注册鼠标事件
             if (ownerWindow != null) ownerWindow.Closing -= OwnerClosing;
             ownerWindow = null;
             WindowSelected = null;
+            if (wasSelecting) SelectionEnded?.Invoke(this, EventArgs.Empty);
+            SelectionEnded = null;
         }
 
         #region Win32 API

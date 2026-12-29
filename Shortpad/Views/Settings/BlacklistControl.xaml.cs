@@ -199,14 +199,16 @@ namespace Shortpad.Views.Settings
         // 拖动按钮选择屏幕上要禁用的应用
         private void BlacklistDragButton_Click(object sender, RoutedEventArgs e)
         {
+            if (windowSelectWindow != null) return;
             windowSelectWindow = new WindowSelectWindow();
+            windowSelectWindow.SelectionEnded += (_, _) => windowSelectWindow = null;
             windowSelectWindow.WindowSelected += OnWindowSelectedForBlacklist;
             // 由选择器管理窗口最小化及恢复
             if (weakSettingWindow != null && weakSettingWindow.TryGetTarget(out var settingWindow))
             {
-                windowSelectWindow.StartSelecting(settingWindow);
+                if (!windowSelectWindow.StartSelecting(settingWindow)) windowSelectWindow = null;
             }
-            else windowSelectWindow.StartSelecting(null);
+            else if (!windowSelectWindow.StartSelecting(null)) windowSelectWindow = null;
         }
 
         // 处理窗口选择事件
@@ -221,7 +223,7 @@ namespace Shortpad.Views.Settings
                 catch { }
                 finally
                 {
-                    windowSelectWindow?.Close();
+                    if (windowSelectWindow != null) windowSelectWindow.WindowSelected -= OnWindowSelectedForBlacklist;
                 }
             }
         }

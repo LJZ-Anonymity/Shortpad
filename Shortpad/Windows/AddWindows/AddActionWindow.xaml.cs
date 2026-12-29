@@ -365,7 +365,6 @@ namespace Shortpad.Windows.AddWindows
                     if (windowSelectWindow != null)
                     {
                         windowSelectWindow.WindowSelected -= OnWindowSelected;
-                        windowSelectWindow.Close();
                         windowSelectWindow = null;
                     }
                 }

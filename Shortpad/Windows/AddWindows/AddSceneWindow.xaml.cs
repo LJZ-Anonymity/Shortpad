@@ -171,9 +171,11 @@ namespace Shortpad.Windows.AddWindows
         // 选择窗口
         private void SelectWindow_Click(object sender, RoutedEventArgs e)
         {
+            if (windowSelectWindow != null) return;
             windowSelectWindow = new();
+            windowSelectWindow.SelectionEnded += (_, _) => windowSelectWindow = null;
             windowSelectWindow.WindowSelected += OnWindowSelected; // 订阅 WindowSelected 事件
-            windowSelectWindow.StartSelecting(this); // 开始选择窗口
+            if (!windowSelectWindow.StartSelecting(this)) windowSelectWindow = null;
         }
 
         /// <summary>
@@ -194,7 +196,7 @@ namespace Shortpad.Windows.AddWindows
                 catch { }
                 finally
                 {
-                    windowSelectWindow?.Close();
+                    if (windowSelectWindow != null) windowSelectWindow.WindowSelected -= OnWindowSelected;
                 }
             }
         }
