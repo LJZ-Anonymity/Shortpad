@@ -174,6 +174,15 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Ledger_ReportsCorruptDatabaseInsteadOfSkippingIt()
+    {
+        CreateVersioned("Setting.db", 4);
+        File.WriteAllText(Path.Combine(_folder, "Button.db"), "not a database");
+        Assert.ThrowsAny<SQLiteException>(() => SchemaVersionLedger.ReadVersions(_folder));
+        Assert.ThrowsAny<SQLiteException>(() => SchemaVersionLedger.AlignRecords(_folder, 4));
+    }
+
+    [Fact]
     public void Ledger_SkipsMissingDatabases()
     {
         CreateVersioned("Setting.db", 2);

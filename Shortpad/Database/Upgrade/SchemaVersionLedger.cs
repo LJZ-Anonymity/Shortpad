@@ -41,7 +41,7 @@ namespace Shortpad.Database.Upgrade
         internal static Dictionary<string, int> ReadVersionMap()
             => ReadVersionMap(AppPathHelper.DatabaseFolder);
 
-        /// <summary>把指定版本写入所有受管库，失败时静默跳过以便调用方继续。</summary>
+        /// <summary>把指定版本写入所有受管库。</summary>
         public static void AlignRecords(int version, string? skipFile = null,
             IReadOnlyDictionary<string, int>? knownVersions = null)
             => AlignRecords(AppPathHelper.DatabaseFolder, version, skipFile, knownVersions);
@@ -62,15 +62,8 @@ namespace Shortpad.Database.Upgrade
                 using var connection = TryOpen(databaseFolder, fileName);
                 if (connection is null) continue;
 
-                try
-                {
-                    if (SchemaVersionStore.Read(connection) is int current && current >= version) continue;
-                    SchemaVersionStore.Write(connection, version);
-                }
-                catch (SQLiteException)
-                {
-                    // 记录同步失败不影响已提交的迁移，下次启动会重试补齐
-                }
+                if (SchemaVersionStore.Read(connection) is int current && current >= version) continue;
+                SchemaVersionStore.Write(connection, version);
             }
         }
 
@@ -82,14 +75,7 @@ namespace Shortpad.Database.Upgrade
             string path = Path.Combine(databaseFolder, fileName);
             if (!File.Exists(path)) return null;
 
-            try
-            {
-                return DatabaseHelper.OpenConnection(databaseFolder, fileName);
-            }
-            catch (SQLiteException)
-            {
-                return null;
-            }
+            return DatabaseHelper.OpenConnection(databaseFolder, fileName);
         }
     }
 }

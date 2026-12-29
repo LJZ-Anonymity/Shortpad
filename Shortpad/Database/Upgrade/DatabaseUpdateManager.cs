@@ -43,7 +43,13 @@ namespace Shortpad.Database.Upgrade
         /// <returns>升级成功或无需升级时为 true；失败并已回滚时为 false。</returns>
         public bool CheckAndUpgradeDatabase()
         {
-            var (lowest, highest) = DetectSchemaVersions();
+            int lowest, highest;
+            try { (lowest, highest) = DetectSchemaVersions(); }
+            catch (Exception ex)
+            {
+                AppLog.Error("无法读取数据库版本", ex);
+                return false;
+            }
 
             if (highest > _latestSchemaVersion)
             {
@@ -53,8 +59,8 @@ namespace Shortpad.Database.Upgrade
 
             if (lowest >= _latestSchemaVersion)
             {
-                AlignSchemaVersionRecords(_latestSchemaVersion);
-                return true;
+                try { AlignSchemaVersionRecords(_latestSchemaVersion); return true; }
+                catch (Exception ex) { AppLog.Error("无法同步数据库版本", ex); return false; }
             }
 
             int currentSchemaVersion = lowest;

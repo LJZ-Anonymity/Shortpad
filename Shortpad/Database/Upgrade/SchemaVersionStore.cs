@@ -13,18 +13,13 @@ namespace Shortpad.Database.Upgrade
         /// <summary>读取版本号；表不存在或没有记录时返回 null。</summary>
         public static int? Read(SQLiteConnection connection)
         {
-            try
-            {
-                using var cmd = new SQLiteCommand(
-                    "SELECT Version FROM SchemaVersion WHERE Id = 1;", connection);
-                var result = cmd.ExecuteScalar();
-                if (result is null || result == DBNull.Value) return null;
-                return Convert.ToInt32(result);
-            }
-            catch (SQLiteException)
-            {
-                return null; // 表尚不存在
-            }
+            using (var exists = new SQLiteCommand("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'SchemaVersion' COLLATE NOCASE;", connection))
+                if (exists.ExecuteScalar() == null) return null;
+            using var cmd = new SQLiteCommand(
+                "SELECT Version FROM SchemaVersion WHERE Id = 1;", connection);
+            var result = cmd.ExecuteScalar();
+            if (result is null || result == DBNull.Value) return null;
+            return Convert.ToInt32(result);
         }
 
         /// <summary>写入版本号，必要时先建表。</summary>
