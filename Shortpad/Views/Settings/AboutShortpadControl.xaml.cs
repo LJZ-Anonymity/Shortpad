@@ -419,7 +419,7 @@ namespace Shortpad.Views.Settings
                 string selectedPath = folderDialog.SelectedPath;
                 string oldRoot = AppPathHelper.AppDataRoot; // 切换前旧根目录
                 var toast = new ToastManager();
-                if (!HandleMigrationIfNeeded(oldRoot, Path.GetFullPath(selectedPath), toast)) return;
+                if (!HandleMigrationIfNeeded(oldRoot, Path.GetFullPath(selectedPath), toast, out bool copied)) return;
                 if (AppPathHelper.TrySetAppDataRoot(selectedPath, out var resolved))
                 {
                     string newRoot = resolved ?? AppPathHelper.AppDataRoot;
@@ -427,9 +427,12 @@ namespace Shortpad.Views.Settings
                     // 迁移数据库中路径引用
                     try
                     {
-                        var buttonDb = new ButtonDatabase();
-                        buttonDb.MigrateImagePathRoot(oldRoot, newRoot);
-                        AppearanceRepository.MigrateAppearanceBackgroundImagePathRoot(oldRoot, newRoot);
+                        if (copied)
+                        {
+                            var buttonDb = new ButtonDatabase();
+                            buttonDb.MigrateImagePathRoot(oldRoot, newRoot);
+                            AppearanceRepository.MigrateAppearanceBackgroundImagePathRoot(oldRoot, newRoot);
+                        }
                     }
                     catch { }
 
@@ -461,8 +464,9 @@ namespace Shortpad.Views.Settings
         /// <param name="oldRoot">旧根目录</param>
         /// <param name="newRoot">新根目录</param>
         /// <param name="toast">ToastManager 实例</param>
-        private bool HandleMigrationIfNeeded(string oldRoot, string newRoot, ToastManager toast)
+        private bool HandleMigrationIfNeeded(string oldRoot, string newRoot, ToastManager toast, out bool copied)
         {
+            copied = false;
             if (IsSamePath(oldRoot, newRoot))
             {
                 return true;
@@ -486,6 +490,7 @@ namespace Shortpad.Views.Settings
                 try
                 {
                     CopyFolder(oldRoot, newRoot);
+                    copied = true;
                     toast.Show("数据已复制，旧目录已保留。", ToastType.Common);
                 }
                 catch (Exception ex)
