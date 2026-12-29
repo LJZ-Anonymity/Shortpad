@@ -2,6 +2,7 @@ using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
 using Shortpad.Platform.Files;
+using Shortpad.Helpers.Common;
 using System.IO;
 
 namespace Shortpad.Services.Files;
@@ -44,7 +45,7 @@ internal static class FileActionFactory
                 if (string.IsNullOrEmpty(iconPath)) iconPath = icons.SaveIconToFile(icon);
             }
         }
-        catch { /* A missing icon must not prevent importing the path. */ }
+        catch { /* 图标获取失败不影响路径导入。 */ }
         if (!File.Exists(path)) return "文件已不存在。";
         var data = Create(path, slot, iconPath ?? "");
         data.LatestEditTime = DateTime.Now;
@@ -54,8 +55,10 @@ internal static class FileActionFactory
         {
             // 动作已提交。页面时间戳更新失败不得
             // 把导入报告为未保存，以免用户重复重试。
-            try { pages.UpdateActionPageLastEditTime(table, page); } catch (System.Data.Common.DbException) { }
-            AppStateManager.NotifyActionPageChanged(table);
+            try { pages.UpdateActionPageLastEditTime(table, page); }
+            catch (Exception ex) { AppLog.Warn("更新面板时间失败：" + ex.GetType().Name); }
+            try { AppStateManager.NotifyActionPageChanged(table); }
+            catch (Exception ex) { AppLog.Warn("通知面板刷新失败：" + ex.GetType().Name); }
         }
         return result switch
         {
