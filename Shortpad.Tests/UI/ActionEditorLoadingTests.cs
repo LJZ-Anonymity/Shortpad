@@ -14,6 +14,55 @@ namespace Shortpad.Tests.UI;
 [Collection(SharedDatabaseCollection.Name)]
 public sealed class ActionEditorLoadingTests
 {
+    [Theory]
+    [InlineData(ActionType.OpenFile)]
+    [InlineData(ActionType.OpenWebsite)]
+    [InlineData(ActionType.OpenUwpApp)]
+    [InlineData(ActionType.OpenUri)]
+    [InlineData(ActionType.LoadPlugin)]
+    [InlineData(ActionType.OpenActionPage)]
+    [InlineData(ActionType.ExecuteCommand)]
+    [InlineData(ActionType.TextSnippet)]
+    [InlineData(ActionType.ActionSequence)]
+    public void EditingTypesPreservePresentationOnLoad(ActionType type)
+    {
+        WpfTestHost.Run(() =>
+        {
+            const int id = 987653;
+            const string icon = "/Resources/Images/Actions/action_copy.png";
+            var db = new ButtonDatabase();
+            Assert.Null(db.GetButtonDataByID(id, "common"));
+            var data = new ButtonData { ButtonID = id, ActionType = type, Title = "原动作",
+                Description = "原说明", ImagePath = icon, Data1 = "0", Data2 = "1", Data3 = "0",
+                Location = type == ActionType.ActionSequence
+                    ? ActionSequenceFormat.Encode([Guid.NewGuid().ToString("N")]) : "test" };
+            AddActionWindow? window = null;
+            try
+            {
+                db.UpdateAction(data, "common");
+                window = new AddActionWindow(id, "common", 0);
+                window.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                var grid = Assert.IsType<Grid>(window.FindName("ActionInfoGrid"));
+                var editor = Assert.IsAssignableFrom<UserControl>(Assert.Single(grid.Children));
+                if (type != ActionType.LoadPlugin)
+                    editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.Equal("原动作", window.TitleTextBox.Text);
+                Assert.Equal("原说明", window.DescriptionTextBox.Text);
+                Assert.True(LegacyIconMap.TryResolve(icon, out var expected));
+                Assert.Same(expected, window.ButtonImage.Source);
+                Assert.Equal(icon, window.iconPath);
+            }
+            finally
+            {
+                window?.Close();
+                using var connection = db.OpenConnection();
+                using var command = new SQLiteCommand("DELETE FROM common WHERE ButtonID = @id", connection);
+                command.Parameters.AddWithValue("@id", id);
+                command.ExecuteNonQuery();
+            }
+        });
+    }
+
     [Fact]
     public void EditingSequencePreservesTitleAndIconWhenWindowLoads()
     {
