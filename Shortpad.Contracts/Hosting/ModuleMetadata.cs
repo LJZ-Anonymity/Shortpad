@@ -19,5 +19,6 @@ namespace Shortpad.Contracts.Hosting
     )
     {
         public IReadOnlyList<PluginActionDefinition>? Actions { get; init; }
+        public bool HasSettings { get; init; }
     }
 }

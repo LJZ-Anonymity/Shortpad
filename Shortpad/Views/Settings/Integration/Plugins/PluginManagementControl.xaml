@@ -33,7 +33,7 @@
     <RadioButton Content="插件管理" Style="{StaticResource SettingsTabRadioButtonStyle}" IsChecked="True" HorizontalAlignment="Left"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,35,8,0">
         <StackPanel>
-            <GroupBox Header="插件管理" Style="{StaticResource SettingsCardGroup}">
+            <GroupBox x:Name="ManagementCard" Header="插件管理" Style="{StaticResource SettingsCardGroup}">
                 <StackPanel>
                     <WrapPanel>
                         <Button Content="索引安装与恢复" Style="{StaticResource PluginManagementButton}" Click="Market_Click"/>
@@ -84,7 +84,18 @@
                     <WrapPanel>
                         <Button x:Name="StartButton" Content="启动" Style="{StaticResource PluginManagementButton}" Click="Start_Click"/>
                         <Button x:Name="StopButton" Content="停止宿主" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Stop_Click"/>
-                        <Button Content="卸载" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Uninstall_Click"/>
+                        <Button x:Name="SettingsButton" Content="设置" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Settings_Click" Visibility="Collapsed"/><Button Content="卸载" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="Uninstall_Click"/>
+                    </WrapPanel>
+                </StackPanel>
+            </GroupBox>
+            <GroupBox x:Name="PluginSettingsCard" Visibility="Collapsed" Style="{StaticResource SettingsCardGroup}">
+                <StackPanel>
+                    <Button Content="返回插件管理" Style="{StaticResource PluginManagementButton}" HorizontalAlignment="Left" Click="SettingsBack_Click"/>
+                    <TextBlock x:Name="SettingsHeading" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,8"/>
+                    <StackPanel x:Name="SettingsFields"/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="保存" Style="{StaticResource PluginManagementButton}" Click="SettingsSave_Click"/>
+                        <Button Content="恢复默认值" Style="{StaticResource PluginManagementButton}" Margin="8,0,0,0" Click="SettingsDefaults_Click"/>
                     </WrapPanel>
                 </StackPanel>
             </GroupBox>

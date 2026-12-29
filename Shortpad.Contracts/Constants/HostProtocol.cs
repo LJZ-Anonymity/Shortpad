@@ -1,11 +1,11 @@
-﻿using System.IO;
+using System.IO;
 
 namespace Shortpad.Contracts.Constants
 {
     public static partial class HostProtocol
     {
         // 协议版本：插件契约及宿主命名迁移 → 5
-        public const int Version = 7;
+        public const int Version = 8;
 
         public const string PipePrefix = "Shortpad-plugin-";
         public const string HostExecutableName = "Shortpad.PluginHost.exe";

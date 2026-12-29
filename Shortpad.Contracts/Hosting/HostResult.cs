@@ -1,4 +1,4 @@
-﻿using Shortpad.Contracts.Plugins;
+using Shortpad.Contracts.Plugins;
 using System.Text.Json.Serialization;
 
 namespace Shortpad.Contracts.Hosting
@@ -15,5 +15,7 @@ namespace Shortpad.Contracts.Hosting
     {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<PluginMenuItem>? MenuItems { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PluginSettingsPage? Settings { get; init; }
     }
 }

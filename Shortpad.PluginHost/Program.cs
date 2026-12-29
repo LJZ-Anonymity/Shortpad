@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
 using Shortpad.Contracts.Plugins;
 using Shortpad.Contracts.Constants;
@@ -518,6 +518,24 @@ internal static class Program
                 case "metadata":
                     return GetMetadata(ext);
 
+                case "settings-get":
+                    if (ext is not IPluginSettings settings)
+                        return new(false, "插件不支持设置。");
+                    await lifecycle.EnsureInitializedAsync();
+                    return new(true) { Settings = PluginSettingsValidation.Validate(settings.GetSettings()) };
+
+                case "settings-save":
+                    if (ext is not IPluginSettings saver || envelope.Payload is not { ValueKind: JsonValueKind.Object })
+                        return new(false, "插件设置请求无效。");
+                    await lifecycle.EnsureInitializedAsync();
+                    var properties = envelope.Payload.Value.EnumerateObject().ToArray();
+                    if (properties.Length > 32 || properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length)
+                        return new(false, "插件设置字段重复或过多。");
+                    var values = envelope.Payload.Value.Deserialize<Dictionary<string, string>>();
+                    PluginSettingsValidation.ValidateValues(saver.GetSettings(), values);
+                    await saver.SaveSettingsAsync(values!);
+                    return new(true);
+
                 case "menu-items":
                     if (ext.HasContextMenu && ext is IPluginContextMenu)
                         await lifecycle.EnsureInitializedAsync();
@@ -673,7 +691,8 @@ internal static class Program
                 Icon: ext.IconData,
                 MinHostApiVersion: ext.MinHostApiVersion)
             {
-                Actions = ext is IPluginActions actions ? PluginActionDispatcher.Validate(actions.GetActions()) : null
+                Actions = ext is IPluginActions actions ? PluginActionDispatcher.Validate(actions.GetActions()) : null,
+                HasSettings = ext is IPluginSettings
             };
 
             return new HostResult(true, null, null, meta);

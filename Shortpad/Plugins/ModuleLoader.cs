@@ -289,6 +289,96 @@ namespace Shortpad.Plugins
             }
         }
 
+        internal sealed class PluginSettingsSession : IDisposable
+        {
+            private readonly ModuleLoader _loader;
+            private readonly PluginHostHandle _handle;
+            private readonly bool _ownsHandle;
+            private readonly object _gate = new();
+            private bool _disposed;
+            internal PluginSettingsPage Page { get; }
+
+            private PluginSettingsSession(ModuleLoader loader, PluginHostHandle handle, PluginSettingsPage page, bool ownsHandle)
+            {
+                _loader = loader;
+                _handle = handle;
+                Page = PluginSettingsValidation.Validate(page);
+                _ownsHandle = ownsHandle;
+            }
+
+            internal static PluginSettingsSession Open(ModuleLoader loader, string path)
+            {
+                string full = NormalizeHostKey(path);
+                string root = GetDefaultPluginRoot();
+                if (loader._isShuttingDown || !IsPathUnderRoot(full, root) ||
+                    !PluginAvailabilityStore.Current.IsEnabled(full))
+                    throw new UnauthorizedAccessException("插件不在插件目录内或已禁用。");
+
+                var existing = loader.GetHost(full);
+                if (existing is not null && IsHandleAlive(existing) && IsModuleUnchanged(existing))
+                {
+                    var existingResult = SendCommand(existing, new HostCommand("settings-get"));
+                    if (!existingResult.Ok || existingResult.Settings is null)
+                        throw new InvalidOperationException(Brief(existingResult.Error, "读取插件设置失败。"));
+                    return new PluginSettingsSession(loader, existing, existingResult.Settings, false);
+                }
+
+                string pipe = $"{HostProtocol.PipePrefix}{Guid.NewGuid():N}";
+                Process process = StartHostProcess(loader.ResolveHostExecutable(), full, pipe, root,
+                    Path.GetFullPath(Shortpad.Helpers.Platform.AppPathHelper.PluginDataFolder));
+                PluginHostHandle? handle = null;
+                try
+                {
+                    handle = loader.ConnectToHost(pipe, process, full);
+                    var metadata = loader.RequestMetadata(handle);
+                    if (loader._isShuttingDown || !PluginAvailabilityStore.Current.IsEnabled(full))
+                        throw new UnauthorizedAccessException("插件已禁用或程序正在退出。");
+                    if (!metadata.HasSettings)
+                        throw new InvalidOperationException("插件不支持设置。");
+                    var result = SendCommand(handle, new HostCommand("settings-get"));
+                    if (!result.Ok || result.Settings is null)
+                        throw new InvalidOperationException(Brief(result.Error, "读取插件设置失败。"));
+                    return new PluginSettingsSession(loader, handle, result.Settings, true);
+                }
+                catch
+                {
+                    if (handle is not null) handle.Dispose();
+                    else
+                    {
+                        try { if (!process.HasExited) process.Kill(true); } catch { }
+                        process.Dispose();
+                    }
+                    throw;
+                }
+            }
+
+            internal void Save(IReadOnlyDictionary<string, string> values)
+            {
+                lock (_gate)
+                {
+                    if (_disposed || _loader._isShuttingDown || (_ownsHandle && _loader.GetHost(_handle.ModulePath) is not null) || !PluginAvailabilityStore.Current.IsEnabled(_handle.ModulePath) ||
+                        !IsHandleAlive(_handle) || !IsModuleUnchanged(_handle))
+                        throw new InvalidOperationException("插件设置已失效，请重新打开。");
+                    PluginSettingsValidation.ValidateValues(Page, values);
+                    var result = SendCommand(_handle, new HostCommand("settings-save", JsonSerializer.SerializeToElement(values)));
+                    if (!result.Ok) throw new InvalidOperationException(Brief(result.Error, "保存插件设置失败，若超时请重新打开页面确认结果。"));
+                }
+            }
+            public void Dispose()
+            {
+                lock (_gate)
+                {
+                    if (_disposed) return;
+                    _disposed = true;
+                    if (_ownsHandle)
+                    {
+                        TrySendBeforeDeadline(_handle, "shutdown", DateTime.UtcNow + TimeSpan.FromMilliseconds(500));
+                        _handle.Dispose();
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// 关闭所有插件宿主
         /// 整体受时间预算限制，内部异常全部吞掉，保证调用方（OnExit）能继续后续清理

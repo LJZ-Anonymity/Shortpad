@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Shortpad.Contracts.Hosting;
+using Shortpad.Contracts.Plugins;
 using Shortpad.Helpers.Platform;
 using Shortpad.Managers;
 using Shortpad.Plugins;
@@ -31,6 +32,8 @@ public partial class PluginManagementControl : UserControl
         }
     }
 
+    private ModuleLoader.PluginSettingsSession? _settingsSession;
+    private readonly Dictionary<string, Control> _settingsEditors = new(StringComparer.Ordinal);
     private bool _busy;
     private bool _loaded;
     private bool _inspecting;
@@ -53,6 +56,7 @@ public partial class PluginManagementControl : UserControl
         Unloaded += (_, _) =>
         {
             _loaded = false;
+            CloseSettings();
             Loader.PluginStateChanged -= OnPluginStateChanged;
         };
     }
@@ -107,6 +111,7 @@ public partial class PluginManagementControl : UserControl
 
     private void ShowDetails()
     {
+        if (_settingsSession is not null) return;
         var row = Selected;
         Details.Visibility = row is null ? Visibility.Collapsed : Visibility.Visible;
         if (row is null) return;
@@ -116,6 +121,8 @@ public partial class PluginManagementControl : UserControl
         PluginPath.Text = row.Path;
         EnabledCheck.IsChecked = row.Enabled;
         // 已连接的宿主也支持再次 activate；后台任务完成与宿主退出是不同事件。
+        SettingsButton.Visibility = row.Metadata?.HasSettings == true && row.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        SettingsButton.IsEnabled = !_busy;
         StartButton.IsEnabled = !_busy && row.Enabled;
         StopButton.IsEnabled = !_busy && row.Running;
     }
@@ -216,6 +223,96 @@ public partial class PluginManagementControl : UserControl
             _inspecting = false;
             if (_loaded && !_busy) Refresh();
         }
+    }
+
+    private async void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || Selected is not { Enabled: true } row || row.Metadata?.HasSettings != true) return;
+        _busy = true;
+        IsEnabled = false;
+        try
+        {
+            var session = await Task.Run(() => ModuleLoader.PluginSettingsSession.Open(Loader, row.Path));
+            if (!_loaded || Selected?.Path != row.Path)
+            {
+                await Task.Run(session.Dispose);
+                return;
+            }
+            _settingsSession = session;
+            SettingsHeading.Text = session.Page.Title;
+            SettingsFields.Children.Clear();
+            _settingsEditors.Clear();
+            foreach (var field in session.Page.Fields)
+            {
+                SettingsFields.Children.Add(new TextBlock { Text = field.Label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,4) });
+                if (!string.IsNullOrWhiteSpace(field.Description))
+                    SettingsFields.Children.Add(new TextBlock { Text = field.Description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,4) });
+                Control editor = field.Kind switch
+                {
+                    PluginSettingKind.Boolean => new CheckBox(),
+                    PluginSettingKind.Choice => new ComboBox { ItemsSource = field.Choices },
+                    _ => new TextBox { MaxLength = 1024 }
+                };
+                _settingsEditors.Add(field.Id, editor);
+                SetValue(editor, field.Value);
+                SettingsFields.Children.Add(editor);
+            }
+            Feedback.Text = "";
+            ManagementCard.Visibility = Details.Visibility = Visibility.Collapsed;
+            PluginSettingsCard.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) { CloseSettings(); Feedback.Text = "读取插件设置失败：" + ex.Message; }
+        finally { _busy = false; IsEnabled = true; }
+    }
+
+    private static void SetValue(Control control, string value)
+    {
+        if (control is CheckBox check) check.IsChecked = value == "true";
+        else if (control is ComboBox choice) choice.SelectedItem = value;
+        else if (control is TextBox input) input.Text = value;
+    }
+
+    private void SettingsDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settingsSession is null || _busy) return;
+        foreach (var field in _settingsSession.Page.Fields)
+            SetValue(_settingsEditors[field.Id], field.DefaultValue);
+    }
+
+    private async void SettingsSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settingsSession is not { } session || _busy) return;
+        _busy = true;
+        IsEnabled = false;
+        try
+        {
+            var values = _settingsEditors.ToDictionary(k => k.Key, k => k.Value switch
+            {
+                CheckBox check => check.IsChecked == true ? "true" : "false",
+                ComboBox choice => choice.SelectedItem as string ?? "",
+                TextBox input => input.Text,
+                _ => ""
+            }, StringComparer.Ordinal);
+            PluginSettingsValidation.ValidateValues(session.Page, values);
+            await Task.Run(() => session.Save(values));
+            if (_loaded && ReferenceEquals(_settingsSession, session)) Feedback.Text = "插件设置已保存。";
+        }
+        catch (Exception ex) { if (_loaded) Feedback.Text = "保存插件设置失败：" + ex.Message; }
+        finally { _busy = false; IsEnabled = true; }
+    }
+
+    private void SettingsBack_Click(object sender, RoutedEventArgs e) { if (!_busy) CloseSettings(); }
+
+    private void CloseSettings()
+    {
+        var session = _settingsSession;
+        _settingsSession = null;
+        if (session is not null) _ = Task.Run(session.Dispose);
+        _settingsEditors.Clear();
+        SettingsFields.Children.Clear();
+        PluginSettingsCard.Visibility = Visibility.Collapsed;
+        ManagementCard.Visibility = Visibility.Visible;
+        ShowDetails();
     }
 
     private async void Stop_Click(object sender, RoutedEventArgs e)

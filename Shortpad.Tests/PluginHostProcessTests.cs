@@ -12,9 +12,19 @@ using System.Text.Json;
 namespace Shortpad.Tests;
 
 // 协议测试只加载此模块，它不产生任何外部副作用。
-public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitialization
+public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitialization, IPluginSettings
 {
     private IPluginHostContext? context;
+    private string count = "3";
+    private int activations;
+    public PluginSettingsPage GetSettings() =>
+        context is null || activations != 0 ? throw new InvalidOperationException("Settings initialized incorrectly.") :
+        new("Test", [new("count", "Count", PluginSettingKind.Integer, count, "3", Minimum:1, Maximum:10)]);
+    public Task SaveSettingsAsync(IReadOnlyDictionary<string,string> values)
+    {
+        count = values["count"];
+        return Task.CompletedTask;
+    }
     public string Id => "com.shortpad.tests.fake";
     public string Name => "Fake";
     public Version Version => new(1, 0);
@@ -28,7 +38,7 @@ public sealed class FakePlugin : IPluginModule, IPluginActions, IPluginInitializ
         context = host;
         return Task.CompletedTask;
     }
-    public Task ActivateAsync(IPluginHostContext context) => Task.CompletedTask;
+    public Task ActivateAsync(IPluginHostContext context) { activations++; return Task.CompletedTask; }
     public Task DeactivateAsync()
     {
         context = null;
@@ -172,6 +182,8 @@ public class PluginHostProcessTests
             Assert.Equal(verified ? "com.shortpad.tests.verified" : "com.shortpad.tests.fake", (await Send("metadata")).Metadata?.Id);
             if (verified)
             {
+                Assert.False((await Send("metadata")).Metadata!.HasSettings);
+                Assert.False((await Send("settings-get")).Ok);
                 var items = await Send("menu-items");
                 Assert.True(items.Ok);
                 Assert.Equal(2, items.MenuItems!.Count);
@@ -181,6 +193,14 @@ public class PluginHostProcessTests
             }
             else
             {
+                Assert.True((await Send("metadata")).Metadata!.HasSettings);
+                var settings = await Send("settings-get");
+                Assert.True(settings.Ok);
+                Assert.Equal("3", Assert.Single(settings.Settings!.Fields).Value);
+                Assert.False((await Send("settings-save", new Dictionary<string,string> { ["count"] = "11" })).Ok);
+                Assert.Equal("3", Assert.Single((await Send("settings-get")).Settings!.Fields).Value);
+                Assert.True((await Send("settings-save", new Dictionary<string,string> { ["count"] = "5" })).Ok);
+                Assert.Equal("5", Assert.Single((await Send("settings-get")).Settings!.Fields).Value);
                 Assert.Equal(HostProtocol.ErrorMenuUnsupported, (await Send("menu-items")).ErrorCode);
                 Assert.Equal("test", Assert.Single((await Send("metadata")).Metadata!.Actions!).Id);
                 Assert.True((await Send("plugin-action", new PluginActionInvocation("test", null, null))).Ok);
