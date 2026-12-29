@@ -19,8 +19,8 @@ public partial class ActionSequenceEditor : UserControl, IActionEditor
     public ActionSequenceEditor(AddActionWindow owner) { this.owner = owner; InitializeComponent(); Ordered.ItemsSource = ordered; }
     public ActionType GetActionType() => ActionType.ActionSequence;
     public string GetLocation() => ordered.Count == 0 ? "" : ActionSequenceFormat.Encode(ordered.Select(c => c.Id));
-    public string GetData1() => "";
-    public string GetData2() => "";
+    public string GetData1() => FailureNotice.IsChecked == false ? "silent" : "";
+    public string GetData2() => ShowProgress.IsChecked == true ? "progress" : "";
     public string GetData3() => "";
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -33,6 +33,8 @@ public partial class ActionSequenceEditor : UserControl, IActionEditor
         Available.ItemsSource = choices;
         if (owner.InitialActionData is { ActionType: ActionType.ActionSequence } initial)
         {
+            FailureNotice.IsChecked = initial.Data1 != "silent";
+            ShowProgress.IsChecked = initial.Data2 == "progress";
             if (ActionSequenceFormat.TryDecode(initial.Location, out var ids))
             {
                 foreach (var id in ids)

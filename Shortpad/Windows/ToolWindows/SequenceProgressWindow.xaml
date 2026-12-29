@@ -1,0 +1,16 @@
+<Window x:Class="Shortpad.Windows.ToolWindows.SequenceProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowActivated="False" ShowInTaskbar="False" Topmost="True" Width="320" SizeToContent="Height">
+    <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1" CornerRadius="10" Padding="14">
+        <StackPanel>
+            <TextBlock x:Name="SequenceTitle" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="CurrentStep" Margin="0,8,0,4" TextWrapping="Wrap"/>
+            <TextBlock x:Name="LastStep" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+            <Button Content="取消后续步骤" Style="{StaticResource WhiteButton}" Padding="10,0"
+                    HorizontalAlignment="Right" Margin="0,10,0,0" Click="CancelClick"/>
+        </StackPanel>
+    </Border>
+</Window>

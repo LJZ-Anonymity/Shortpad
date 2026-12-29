@@ -38,6 +38,9 @@ internal static class ActionSequenceFormat
 
 internal sealed record SequenceAction(ButtonData Data, string Table);
 
+internal enum SequenceStepState { Started, Dispatched, Failed }
+internal sealed record SequenceStepUpdate(int Number, string Title, SequenceStepState State, string? Reason = null);
+
 internal sealed class ActionIdentityIndex
 {
     private readonly Dictionary<string, (int ButtonId, string Table)> locations;
@@ -55,7 +58,7 @@ internal sealed class ActionIdentityIndex
 
 // 派发前立即解析每个步骤。序列绝不会向子步骤授予权限。
 internal sealed class ActionSequenceRunner(Func<string, SequenceAction?> resolve,
-    Func<SequenceAction, CancellationToken, Task<bool>> dispatch)
+    Func<SequenceAction, CancellationToken, Task<bool>> dispatch, Action<SequenceStepUpdate>? report = null)
 {
     internal async Task<bool> RunAsync(ButtonData root, CancellationToken token)
     {
@@ -64,19 +67,50 @@ internal sealed class ActionSequenceRunner(Func<string, SequenceAction?> resolve
         async Task<bool> Run(ButtonData sequence, int depth)
         {
             token.ThrowIfCancellationRequested();
-            if (depth > 8 || string.IsNullOrWhiteSpace(sequence.ActionUid) || !active.Add(sequence.ActionUid)) return false;
+            if (depth > 8 || string.IsNullOrWhiteSpace(sequence.ActionUid) || !active.Add(sequence.ActionUid))
+            {
+                report?.Invoke(new(count, sequence.Title ?? "组合动作", SequenceStepState.Failed, "组合循环引用或嵌套过深。"));
+                return false;
+            }
             try
             {
-                if (!ActionSequenceFormat.TryDecode(sequence.Location, out var ids)) return false;
+                if (!ActionSequenceFormat.TryDecode(sequence.Location, out var ids))
+                {
+                    report?.Invoke(new(count, sequence.Title ?? "组合动作", SequenceStepState.Failed, "组合数据无效。"));
+                    return false;
+                }
                 foreach (string id in ids)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (++count > 100 || resolve(id) is not { } child || child.Data.ActionUid != id) return false;
+                    if (++count > 100 || resolve(id) is not { } child || child.Data.ActionUid != id)
+                    {
+                        report?.Invoke(new(count, "动作不可用", SequenceStepState.Failed, "动作已删除、标识改变或步骤过多。"));
+                        return false;
+                    }
                     if (child.Data.ActionType == ActionType.ActionSequence)
                     {
                         if (!await Run(child.Data, depth + 1)) return false;
                     }
-                    else if (!await dispatch(child, token)) return false;
+                    else
+                    {
+                        string title = child.Data.Title ?? "未命名动作";
+                        report?.Invoke(new(count, title, SequenceStepState.Started));
+                        try
+                        {
+                            if (!await dispatch(child, token))
+                            {
+                                report?.Invoke(new(count, title, SequenceStepState.Failed, "动作未能触发，请检查目标及权限。"));
+                                return false;
+                            }
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                        catch (Exception ex)
+                        {
+                            report?.Invoke(new(count, title, SequenceStepState.Failed, "动作执行请求失败（" + ex.GetType().Name + "）。"));
+                            return false;
+                        }
+                        report?.Invoke(new(count, title, SequenceStepState.Dispatched));
+                    }
                 }
                 return true;
             }

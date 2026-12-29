@@ -1,5 +1,6 @@
 using Shortpad.Contracts.Launching;
 using Shortpad.Windows.MainWindows;
+using Shortpad.Windows.ToolWindows;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Services.Actions;
@@ -156,8 +157,19 @@ namespace Shortpad.Managers
                 if (RunningSequences.TryGetValue(data.ActionUid, out var running)) { running.Cancel(); return; }
                 RunningSequences[data.ActionUid] = source = new();
             }
+            SequenceProgressWindow? progress = null;
+            SequenceStepUpdate? failure = null;
             try
             {
+                var dispatcher = Application.Current?.Dispatcher;
+                if (data.Data2 == "progress" && dispatcher != null)
+                {
+                    await dispatcher.InvokeAsync(() =>
+                    {
+                        progress = new SequenceProgressWindow(data.Title ?? "组合动作", source);
+                        progress.Show();
+                    });
+                }
                 var target = originalWindow ?? ForegroundWindow.Capture();
                 List<(ButtonData Data, string TableName)>? indexedSnapshot = null;
                 ActionIdentityIndex? index = null;
@@ -172,15 +184,27 @@ namespace Shortpad.Managers
                     if (index?.Find(id) is not { } location) return null;
                     var current = new ButtonDatabase().GetButtonDataByID(location.ButtonId, location.Table);
                     return current?.ActionUid == id ? new(current, location.Table) : null;
-                }, (child, token) => ExecuteSequenceChildAsync(child, token, target));
-                ShowToast("组合动作已启动，再次触发可取消。", ToastType.Common);
+                }, (child, token) => ExecuteSequenceChildAsync(child, token, target), update =>
+                {
+                    if (update.State == SequenceStepState.Failed) failure = update;
+                    if (progress != null && dispatcher != null)
+                        dispatcher.BeginInvoke(() => progress.Update(update));
+                });
                 bool ok = await Task.Run(() => runner.RunAsync(data, source.Token), source.Token);
-                if (!ok) ShowToast("组合动作已停止，请检查动作、权限或循环引用。", ToastType.Warning);
+                if (!ok && data.Data1 != "silent")
+                    ShowToast(failure is null ? "组合动作已停止，请检查动作和权限。" :
+                        $"组合动作已停止 · 步骤 {failure.Number} · {failure.Title}\n{failure.Reason}", ToastType.Warning);
             }
             catch (OperationCanceledException) { ShowToast("组合动作已取消。", ToastType.Common); }
-            catch (Exception ex) { ShowToast("组合动作失败：" + ex.Message, ToastType.Error); }
+            catch (Exception ex)
+            {
+                AppLog.Warn("组合动作失败：" + ex.GetType().Name);
+                if (data.Data1 != "silent") ShowToast("组合动作执行请求失败。", ToastType.Error);
+            }
             finally
             {
+                if (progress != null && Application.Current?.Dispatcher is { } dispatcher)
+                    await dispatcher.InvokeAsync(() => progress.Close());
                 lock (SequenceLock) { RunningSequences.Remove(data.ActionUid); source.Dispose(); }
             }
         }

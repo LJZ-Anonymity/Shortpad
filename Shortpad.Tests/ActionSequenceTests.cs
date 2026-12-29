@@ -71,6 +71,21 @@ public sealed class ActionSequenceTests
     }
 
     [Fact]
+    public async Task ReportsTriggeredAndFailedStepsWithoutRunningLaterSteps()
+    {
+        var a = Id(); var b = Id(); var c = Id();
+        var updates = new List<SequenceStepUpdate>();
+        var runner = new ActionSequenceRunner(id => new(new ButtonData
+            { ActionUid = id, Title = id, ActionType = ActionType.OpenFile }, "test"),
+            (child, _) => Task.FromResult(child.Data.ActionUid != b), updates.Add);
+        Assert.False(await runner.RunAsync(Sequence(Id(), a, b, c), default));
+        Assert.Equal(new[] { SequenceStepState.Started, SequenceStepState.Dispatched,
+            SequenceStepState.Started, SequenceStepState.Failed }, updates.Select(x => x.State));
+        Assert.Equal(b, updates[^1].Title);
+        Assert.False(string.IsNullOrEmpty(updates[^1].Reason));
+    }
+
+    [Fact]
     public async Task RejectsMissingChangedAndCyclicReferences()
     {
         var root = Id(); var child = Id();

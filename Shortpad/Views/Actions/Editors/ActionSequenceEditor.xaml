@@ -51,5 +51,7 @@
             <Button Width="Auto" Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick"/>
         </WrapPanel>
         <TextBlock Text="按顺序触发；失败即停止，再次触发组合可取消后续步骤。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0"/>
+        <CheckBox x:Name="FailureNotice" Content="失败时显示提示" IsChecked="True" Margin="0,8,0,0"/>
+        <CheckBox x:Name="ShowProgress" Content="触发时显示进度" Margin="0,6,0,0"/>
     </StackPanel>
 </UserControl>
