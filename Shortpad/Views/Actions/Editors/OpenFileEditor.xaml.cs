@@ -237,28 +237,13 @@ namespace Shortpad.Views.Actions.Editors
                 return;
 
             // 普通文件/文件夹快捷方式
-            string targetPath = GetLnkTargetPath(lnkPath, out string arguments);
+            string targetPath = GetLnkTargetPath(lnkPath, out string arguments, out string workingDirectory);
             if (!string.IsNullOrEmpty(targetPath))
             {
-                if (IsUriProtocol(targetPath))
-                {
-                    // 如果目标是 URI 协议，直接拼接参数
-                    TargetInput.Text = string.IsNullOrWhiteSpace(arguments)
-                        ? targetPath
-                        : $"{targetPath} {arguments.Trim()}";
-                }
-                else
-                {
-                    // 判断路径是否包含空格且没有引号，如果有则加上引号，防止命令行解析错误
-                    string quotedTarget = targetPath.Contains(" ") && !targetPath.StartsWith("\"")
-                        ? $"\"{targetPath}\""
-                        : targetPath;
-
-                    // 拼接启动参数
-                    TargetInput.Text = string.IsNullOrWhiteSpace(arguments)
-                        ? quotedTarget
-                        : $"{quotedTarget} {arguments.Trim()}";
-                }
+                var updated = targets.Count == 0 ? new[] { new FileTarget(targetPath) } : targets.ToArray();
+                updated[0] = new FileTarget(targetPath, arguments, workingDirectory);
+                targets = updated;
+                TargetInput.Text = targetPath;
                 return;
             }
 
@@ -266,6 +251,7 @@ namespace Shortpad.Views.Actions.Editors
             string url = GetInternetShortcutUrl(lnkPath);
             if (!string.IsNullOrEmpty(url))
             {
+                targets = [];
                 TargetInput.Text = url;
                 return;
             }
@@ -274,6 +260,7 @@ namespace Shortpad.Views.Actions.Editors
             string uriCommand = GetLnkUriCommand(lnkPath);
             if (!string.IsNullOrEmpty(uriCommand))
             {
+                targets = [];
                 TargetInput.Text = uriCommand;
                 return;
             }
@@ -287,9 +274,10 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         /// <param name="lnkFilePath">lnk文件路径</param>
         /// <param name="arguments">输出参数：启动参数</param>
-        private string GetLnkTargetPath(string lnkFilePath, out string arguments)
+        private string GetLnkTargetPath(string lnkFilePath, out string arguments, out string workingDirectory)
         {
             arguments = string.Empty;
+            workingDirectory = string.Empty;
             if (string.IsNullOrEmpty(lnkFilePath) || !File.Exists(lnkFilePath))
                 return null;
 
@@ -301,6 +289,7 @@ namespace Shortpad.Views.Actions.Editors
                 shortcut = (IWshShortcut)shell.CreateShortcut(lnkFilePath);
                 string targetPath = shortcut.TargetPath;
                 arguments = shortcut.Arguments ?? string.Empty; // 获取启动参数
+                workingDirectory = shortcut.WorkingDirectory ?? string.Empty;
                 return string.IsNullOrEmpty(targetPath) ? null : targetPath;
             }
             catch
@@ -540,34 +529,6 @@ namespace Shortpad.Views.Actions.Editors
             if (_wasConvertLnkButtonVisible != isNowVisible)
             {
                 _wasConvertLnkButtonVisible = isNowVisible; // 更新状态
-            }
-        }
-
-        /// <summary>
-        /// 获取lnk文件的目标路径
-        /// </summary>
-        private string GetLnkTargetPath(string lnkFilePath)
-        {
-            if (string.IsNullOrEmpty(lnkFilePath) || !File.Exists(lnkFilePath))
-                return null;
-
-            IWshShortcut shortcut = null;
-            WshShell shell = null;
-            try
-            {
-                shell = new WshShell();
-                shortcut = (IWshShortcut)shell.CreateShortcut(lnkFilePath);
-                string targetPath = shortcut.TargetPath;
-                return string.IsNullOrEmpty(targetPath) ? null : targetPath;
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                if (shortcut != null) Marshal.ReleaseComObject(shortcut);
-                if (shell != null) Marshal.ReleaseComObject(shell);
             }
         }
 
