@@ -35,6 +35,23 @@ public sealed class ActionSequenceTests
     }
 
     private static string Id() => Guid.NewGuid().ToString("N");
+
+    [Fact]
+    public void IdentityIndexRejectsDuplicateAndInvalidIds()
+    {
+        string unique = Id(), duplicate = Id();
+        var index = new ActionIdentityIndex(new[]
+        {
+            (new ButtonData { ActionUid = unique, ButtonID = 12 }, "common"),
+            (new ButtonData { ActionUid = duplicate, ButtonID = 13 }, "common"),
+            (new ButtonData { ActionUid = duplicate, ButtonID = 14 }, "other"),
+            (new ButtonData { ActionUid = "invalid", ButtonID = 15 }, "other")
+        });
+        Assert.Equal((12, "common"), index.Find(unique));
+        Assert.Null(index.Find(duplicate));
+        Assert.Null(index.Find("invalid"));
+    }
+
     private static ButtonData Sequence(string id, params string[] children) => new()
     {
         ActionUid = id, ActionType = ActionType.ActionSequence,

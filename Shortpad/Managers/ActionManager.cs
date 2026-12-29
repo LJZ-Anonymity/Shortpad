@@ -159,10 +159,19 @@ namespace Shortpad.Managers
             try
             {
                 var target = originalWindow ?? ForegroundWindow.Capture();
+                List<(ButtonData Data, string TableName)>? indexedSnapshot = null;
+                ActionIdentityIndex? index = null;
                 var runner = new ActionSequenceRunner(id =>
                 {
-                    var matches = new ButtonDatabase().GetAllButtons().Where(x => x.Data.ActionUid == id).Take(2).ToArray();
-                    return matches.Length == 1 ? new(matches[0].Data, matches[0].TableName) : null;
+                    var snapshot = Services.Search.WindowsSearchService.GetActionSnapshot(source.Token);
+                    if (!ReferenceEquals(snapshot, indexedSnapshot))
+                    {
+                        index = new ActionIdentityIndex(snapshot);
+                        indexedSnapshot = snapshot;
+                    }
+                    if (index?.Find(id) is not { } location) return null;
+                    var current = new ButtonDatabase().GetButtonDataByID(location.ButtonId, location.Table);
+                    return current?.ActionUid == id ? new(current, location.Table) : null;
                 }, (child, token) => ExecuteSequenceChildAsync(child, token, target));
                 ShowToast("组合动作已启动，再次触发可取消。", ToastType.Common);
                 bool ok = await Task.Run(() => runner.RunAsync(data, source.Token), source.Token);

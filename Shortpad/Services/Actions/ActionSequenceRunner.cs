@@ -38,6 +38,21 @@ internal static class ActionSequenceFormat
 
 internal sealed record SequenceAction(ButtonData Data, string Table);
 
+internal sealed class ActionIdentityIndex
+{
+    private readonly Dictionary<string, (int ButtonId, string Table)> locations;
+
+    internal ActionIdentityIndex(IEnumerable<(ButtonData Data, string TableName)> actions)
+    {
+        locations = actions.Where(x => Guid.TryParseExact(x.Data.ActionUid, "N", out _))
+            .GroupBy(x => x.Data.ActionUid, StringComparer.Ordinal).Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => (g.First().Data.ButtonID, g.First().TableName), StringComparer.Ordinal);
+    }
+
+    internal (int ButtonId, string Table)? Find(string uid) =>
+        locations.TryGetValue(uid, out var location) ? location : null;
+}
+
 // 派发前立即解析每个步骤。序列绝不会向子步骤授予权限。
 internal sealed class ActionSequenceRunner(Func<string, SequenceAction?> resolve,
     Func<SequenceAction, CancellationToken, Task<bool>> dispatch)
