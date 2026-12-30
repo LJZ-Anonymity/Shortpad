@@ -48,18 +48,28 @@ public sealed class SearchScopeWindowTests(ITestOutputHelper output)
             window.Show();
             try
             {
-                var names = new[] { "RunCommandIcon", "OpenUrlIcon", "BingSearchIcon", "GoogleSearchIcon", "BilibiliSearchIcon" };
+                var themedIcons = new Dictionary<string, string>
+                {
+                    ["RunCommandIcon"] = "ImageBrush",
+                    ["OpenUrlIcon"] = "ImageBrush",
+                    ["BingSearchIcon"] = "AccentBrush",
+                    ["GoogleSearchIcon"] = "ImageBrush"
+                };
                 System.Windows.Media.Color? light = null;
                 foreach (bool dark in new[] { false, true })
                 {
                     Shortpad.Helpers.UI.AppThemeHelper.ApplyTheme(dark);
                     Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                     var expected = ((System.Windows.Media.SolidColorBrush)window.FindResource("ImageBrush")).Color;
-                    foreach (string name in names)
+                    foreach (var (name, resource) in themedIcons)
                     {
                         var icon = Assert.IsType<Shortpad.UI.UserControls.IconImage>(window.FindName(name));
-                        Assert.Equal(expected, ((System.Windows.Media.SolidColorBrush)icon.Color).Color);
+                        var color = ((System.Windows.Media.SolidColorBrush)window.FindResource(resource)).Color;
+                        Assert.Equal(color, ((System.Windows.Media.SolidColorBrush)icon.Color).Color);
                     }
+                    var bilibili = Assert.IsType<Shortpad.UI.UserControls.IconImage>(window.FindName("BilibiliSearchIcon"));
+                    Assert.Equal(System.Windows.Media.Color.FromRgb(0xD9, 0x57, 0x89),
+                        ((System.Windows.Media.SolidColorBrush)bilibili.Color).Color);
                     if (!dark) light = expected;
                     else Assert.NotEqual(light, expected);
                 }
