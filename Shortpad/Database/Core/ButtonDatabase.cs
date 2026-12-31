@@ -133,8 +133,13 @@ namespace Shortpad.Database.Core
         public ButtonData GetButtonDataByID(int buttonID, string tableName)
         {
             using var connection = OpenConnection();
+            return GetButtonDataByID(buttonID, tableName, connection, null);
+        }
+
+        private static ButtonData GetButtonDataByID(int buttonID, string tableName, SQLiteConnection connection, SQLiteTransaction? transaction)
+        {
             string quotedTable = QuoteIdentifier(tableName);
-            using var command = new SQLiteCommand($"SELECT * FROM {quotedTable} WHERE ButtonID = @ButtonID", connection);
+            using var command = new SQLiteCommand($"SELECT * FROM {quotedTable} WHERE ButtonID = @ButtonID", connection, transaction);
             command.Parameters.AddWithValue("@ButtonID", buttonID);
             using var reader = command.ExecuteReader();
             if (reader.Read())
@@ -334,18 +339,16 @@ namespace Shortpad.Database.Core
         /// <returns> 是否发生了改动；拒绝覆盖或源为空时返回 false </returns>
         public bool ExchangeButtonID(int buttonID1, string tableName1, int buttonID2, string tableName2, bool copy)
         {
-            var data1 = GetButtonDataByID(buttonID1, tableName1);
-            if (data1 == null) return false; // 源格位为空，没有可移动的内容
-
             if (buttonID1 == buttonID2 && tableName1 == tableName2) return false;
-            var data2 = GetButtonDataByID(buttonID2, tableName2);
+            using var connection = OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            var data1 = GetButtonDataByID(buttonID1, tableName1, connection, transaction);
+            if (data1 == null) return false; // 源格位为空，没有可移动的内容
+            var data2 = GetButtonDataByID(buttonID2, tableName2, connection, transaction);
             bool targetOccupied = data2 != null;
 
             // 复制不允许覆盖已有动作，保持原样让调用方提示用户
             if (copy && targetOccupied) return false;
-
-            using var connection = OpenConnection();
-            using var transaction = connection.BeginTransaction();
 
             // 先删源，避免与目标 ID 冲突（同表交换时两者 ID 会互换）
             if (!copy)

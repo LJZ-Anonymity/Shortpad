@@ -10,6 +10,8 @@
 
         /// <summary>网址打开方式（对应原 Data1：0=默认,1=IE,…,8=自定义）</summary>
         public int WebsiteMode { get; init; }
+        public string? BrowserPath { get; init; }
+        public bool LiteralLocation { get; init; }
 
         /// <summary>是否以管理员身份运行（对应原 Data1 == "True"）</summary>
         public bool RunAsAdmin { get; init; }

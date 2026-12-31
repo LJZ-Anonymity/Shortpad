@@ -45,7 +45,8 @@ namespace Shortpad.Managers.Platform
         private LaunchResult OpenFile(LaunchRequest req)
         {
             AppPathHelper.EnsureDirectoryExists(AppPathHelper.TempDataFolder);
-            ParseCommandLine(req.Location, out string actualFileName, out _);
+            string actualFileName = req.Location;
+            if (!req.LiteralLocation) ParseCommandLine(req.Location, out actualFileName, out _);
 
             // 可选的“激活已打开窗口”仅在标题匹配时生效，失败后仍继续正常启动。
             if (req.TryActivateExistingWindow)
@@ -86,7 +87,7 @@ namespace Shortpad.Managers.Platform
                 case 5: LaunchChrome(website); break;
                 case 6: LaunchChromeAppMode(website); break;
                 case 7: LaunchChromeIncognitoMode(website); break;
-                case 8: return LaunchCustomBrowser(website);
+                case 8: return LaunchCustomBrowser(website, req.BrowserPath);
                 default: return LaunchResult.Fail($"未知的网站打开方式：{req.WebsiteMode}");
             }
             return LaunchResult.Ok();
@@ -117,7 +118,9 @@ namespace Shortpad.Managers.Platform
         {
             if (string.IsNullOrWhiteSpace(fileName)) return;
 
-            ParseCommandLine(fileName, out string actualFileName, out string arguments);
+            string actualFileName = fileName;
+            string? arguments = null;
+            if (!req.LiteralLocation) ParseCommandLine(fileName, out actualFileName, out arguments);
             arguments = req.Arguments ?? arguments;
             workingDirectory = string.IsNullOrWhiteSpace(req.WorkingDirectory) ? workingDirectory : req.WorkingDirectory;
             string operation = req.RunAsAdmin ? "runas" : "open";
@@ -217,14 +220,10 @@ namespace Shortpad.Managers.Platform
 
         private void LaunchChromeIncognitoMode(string website) => Process.Start(new ProcessStartInfo { FileName = GetChromeBrowserPath(), Arguments = $"-incognito {website}", UseShellExecute = true });
 
-        private LaunchResult LaunchCustomBrowser(string location)
+        private LaunchResult LaunchCustomBrowser(string website, string? browserPath)
         {
-            if (string.IsNullOrWhiteSpace(location)) return LaunchResult.Fail("自定义浏览器配置为空");
-            string[] parts = location.Split(';');
-            if (parts.Length < 2) return LaunchResult.Fail("自定义浏览器配置格式错误：应为 \"网址;浏览器路径\"");
-
-            string website = parts[0];
-            string browserPath = parts[1];
+            if (string.IsNullOrWhiteSpace(website) || string.IsNullOrWhiteSpace(browserPath))
+                return LaunchResult.Fail("网址或自定义浏览器路径为空。");
             if (!File.Exists(browserPath)) return LaunchResult.Fail($"指定的浏览器不存在：{browserPath}");
 
             Process.Start(new ProcessStartInfo { FileName = browserPath, Arguments = website, UseShellExecute = true });

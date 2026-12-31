@@ -156,7 +156,7 @@ namespace Shortpad.Managers
                 if (!ok) return new("failed", "forbidden", "插件未触发或授权已变化。");
             }
             else if (_dispatch != null) await _dispatch(data, info.TableName, ct);
-            else await new ActionManager().DoActionAsync(data, info.TableName);
+            else await new ActionManager().DoActionAsync(data, info.TableName, literalFileTargets: true);
             _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
             return new("triggered", "ok", "已触发动作。");
         }
@@ -316,7 +316,7 @@ namespace Shortpad.Managers
             try
             {
                 ActionManager actionManager = new();
-                await actionManager.DoActionAsync(data, tableName);
+                await actionManager.DoActionAsync(data, tableName, literalFileTargets: true);
                 _onCallLogged?.Invoke(data.Title, "成功", $"表 '{tableName}' (ID: {buttonId})");
                 return new ActionRunResult(true, $"已触发动作 '{data.Title}'。");
             }
@@ -344,12 +344,29 @@ namespace Shortpad.Managers
         // 高风险权限。不要通过普通类型授予这些权限。
         internal static bool IsFileTargetAllowed(ButtonData data)
         {
+            if (string.Equals(data.Data1, "true", StringComparison.OrdinalIgnoreCase)) return false;
+            if (data.ActionType == ActionType.OpenWebsite)
+                return (string.IsNullOrEmpty(data.Data1) || int.TryParse(data.Data1, out int mode) && mode is >= 0 and <= 7) &&
+                    !string.IsNullOrWhiteSpace(data.Location) && !data.Location.Any(char.IsWhiteSpace) &&
+                    Uri.TryCreate(data.Location, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+            if (data.ActionType == ActionType.OpenUri)
+                return !string.IsNullOrWhiteSpace(data.Location) && !data.Location.Any(char.IsWhiteSpace) &&
+                    data.Location.Contains("://", StringComparison.Ordinal) &&
+                    Uri.TryCreate(data.Location, UriKind.Absolute, out var protocol) && protocol.Scheme != "file";
+            if (data.ActionType == ActionType.OpenUwpApp)
+                return !string.IsNullOrWhiteSpace(data.Location) && data.Location.Contains('!') &&
+                    data.Location.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '!');
             if (data.ActionType != ActionType.OpenFile) return true;
             try
             {
                 var targets = FileTargets.Decode(data.Location);
                 return targets.Count == 1 && string.IsNullOrEmpty(targets[0].Arguments) &&
-                    string.IsNullOrEmpty(targets[0].WorkingDirectory);
+                    string.IsNullOrEmpty(targets[0].WorkingDirectory) &&
+                    System.IO.Path.IsPathFullyQualified(targets[0].Path) &&
+                    (System.IO.File.Exists(targets[0].Path) || System.IO.Directory.Exists(targets[0].Path)) &&
+                    (System.IO.Directory.Exists(targets[0].Path) || !new[] { ".lnk", ".url", ".bat", ".cmd", ".ps1" }
+                        .Contains(System.IO.Path.GetExtension(targets[0].Path), StringComparer.OrdinalIgnoreCase)) &&
+                    !targets[0].Path.Contains('"');
             }
             catch (Exception) { return false; }
         }

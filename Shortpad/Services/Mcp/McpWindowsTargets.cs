@@ -16,6 +16,10 @@ internal static class McpWindowsTargets
 {
     private static readonly object Gate = new();
     private static readonly ApplicationFingerprintCache SearchFingerprints = new();
+    private static readonly object PackageGate = new();
+    private static Dictionary<string, global::Windows.ApplicationModel.Package> packageIndex = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, HashSet<string>> packageApps = new(StringComparer.OrdinalIgnoreCase);
+    private static long packageExpires;
     private static readonly ConditionalWeakTable<object, Dictionary<string, ApplicationSearchTargetInfo>> AppLookup = new();
     private static readonly HashSet<(McpExternalKind, bool)> Enabled = [];
     internal static string Flag(McpExternalKind kind, bool execute) => $"external-{kind}-{(execute ? "execute" : "search")}";
@@ -75,6 +79,36 @@ internal static class McpWindowsTargets
         Digest($"{w.Handle}\n{w.ProcessId}\n{w.Title}");
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string? PackageIdentity(string family, string appId, bool forSearch)
+    {
+        if (!forSearch)
+        {
+            var package = new PackageManager().FindPackagesForUser("").FirstOrDefault(p =>
+                string.Equals(p.Id.FamilyName, family, StringComparison.OrdinalIgnoreCase));
+            return package != null && package.GetAppListEntriesAsync().AsTask().GetAwaiter().GetResult()
+                .Any(e => string.Equals(e.AppUserModelId, appId, StringComparison.Ordinal)) ? package.Id.FullName : null;
+        }
+        lock (PackageGate)
+        {
+            long now = Environment.TickCount64;
+            if (now >= packageExpires)
+            {
+                packageIndex = new PackageManager().FindPackagesForUser("")
+                    .GroupBy(p => p.Id.FamilyName, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                packageApps.Clear();
+                packageExpires = now + 15_000;
+            }
+            if (!packageIndex.TryGetValue(family, out var package)) return null;
+            if (!packageApps.TryGetValue(family, out var apps))
+            {
+                apps = package.GetAppListEntriesAsync().AsTask().GetAwaiter().GetResult()
+                    .Select(e => e.AppUserModelId).ToHashSet(StringComparer.Ordinal);
+                packageApps[family] = apps;
+            }
+            return apps.Contains(appId) ? package.Id.FullName : null;
+        }
+    }
     private static McpExternalTarget? AppTarget(ApplicationSearchTargetInfo app, bool forSearch = false)
     {
         try
@@ -85,11 +119,8 @@ internal static class McpWindowsTargets
                 int separator = app.Location.IndexOf('!');
                 if (separator <= 0) return null;
                 string family = app.Location[..separator];
-                var package = new PackageManager().FindPackagesForUser("").FirstOrDefault(p =>
-                    string.Equals(p.Id.FamilyName, family, StringComparison.OrdinalIgnoreCase));
-                if (package is null || !package.GetAppListEntriesAsync().AsTask().GetAwaiter().GetResult()
-                    .Any(e => string.Equals(e.AppUserModelId, app.Location, StringComparison.Ordinal))) return null;
-                return new(McpExternalKind.Application, key, Digest(key + "\n" + package.Id.FullName), app.Name);
+                string? identity = PackageIdentity(family, app.Location, forSearch);
+                return identity is null ? null : new(McpExternalKind.Application, key, Digest(key + "\n" + identity), app.Name);
             }
             if (!Path.IsPathFullyQualified(app.Location) || !string.Equals(Path.GetExtension(app.Location), ".exe", StringComparison.OrdinalIgnoreCase)) return null;
             string hash = SearchFingerprints.Get(app.Location, forSearch);
