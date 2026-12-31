@@ -8,6 +8,39 @@ namespace Shortpad.Tests;
 
 public class MarketCatalogTests
 {
+    [Fact]
+    public void ProvenanceRequiresRepositoryWorkflowAndReleaseTag()
+    {
+        var plugin = new MarketPlugin("com.example.hello", "Hello", "Example", "", "MIT",
+            "https://github.com/example/hello", []);
+        var release = new MarketVersion("1.0.0", 1, ["windows"],
+            "https://github.com/example/hello/releases/download/v1.0.0/Hello.dll", new string('a', 64), 123);
+        var entry = new MarketEntry(plugin, release);
+        var args = MarketProvenanceVerifier.VerificationArguments("Hello.dll", entry);
+        Assert.Contains("example/hello/.github/workflows/release.yml", args);
+        Assert.Contains("refs/tags/v1.0.0", args);
+        Assert.Contains("--deny-self-hosted-runners", args);
+        Assert.Throws<InvalidDataException>(() => MarketProvenanceVerifier.VerificationArguments("Hello.dll",
+            entry with { Release = release with { Url = "https://github.com/other/hello/releases/download/v1/Hello.dll" } }));
+    }
+
+    [Theory]
+    [InlineData("1.1.0", "1.0.9", 1)]
+    [InlineData("1.0.0", "1.0.0-rc.1", 1)]
+    [InlineData("1.0.0-rc.10", "1.0.0-rc.2", 1)]
+    [InlineData("1.0.0-beta", "1.0.0", -1)]
+    [InlineData("1.0.0", "1.0.0", 0)]
+    public void ComparesInstalledVersions(string available, string installed, int expected)
+    {
+        Assert.Equal(expected, Math.Sign(MarketVersionStatus.Compare(available, installed)!.Value));
+    }
+
+    [Fact]
+    public void UnknownInstalledVersionIsNotAnUpdate()
+    {
+        Assert.Null(MarketVersionStatus.Compare("1.0.0", "unknown"));
+    }
+
     private static object Index(string url, string[] platforms, int api = 5) => new
     {
         schemaVersion = 1,

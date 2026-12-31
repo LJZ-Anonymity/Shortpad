@@ -14,6 +14,23 @@ namespace Shortpad.Plugins.Marketplace;
 /// </summary>
 internal static class MarketInstaller
 {
+    internal static Dictionary<string, string?> ReadInstalledVersions()
+    {
+        var versions = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        string root = AppPathHelper.PluginFolder;
+        if (!Directory.Exists(root)) return versions;
+        foreach (string file in Directory.EnumerateFiles(root, "*.dll"))
+        {
+            PluginManifest? manifest;
+            try { manifest = PluginManifestReader.Read(file); }
+            catch (Exception ex) when (ex is IOException or BadImageFormatException or ArgumentException) { continue; }
+            if (manifest is null) continue;
+            // 重复身份无法确定应更新哪个文件。
+            if (!versions.TryAdd(manifest.Id, manifest.Version)) versions[manifest.Id] = null;
+        }
+        return versions;
+    }
+
     // 仅信任 .NET 运行时/WPF 与 Shortpad.Contracts 的程序集引用，插件不得夹带其他依赖。
     private static readonly Lazy<HashSet<string>> Trusted = new(() =>
     {
@@ -62,6 +79,7 @@ internal static class MarketInstaller
             string filename = installed is null ? entry.Plugin.Id + ".dll" : Path.GetFileName(installed);
             string staged = Path.Combine(temp, filename);
             await File.WriteAllBytesAsync(staged, bytes, token);
+            await MarketProvenanceVerifier.VerifyAsync(staged, entry, token);
             var image = VerifiedPluginImage.Read(staged, entry.Release.Sha256,
                 name => name.FullName is { } full && Trusted.Value.Contains(full));
             var manifest = PluginManifestReader.Read(staged);
@@ -115,10 +133,12 @@ internal static class MarketInstaller
             if (stream.Length > MarketCatalog.MaxPackageBytes) throw new InvalidDataException("备份过大。");
             hash = Convert.ToHexString(SHA256.HashData(stream));
         }
-        if (!allowedEntries.Any(e => string.Equals(e.Plugin.Id, id, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(e.Release.Sha256, hash, StringComparison.OrdinalIgnoreCase)))
+        var trustedEntry = allowedEntries.FirstOrDefault(e => string.Equals(e.Plugin.Id, id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(e.Release.Sha256, hash, StringComparison.OrdinalIgnoreCase));
+        if (trustedEntry is null)
             // 只允许恢复到当前索引中仍被信任且未被撤销的版本。
             throw new InvalidDataException("备份版本不在当前可信索引中或已被撤销。");
+        await MarketProvenanceVerifier.VerifyAsync(backup, trustedEntry, token);
         var image = VerifiedPluginImage.Read(backup, hash, name => name.FullName is { } full && Trusted.Value.Contains(full));
         var manifest = PluginManifestReader.Read(backup);
         if (image.PluginId != id || manifest?.Id != id || manifest.MinHostApiVersion > HostProtocol.Version)

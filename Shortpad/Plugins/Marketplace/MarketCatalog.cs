@@ -111,8 +111,8 @@ internal static partial class MarketCatalog
             }
         }
         return entries.OrderBy(e => e.Plugin.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenByDescending(e => ParseVersion(e.Release.Version))
-            .ThenBy(e => e.Release.Version.Contains('-')).ToArray();
+            .ThenByDescending(e => e.Release.Version, Comparer<string>.Create((a, b) => MarketVersionStatus.Compare(a, b) ?? 0))
+            .ToArray();
     }
 
     internal static Version ParseVersion(string value) =>

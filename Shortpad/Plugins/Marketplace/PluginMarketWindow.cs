@@ -12,7 +12,7 @@ internal sealed class PluginMarketWindow : Window
         "https://api.github.com/repos/LJZ-Anonymity/Shortpad.PluginRegistry/contents/index.json?ref=main";
     private readonly TextBox source = new() { MinWidth = 260 };
     private readonly TextBox search = new() { Margin = new Thickness(0, 8, 0, 8) };
-    private readonly ListBox list = new() { DisplayMemberPath = nameof(MarketEntry.Label), MinHeight = 140 };
+    private readonly ListBox list = new() { DisplayMemberPath = nameof(MarketRow.Label), MinHeight = 140 };
     private readonly TextBlock details = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button refresh = new() { Content = "加载索引" };
@@ -20,11 +20,24 @@ internal sealed class PluginMarketWindow : Window
     private readonly Button install = new() { Content = "安装所选版本", IsEnabled = false };
     private readonly Button restore = new() { Content = "恢复上一备份", IsEnabled = false, Margin = new Thickness(8, 0, 0, 0) };
     private MarketEntry[] entries = [];
+    private Dictionary<string, string?> installed = new(StringComparer.OrdinalIgnoreCase);
+    private sealed record MarketRow(MarketEntry Entry, string? InstalledVersion, bool IsInstalled)
+    {
+        internal int? Comparison => InstalledVersion is null ? null : MarketVersionStatus.Compare(Entry.Release.Version, InstalledVersion);
+        public string Label => $"{Entry.Plugin.Name}  {Entry.Release.Version} · {State}";
+        internal string State => !IsInstalled ? "未安装" : Comparison switch
+        {
+            > 0 => $"可更新（已安装 {InstalledVersion}）",
+            0 => "已安装此版本",
+            < 0 => $"已安装较新版本 {InstalledVersion}",
+            _ => "已安装，版本待确认"
+        };
+    }
     internal bool Changed { get; private set; }
 
     internal PluginMarketWindow()
     {
-        Title = "插件索引安装与恢复";
+        Title = "插件市场";
         Width = 650;
         Height = 520;
         MinWidth = 440;
@@ -80,34 +93,45 @@ internal sealed class PluginMarketWindow : Window
             entries = [];
             Filter();
             entries = await MarketCatalog.LoadAsync(source.Text.Trim(), CancellationToken.None);
+            installed = await Task.Run(MarketInstaller.ReadInstalledVersions);
             Directory.CreateDirectory(Path.GetDirectoryName(SourceFile)!);
             File.WriteAllText(SourceFile, source.Text.Trim());
             Filter();
-            status.Text = $"已加载 {entries.Length} 个兼容版本。";
+            int updates = entries.GroupBy(e => e.Plugin.Id, StringComparer.OrdinalIgnoreCase)
+                .Count(g => installed.TryGetValue(g.Key, out var version) && version is not null &&
+                    g.Any(e => MarketVersionStatus.Compare(e.Release.Version, version) is > 0));
+            status.Text = $"已加载 {entries.Length} 个兼容版本，{updates} 个插件有更新。";
         });
         install.Click += async (_, _) =>
         {
-            if (list.SelectedItem is not MarketEntry entry) return;
-            if (MessageBox.Show(this, $"安装 {entry.Plugin.Name} {entry.Release.Version}？\n" +
+            if (list.SelectedItem is not MarketRow row) return;
+            var entry = row.Entry;
+            string operation = row.Comparison is > 0 ? "更新" : "安装";
+            if (MessageBox.Show(this, $"{operation} {entry.Plugin.Name} {entry.Release.Version}？\n" +
+                (row.IsInstalled ? row.State + "\n" : "") +
                 $"作者：{entry.Plugin.Author}\n仓库：{entry.Plugin.Repository}\nSHA-256：{entry.Release.Sha256}\n" +
-                "插件以当前用户权限运行，请确认信任索引和作者。",
+                "安装前通过 GitHub CLI 验证发布证明。插件以当前用户权限运行，请确认信任索引和作者。",
                 "确认安装", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             await RunAsync(async () =>
             {
                 await MarketInstaller.InstallAsync(entry, CancellationToken.None);
                 Changed = true;
-                status.Text = "安装完成。";
+                installed = await Task.Run(MarketInstaller.ReadInstalledVersions);
+                Filter(entry);
+                status.Text = operation + "完成。";
             });
         };
         restore.Click += async (_, _) =>
         {
-            if (list.SelectedItem is not MarketEntry entry ||
+            if (list.SelectedItem is not MarketRow row ||
                 MessageBox.Show(this, "恢复此插件最近一次备份？当前版本将被替换。", "确认恢复",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             await RunAsync(async () =>
             {
-                await MarketInstaller.RestorePreviousAsync(entry.Plugin.Id, entries, CancellationToken.None);
+                await MarketInstaller.RestorePreviousAsync(row.Entry.Plugin.Id, entries, CancellationToken.None);
                 Changed = true;
+                installed = await Task.Run(MarketInstaller.ReadInstalledVersions);
+                Filter(row.Entry);
                 status.Text = "备份已恢复。";
             });
         };
@@ -117,22 +141,28 @@ internal sealed class PluginMarketWindow : Window
 
     private static string SourceFile => Path.Combine(AppPathHelper.AppDataRoot, "PluginSettings", "market-source.txt");
 
-    private void Filter()
+    private void Filter(MarketEntry? selected = null)
     {
+        selected ??= (list.SelectedItem as MarketRow)?.Entry;
         string query = search.Text.Trim();
         list.ItemsSource = entries.Where(e => e.Plugin.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             e.Plugin.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            e.Plugin.Author.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            e.Plugin.Author.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Select(e => new MarketRow(e, installed.GetValueOrDefault(e.Plugin.Id), installed.ContainsKey(e.Plugin.Id))).ToArray();
+        if (selected is not null)
+            list.SelectedItem = list.Items.Cast<MarketRow>().FirstOrDefault(r => r.Entry == selected);
         ShowSelection();
     }
 
     private void ShowSelection()
     {
-        var entry = list.SelectedItem as MarketEntry;
+        var row = list.SelectedItem as MarketRow;
+        var entry = row?.Entry;
         install.IsEnabled = entry is not null;
+        install.Content = row?.Comparison is > 0 ? "更新所选插件" : "安装所选版本";
         restore.IsEnabled = entry is not null && MarketInstaller.HasBackup(entry.Plugin.Id);
         details.Text = entry is null ? "" :
-            $"{entry.Plugin.Description}\n{entry.Plugin.Id} · {entry.Plugin.License}\n{entry.Plugin.Repository}";
+            $"{row!.State}\n{entry.Plugin.Description}\n{entry.Plugin.Id} · {entry.Plugin.License}\n{entry.Plugin.Repository}";
     }
 
     private async Task RunAsync(Func<Task> operation)

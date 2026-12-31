@@ -4,6 +4,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Input;
+using System.Windows.Controls.Primitives;
 using Shortpad.UI.Media;
 
 namespace Shortpad.Plugins.Marketplace;
@@ -65,9 +66,15 @@ public sealed class PluginMarketPreview : UserControl
         DockPanel.SetDock(close, Dock.Right);
         heading.Children.Add(close);
         var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        title.MouseLeftButtonDown += (_, e) =>
+        surface.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+            for (DependencyObject? node = e.OriginalSource as DependencyObject; node != null && node != surface;
+                 node = node is ContentElement content ? ContentOperations.GetParent(content) ??
+                     (content as FrameworkContentElement)?.Parent : VisualTreeHelper.GetParent(node))
+            {
+                if (node is ButtonBase or ScrollBar || node is Border { Tag: MarketEntry }) return;
+            }
+            if (e.ButtonState == MouseButtonState.Pressed)
                 Window.GetWindow(this)?.DragMove();
         };
         var icon = new Rectangle { Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0),
@@ -126,18 +133,23 @@ public sealed class PluginMarketPreview : UserControl
         try
         {
             var entries = await MarketCatalog.LoadAsync(PluginMarketWindow.DefaultIndex, request.Token);
+            var installed = await Task.Run(MarketInstaller.ReadInstalledVersions, request.Token);
             if (request.IsCancellationRequested) return;
             var plugins = entries.GroupBy(e => e.Plugin.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First()).ToArray();
+            int updates = plugins.Count(e => installed.TryGetValue(e.Plugin.Id, out var version) && version is not null &&
+                MarketVersionStatus.Compare(e.Release.Version, version) is > 0);
             foreach (var entry in plugins)
             {
                 var card = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 6) };
+                    Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 6), Tag = entry };
                 card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
                 card.SetResourceReference(Border.BackgroundProperty, "WindowBackgroundBrush");
                 var content = new StackPanel();
                 content.Children.Add(new TextBlock { Text = entry.Plugin.Name, FontSize = 15, FontWeight = FontWeights.SemiBold });
-                content.Children.Add(new TextBlock { Text = $"{entry.Release.Version} · {entry.Plugin.Author}",
+                string update = installed.TryGetValue(entry.Plugin.Id, out var version) && version is not null &&
+                    MarketVersionStatus.Compare(entry.Release.Version, version) is > 0 ? $" · 可从 {version} 更新" : "";
+                content.Children.Add(new TextBlock { Text = $"{entry.Release.Version} · {entry.Plugin.Author}{update}",
                     FontSize = 12, Margin = new Thickness(0, 2, 0, 4), Opacity = .75 });
                 content.Children.Add(new TextBlock { Text = entry.Plugin.Description, TextWrapping = TextWrapping.Wrap });
                 card.Child = content;
@@ -165,7 +177,7 @@ public sealed class PluginMarketPreview : UserControl
                 };
                 cards.Children.Add(card);
             }
-            status.Text = plugins.Length == 0 ? "暂无兼容的插件。" : $"发现 {plugins.Length} 个兼容插件";
+            status.Text = plugins.Length == 0 ? "暂无兼容的插件。" : $"发现 {plugins.Length} 个兼容插件，{updates} 个可更新";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex)
