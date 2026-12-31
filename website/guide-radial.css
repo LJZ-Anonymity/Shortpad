@@ -1,0 +1,8 @@
+.radial-svg{width:min(370px,100%);height:auto;display:block}
+.radial-stage{display:grid;place-items:center;padding:12px}
+.radial-svg path{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.radial-svg text{fill:var(--ink);font:11px "Segoe UI","Microsoft YaHei",sans-serif;pointer-events:none}
+.radial-svg g{cursor:pointer;outline:none}
+.radial-svg g:hover path,.radial-svg g:focus path,.radial-svg g.selected path{fill:#405886;stroke:var(--blue)}
+.radial-svg g:hover text,.radial-svg g:focus text,.radial-svg g.selected text{fill:#fff}
+.radial-status{padding:0 16px 12px;font-size:13px}

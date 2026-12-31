@@ -43,3 +43,16 @@
 - 轮盘：Shortpad/Views/Settings/RadialSettingsControl.xaml、Shortpad/Services/Radial/
 - 插件与 MCP：Shortpad/Views/Settings/Integration/、docs/architecture/
 - 资源管理器：docs/design/EXPLORER_FILE_IMPORT.md
+
+## 指南展示方式
+
+指南首页提供入门入口和按功能浏览。普通说明页以步骤、选项解释和提示为主。
+
+面板、场景与搜索页可展开窗口操作示例。面板触发、外观和轮盘设置页提供按需展开的网页模拟。模拟数据不会写入 Shortpad 配置。真实截图可在有助于识别界面时补充。
+
+设计依据
+
+- [Diátaxis](https://diataxis.fr/)：区分入门教程、任务指导和功能参考。
+- [NN/g Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)：按需呈现次要内容。
+- [Carbon Forms](https://www.carbondesignsystem.com/building-blocks/core/patterns/forms)：只在相关时呈现额外输入。
+- [Google 图像指南](https://developers.google.com/style/images)：图片应提供文字难以表达的视觉信息。

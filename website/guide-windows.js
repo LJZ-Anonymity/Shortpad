@@ -1,8 +1,8 @@
 (function(){
-const targets=['panel','scene','pages','action','search'];
+const targets=['panel','scene','search'];
 function mount(){
  if(!targets.includes(location.hash.slice(1)))return;
- const main=document.querySelector('#main');if(!main||main.querySelector('.window-lab'))return;
+ const main=document.querySelector('#main');if(!main?.querySelector('.steps')||main.querySelector('.window-lab'))return;
  const lab=document.createElement('section');lab.className='window-lab';
  lab.innerHTML='<h2>窗口交互示例</h2><p>依据 Shortpad 窗口布局绘制。操作仅改变示例数据。</p><div class="window-frame"></div><p class="window-status" aria-live="polite">选择按钮试用，右键动作可查看菜单。</p>';
  const frame=lab.querySelector('.window-frame'),status=lab.querySelector('.window-status');
@@ -55,7 +55,8 @@ function mount(){
  frame.addEventListener('click',handle);status.addEventListener('click',handle);
  frame.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-slot]');if(b){e.preventDefault();menu(b.dataset.region,+b.dataset.slot)}});
  frame.addEventListener('change',e=>{if(e.target.matches('[data-scene]')){scene=e.target.value;draw();status.textContent='已切换示例场景'}});
- draw();const anchor=main.querySelector('.steps');if(anchor)anchor.after(lab);else main.append(lab);
+ draw();const disclosure=document.createElement('details');disclosure.className='window-disclosure';
+ const summary=document.createElement('summary');summary.textContent='查看窗口操作示例';disclosure.append(summary,lab);main.querySelector('.steps').after(disclosure);
 }
 const original=window.render;if(typeof original==='function')window.render=function(){original.apply(this,arguments);mount()};mount();
 })();
