@@ -336,7 +336,7 @@ namespace Shortpad.Managers
         /// </summary>
         private async Task ProcessUrlDrop(string url, int buttonID, string tableName)
         {
-            ImageSource iconSource = await iconManager.GetWebsiteIconAsync(url);
+            ImageSource? iconSource = await iconManager.GetWebsiteIconAsync(url);
             string iconPath = "";
             if (iconSource != null)
             {

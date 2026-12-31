@@ -25,6 +25,32 @@ public sealed class WebsiteIconTests
     [InlineData("https://127.0.0.1")]
     [InlineData("https://user:pass@example.com")]
     [InlineData("https://example.com:1234")]
-    public async Task InvalidOriginsReturnFallbackWithoutNetwork(string url)
-        => Assert.NotNull(await WebsiteIconFetcher.GetAsync(url));
+    public async Task InvalidOriginsReturnNullWithoutNetwork(string url)
+        => Assert.Null(await WebsiteIconFetcher.GetAsync(url));
+
+    [Fact]
+    public void DeclaredCdnIconIsAcceptedAndUntrustedLinksAreRejected()
+    {
+        var origin = new Uri("https://discord.com/");
+        const string html = """
+            <link rel="shortcut icon" href="https://cdn.prod.website-files.com/site/icon.png?tracking=1">
+            <link rel="apple-touch-icon" href="/touch.png">
+            <link rel="icon" href="https://127.0.0.1/private.png">
+            <link rel="icon" href="https://example.org/icon.png">
+            """;
+        var links = WebsiteIconFetcher.IconLinks(origin, html);
+        Assert.Equal(2, links.Count);
+        Assert.Equal("https://cdn.prod.website-files.com/site/icon.png", links[0].AbsoluteUri);
+        Assert.Equal("https://discord.com/touch.png", links[1].AbsoluteUri);
+    }
+
+    [Fact]
+    public void PngHeaderAcceptsSmallImagesAndRejectsOversizedImages()
+    {
+        byte[] header = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+            0, 0, 0, 32, 0, 0, 0, 32];
+        Assert.True(WebsiteIconFetcher.ValidHeader(header));
+        header[18] = 3;
+        Assert.False(WebsiteIconFetcher.ValidHeader(header));
+    }
 }

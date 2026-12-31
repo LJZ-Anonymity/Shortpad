@@ -451,7 +451,7 @@ namespace Shortpad.Managers
         /// <summary>
         /// 获取网站图标
         /// </summary>
-        public Task<ImageSource> GetWebsiteIconAsync(string websiteUrl) =>
+        public Task<ImageSource?> GetWebsiteIconAsync(string websiteUrl) =>
             Shortpad.Services.WebsiteIcons.WebsiteIconFetcher.GetAsync(websiteUrl);
 
         /// <summary>

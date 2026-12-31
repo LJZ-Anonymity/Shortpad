@@ -197,14 +197,18 @@ namespace Shortpad.Views.Actions.Editors
                 loadingWindow.Show();
 
                 // 调用异步版本，UI 线程不会阻塞，可以继续渲染 LoadingWindow
-                ImageSource icon = await _iconManager.GetWebsiteIconAsync(url); // 注意：这里需要调用新的异步方法
+                ImageSource? icon = await _iconManager.GetWebsiteIconAsync(url); // 注意：这里需要调用新的异步方法
                 if (version != _iconRequestVersion || _addWindow is null) return;
                 if (string.IsNullOrWhiteSpace(_addWindow.TitleTextBox.Text)) // 如果标题为空，则自动获取网站名称
                 {
                     _addWindow.TitleTextBox.Text = DomainHelper.GetWebsiteNameFromUrl(url);
                 }
 
-                if (icon == null) return;
+                if (icon == null)
+                {
+                    new ToastManager().Show("未能获取网站图标，请检查网络或手动选择图标。", ToastType.Warning);
+                    return;
+                }
 
                 // 设置图标
                 _addWindow.SetImageSource(icon);
