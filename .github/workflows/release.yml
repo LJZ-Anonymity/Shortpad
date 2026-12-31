@@ -59,6 +59,22 @@ jobs:
         run: |
           & ./.github/scripts/package-release.ps1 -PublishDir (Join-Path $env:RUNNER_TEMP 'shortpad-publish') -OutputDir (Join-Path $env:RUNNER_TEMP 'shortpad-package') -Version $env:RELEASE_VERSION
 
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: |
+          choco upgrade innosetup --version=6.7.1 --allow-downgrade -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'Inno Setup compiler not found' }
+          "INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
+
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          & ./.github/scripts/package-installer.ps1 -PublishDir (Join-Path $env:RUNNER_TEMP 'shortpad-publish') -OutputDir (Join-Path $env:RUNNER_TEMP 'shortpad-package') -Version $env:RELEASE_VERSION -Compiler $env:INNO_COMPILER
+
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
@@ -76,5 +92,6 @@ jobs:
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'shortpad-package'
           $zip = Join-Path $dir "Shortpad-$env:RELEASE_VERSION-win-x64.zip"
-          & gh release create $env:RELEASE_TAG $zip "$zip.sha256" --draft --verify-tag --title "Shortpad $env:RELEASE_VERSION" --notes-file "docs/releases/$env:RELEASE_VERSION.md"
+          $setup = Join-Path $dir "Shortpad-$env:RELEASE_VERSION-win-x64-setup.exe"
+          & gh release create $env:RELEASE_TAG $zip "$zip.sha256" $setup "$setup.sha256" --draft --verify-tag --title "Shortpad $env:RELEASE_VERSION" --notes-file "docs/releases/$env:RELEASE_VERSION.md"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
