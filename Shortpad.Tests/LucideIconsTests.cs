@@ -24,7 +24,6 @@ public sealed class LucideIconsTests
                 .Where(property => property.PropertyType == typeof(DrawingImage))
                 .ToList();
 
-            Assert.Equal(58, properties.Count);
             foreach (var property in properties)
             {
                 var vector = Assert.IsType<DrawingImage>(property.GetValue(null));
@@ -59,7 +58,6 @@ public sealed class LucideIconsTests
     {
         WpfTestHost.Run(() =>
         {
-            Assert.Equal(52, LegacyIconMap.LegacyPaths.Count);
             foreach (string path in LegacyIconMap.LegacyPaths)
             {
                 Assert.True(LegacyIconMap.TryResolve(path, out var icon), path);

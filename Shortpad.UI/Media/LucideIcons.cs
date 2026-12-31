@@ -179,6 +179,10 @@ public static class LucideIcons
         Geometry.Parse("M12 16v-4"),
         Geometry.Parse("M12 8h.01"));
 
+    public static DrawingImage ExternalLink { get; } = Create(
+        Geometry.Parse("M13 5h6v6 M19 5 9 15"),
+        Geometry.Parse("M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"));
+
     public static DrawingImage SquareArrowUp { get; } = Create(
         new RectangleGeometry(new Rect(3, 3, 18, 18), 2, 2),
         Geometry.Parse("m16 12-4-4-4 4"),

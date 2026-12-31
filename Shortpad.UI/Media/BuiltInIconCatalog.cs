@@ -13,6 +13,7 @@ public static class BuiltInIconCatalog
         new("文件", "/Resources/Images/Actions/action_open_file.png", "File", LucideIcons.File),
         new("文件夹", "/Resources/Images/Actions/action_open_folder.png", "FolderOpen", LucideIcons.FolderOpen),
         new("运行", "/Resources/Images/Actions/action_run.png", "FilePlay", LucideIcons.FilePlay),
+        new("外部链接", "shortpad-icon:ExternalLink", "ExternalLink", LucideIcons.ExternalLink),
         new("网址", "/Resources/Images/Actions/action_open_web.png", "Link", LucideIcons.Link),
         new("插件", "/Resources/Images/Actions/action_load_plugin.png", "Puzzle", LucideIcons.Puzzle),
         new("命令", "/Resources/Images/Actions/action_execute_command.png", "SquareTerminal", LucideIcons.SquareTerminal),

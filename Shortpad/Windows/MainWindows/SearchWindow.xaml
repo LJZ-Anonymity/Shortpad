@@ -170,7 +170,7 @@
                             </Button>
                             <Button x:Name="OpenUrlCommandButton" Style="{StaticResource SearchButtonStyle}" Click="OpenUrlCommandButton_Click" Visibility="Collapsed">
                                 <Grid>
-                                    <ui:IconImage x:Name="OpenUrlIcon" Source="{x:Static icons:LucideIcons.Globe}" Color="{DynamicResource ImageBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Height="36" Width="36" Margin="10,0,0,0"/>
+                                    <ui:IconImage x:Name="OpenUrlIcon" Source="{x:Static icons:LucideIcons.ExternalLink}" Color="{DynamicResource ImageBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Height="36" Width="36" Margin="10,0,0,0"/>
                                     <TextBlock Text="打开网址" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="51,8,0,0"/>
                                     <TextBlock x:Name="OpenUrlCommandButton_Text" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="51,0,0,9" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                     <TextBlock x:Name="OpenUrlCommandButton_Title" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="120,8,0,0" FontSize="16"/>
