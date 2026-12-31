@@ -106,12 +106,10 @@
 
 ### 工具契约
 
-提供 `shortpad_search(query, limit=8)`、`shortpad_run(actionId)` 和本机专用的
-`shortpad_status(executionId, cancel=false)`。组合动作默认禁用，须在 MCP 设置中明确启用。
+提供 `shortpad_search(query, limit=8)` 和 `shortpad_run(actionId)`。组合动作默认禁用，须在 MCP 设置中明确启用。
 只支持独立获准的普通引用步骤，拒绝内嵌、嵌套及插件步骤。执行前逐步复核授权。
-组合动作返回 executionId；状态为 running、cancelling、completed、failed 或 cancelled。
-completed 仅表示各步骤的执行请求已完成，不保证外部程序内部任务完成。
-cancel=true 请求停止后续步骤，不撤销已触发的操作。记录仅保留在当前服务进程内约五分钟。
+组合动作的 run 请求等待各步骤的执行请求结束，返回 completed 或 failed，并附 dispatched 数量及可用的 failedStep（从 1 开始）。
+取消请求会停止后续步骤，已触发的操作不会撤销。客户端超时或断连时结果可能未知，请勿自动重试。
 
 没有有效 ID 时，用用户意图中的短关键词（如“浏览器”）搜索，无需猜测完整标题。支持标题子串、英文首字母和多关键词。无结果时可用更短或同义名称重试；同义词由调用方选择，服务不自动扩展。空列表也可能表示类型或单动作权限不允许。搜索只读。
 
@@ -125,7 +123,7 @@ cancel=true 请求停止后续步骤，不撤销已触发的操作。记录仅�
 
 ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Location 保存单行命令原文，Data1 保存管理员运行标志，Data2、Data3 留空。平台层负责启动原生终端。Windows 使用 CMD 和 UAC，Linux 使用已安装的终端及可选 sudo，macOS 使用 Terminal 及可选 sudo。Windows 中调用 PowerShell 可使用 `powershell -Command "命令"`。目前主程序仍为 Windows WPF，Linux 和 macOS 的界面及实际运行尚未验收。
 
-普通动作的 triggered 不代表外部任务完成。组合动作使用 shortpad_status 查询步骤请求状态。
+普通动作的 triggered 和组合动作的 completed 均不代表外部程序内部任务完成。
 ---
 
 ## 插件 Id 与数据目录

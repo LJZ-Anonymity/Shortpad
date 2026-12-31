@@ -73,7 +73,7 @@ public sealed class McpLoopbackTests
         Assert.Equal(1, calls);
     }
 
-    private sealed class Fake : IMcpActionService, IMcpSearchSession, IMcpExecutionStatus
+    private sealed class Fake : IMcpActionService, IMcpSearchSession
     {
         internal long Time;
         internal int Executions;
@@ -89,10 +89,8 @@ public sealed class McpLoopbackTests
         public ActionInfo? GetById(int buttonId, string tableName) => null;
         public Task<ActionRunResult> RunAsync(int buttonId, string tableName) => throw new NotSupportedException();
         public IReadOnlyList<McpSearchItem> Search(string query, int limit = 8) => session.Search(query, limit);
-        public Task<McpCommandResult> Run(string actionId, CancellationToken ct) => session.Run(actionId, ct);
-        public McpExecutionStatus GetStatus(string executionId) => executionId == "test-execution"
-            ? new("completed", "ok", 2) : new("failed", "invalid_execution_id");
-        public McpExecutionStatus Cancel(string executionId) => GetStatus(executionId);
+        public Task<McpCommandResult> Run(string actionId, CancellationToken ct) => actionId == "sequence-test"
+            ? Task.FromResult(new McpCommandResult("failed", "step_failed", "步骤失败。", 1, 2)) : session.Run(actionId, ct);
     }
 
     private static async Task<JsonDocument> Send(HttpClient client, Uri endpoint, object payload, string? token)
@@ -124,14 +122,14 @@ public sealed class McpLoopbackTests
         Assert.Equal("auth_failed", (await McpConnectionProbe.TestAsync(client, endpoint, "wrong")).Code);
         var probe = await McpConnectionProbe.TestAsync(client, endpoint, "test-token");
         Assert.Equal("ok", probe.Code);
-        Assert.Equal(3, probe.ToolCount);
+        Assert.Equal(2, probe.ToolCount);
         using var init = await Send(client, endpoint, new { jsonrpc = "2.0", id = 1, method = "initialize",
             @params = new { protocolVersion = "2025-03-26", capabilities = new { }, clientInfo = new { name = "test", version = "1" } } }, "test-token");
         using var initialized = await Send(client, endpoint, new { jsonrpc = "2.0", method = "notifications/initialized" }, "test-token");
         using var list = await Send(client, endpoint, new { jsonrpc = "2.0", id = 2, method = "tools/list" }, "test-token");
         var names = list.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray()
             .Select(t => t.GetProperty("name").GetString()).OrderBy(x => x).ToArray();
-        Assert.Equal(new[] { "shortpad_run", "shortpad_search", "shortpad_status" }, names);
+        Assert.Equal(new[] { "shortpad_run", "shortpad_search" }, names);
         async Task<JsonElement> Call(string name, object args, int id)
         {
             using var doc = await Send(client, endpoint, new { jsonrpc = "2.0", id, method = "tools/call",
@@ -139,10 +137,10 @@ public sealed class McpLoopbackTests
             return doc.RootElement.GetProperty("result").GetProperty("structuredContent").Clone();
         }
         var search = await Call("shortpad_search", new { query = "GitHub" }, 3);
-        var status = await Call("shortpad_status", new { executionId = "test-execution" }, 9);
-        Assert.Equal("completed", status.GetProperty("status").GetString());
-        Assert.Equal(2, status.GetProperty("dispatched").GetInt32());
-        Assert.Equal("invalid_execution_id", (await Call("shortpad_status", new { executionId = "bad" }, 10)).GetProperty("code").GetString());
+        var sequence = await Call("shortpad_run", new { actionId = "sequence-test" }, 9);
+        Assert.Equal("step_failed", sequence.GetProperty("code").GetString());
+        Assert.Equal(1, sequence.GetProperty("dispatched").GetInt32());
+        Assert.Equal(2, sequence.GetProperty("failedStep").GetInt32());
         var actionId = search.GetProperty("items")[0].GetProperty("actionId").GetString()!;
         Assert.Equal(0, fake.Executions);
         Assert.Equal("invalid_id", (await Call("shortpad_run", new { actionId = "fake" }, 4)).GetProperty("code").GetString());

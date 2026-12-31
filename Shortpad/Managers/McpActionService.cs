@@ -11,7 +11,7 @@ using System.Text.Json;
 
 namespace Shortpad.Managers
 {
-    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession, IMcpCancellableSearchSession, IMcpExecutionStatus
+    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession, IMcpCancellableSearchSession
     {
         private readonly ButtonDatabase _db = new();
         private readonly Func<ActionType, bool>? _isActionAllowed;
@@ -19,7 +19,7 @@ namespace Shortpad.Managers
         private readonly Func<ButtonData, bool> _isActionGranted;
         private readonly Func<ButtonData, string, CancellationToken, Task>? _dispatch;
         private readonly McpSearchSession _session;
-        private static readonly SequenceExecutionRegistry _executions = new();
+        private static readonly SemaphoreSlim SequenceSlots = new(32, 32);
         private readonly McpExternalSearchSession? _external;
         private readonly Func<ButtonData, McpVerifiedPlugin?> _describePlugin;
         private readonly McpPluginSearchCache? _pluginSearchCache;
@@ -117,10 +117,28 @@ namespace Shortpad.Managers
                     var latest = ReadSnapshot(info.ButtonId, info.TableName);
                     return latest is not null && latest.Allowed && latest.Fingerprint == expected.Fingerprint;
                 }
-                var result = _executions.Start((report, token) =>
-                    new ActionManager().RunAuthorizedSequenceAsync(data, Authorized, CanRunSequenceChild, report, token));
-                if (result.Status == "running") _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
-                return result;
+                if (!SequenceSlots.Wait(0)) return new("failed", "busy", "组合动作正在繁忙，请稍后重试。");
+                int dispatched = 0;
+                int? failedStep = null;
+                void Report(SequenceStepUpdate update)
+                {
+                    if (update.State == SequenceStepState.Dispatched) dispatched++;
+                    if (update.State == SequenceStepState.Failed) failedStep = update.Number;
+                }
+                try
+                {
+                    bool ok = await Task.Run(() => new ActionManager().RunAuthorizedSequenceAsync(
+                        data, Authorized, CanRunSequenceChild, Report, ct), ct);
+                    _onCallLogged?.Invoke(data.Title, ok ? "完成" : "失败", info.TableName);
+                    return ok ? new("completed", "ok", "各步骤请求已完成。", dispatched)
+                        : new("failed", failedStep.HasValue ? "step_failed" : "execution_failed",
+                            "组合动作已停止，请检查步骤和权限。", dispatched, failedStep);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                { return new("cancelled", "cancelled", "请求已取消，已触发的步骤不会撤销。", dispatched); }
+                catch (Exception)
+                { return new("failed", "execution_failed", "组合动作执行请求失败。", dispatched, failedStep); }
+                finally { SequenceSlots.Release(); }
             }
             if (data.ActionType == ActionType.LoadPlugin)
             {
@@ -153,9 +171,6 @@ namespace Shortpad.Managers
                 return false;
             return true;
         }
-
-        public McpExecutionStatus GetStatus(string executionId) => _executions.GetStatus(executionId);
-        public McpExecutionStatus Cancel(string executionId) => _executions.Cancel(executionId);
 
         internal static IReadOnlyList<McpConsentItem> ListConsentItems()
         {

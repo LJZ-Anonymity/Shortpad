@@ -263,7 +263,7 @@
                     <TextBlock Text="默认配置不含真实令牌；复制含令牌的配置会将其写入剪贴板。" Style="{StaticResource McpCaption}"/>
                     <TextBlock Text="{Binding ClientConfigLanHint}" Style="{StaticResource McpCaption}" Visibility="{Binding ClientConfigLanHintVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
                     <Expander Style="{StaticResource ChevronExpander}" Header="智能体能做什么" Margin="0,12,0,0">
-                        <TextBlock Text="shortpad_search：搜索允许执行的动作。shortpad_run：使用 actionId 触发动作。shortpad_status：本机查询组合动作进度，或请求取消后续步骤。" TextWrapping="Wrap" Margin="4,8,0,0"/>
+                        <TextBlock Text="shortpad_search：搜索允许执行的动作。shortpad_run：使用 actionId 触发动作，组合动作直接返回步骤结果。" TextWrapping="Wrap" Margin="4,8,0,0"/>
                     </Expander>
                 </StackPanel>
             </Border>
