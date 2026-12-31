@@ -130,11 +130,11 @@
                         </Grid>
                     </Border>
                     <WrapPanel Margin="0,8,0,0">
-                    <Button x:Name="BlacklistDragButton" Style="{StaticResource SettingsButton}" ToolTip="点击或按住拖动。点击进入选择模式时可最小化当前窗口。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Width="204" Height="27" Click="BlacklistDragButton_Click">
-                        <Grid Width="204">
-                            <TextBlock Text="拖动到要禁用Shortpad的窗口上" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="12" Margin="30,0,0,0"/>
-                            <ui:IconImage Source="{x:Static icons:LucideIcons.Crosshair}" Color="{DynamicResource ImageBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7,0,0,0" Height="18" Width="18"/>
-                        </Grid>
+                    <Button x:Name="BlacklistDragButton" Style="{StaticResource SettingsTextButton}" ToolTip="点击或按住拖动。点击进入选择模式时可最小化当前窗口。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Height="27" Click="BlacklistDragButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:IconImage Source="{x:Static icons:LucideIcons.Crosshair}" Color="{DynamicResource ImageBrush}" VerticalAlignment="Center" Margin="0,0,5,0" Height="18" Width="18"/>
+                            <TextBlock Text="拖动到要禁用Shortpad的窗口上" VerticalAlignment="Center" FontSize="12"/>
+                        </StackPanel>
                     </Button>
                     <Button x:Name="BlacklistAddButton" Content="添加..." Style="{StaticResource SettingsTextButton}" ToolTip="增加特殊的应用" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Height="27" Click="BlacklistAddButton_Click"/>
                     <Button x:Name="UnknownProcessButton" Content="无法识别的应用" Style="{StaticResource SettingsTextButton}" ToolTip="无法识别的应用统一使用unknown-proc.exe表示。" HorizontalAlignment="Left" Margin="0,0,8,6" VerticalAlignment="Top" Height="27" Click="UnknownProcessButton_Click"/>

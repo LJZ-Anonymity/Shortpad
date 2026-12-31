@@ -1,37 +1,11 @@
 <UserControl x:Class="Shortpad.Views.Actions.Editors.ActionSequenceEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="OnLoaded">
     <UserControl.Resources>
-        <Style x:Key="SequenceItem" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Margin" Value="2"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Surface" CornerRadius="6" Padding="8,5" BorderThickness="1" BorderBrush="Transparent">
-                            <ContentPresenter/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ComboBoxItemSelectedBrush}"/>
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ControlFocusBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="SequenceList" TargetType="ListBox">
             <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="ItemContainerStyle" Value="{StaticResource SequenceItem}"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource PickerListItemStyle}"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
         </Style>
@@ -42,18 +16,18 @@
         <TextBlock Text="执行步骤" Margin="0,0,0,5"/>
         <ListBox x:Name="Ordered" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="150"/>
         <WrapPanel Margin="0,6,0,8">
-            <Button Content="新建步骤" Style="{StaticResource WhiteButton}" Padding="10,0" Click="NewClick" Margin="0,0,5,4"/>
-            <Button Content="编辑步骤" Style="{StaticResource WhiteButton}" Padding="10,0" Click="EditClick" Margin="0,0,5,4"/>
-            <Button Content="删除" Style="{StaticResource WhiteButton}" Padding="10,0" Click="RemoveClick" Margin="0,0,5,4"/>
-            <Button Content="上移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="UpClick" Margin="0,0,5,4"/>
-            <Button Content="下移" Style="{StaticResource WhiteButton}" Padding="10,0" Click="DownClick" Margin="0,0,5,4"/>
+            <Button Content="新建步骤" Style="{StaticResource ContentWhiteButton}" Click="NewClick" Margin="0,0,5,4"/>
+            <Button Content="编辑步骤" Style="{StaticResource ContentWhiteButton}" Click="EditClick" Margin="0,0,5,4"/>
+            <Button Content="删除" Style="{StaticResource ContentWhiteButton}" Click="RemoveClick" Margin="0,0,5,4"/>
+            <Button Content="上移" Style="{StaticResource ContentWhiteButton}" Click="UpClick" Margin="0,0,5,4"/>
+            <Button Content="下移" Style="{StaticResource ContentWhiteButton}" Click="DownClick" Margin="0,0,5,4"/>
         </WrapPanel>
         <TextBlock Text="引用已有动作" Margin="0,0,0,5"/>
         <TextBox x:Name="Filter" Style="{StaticResource RoundedTextBox}" TextChanged="FilterChanged"/>
         <ListBox x:Name="Available" Style="{StaticResource SequenceList}" DisplayMemberPath="Label" Height="100" Margin="0,5,0,0"/>
         <WrapPanel Margin="0,5,0,4">
-            <Button Content="添加引用" Style="{StaticResource WhiteButton}" Padding="10,0" Click="AddClick" Margin="0,0,5,4"/>
-            <Button Content="复制为内部步骤" Style="{StaticResource WhiteButton}" Padding="10,0" Click="CopyClick"/>
+            <Button Content="添加引用" Style="{StaticResource ContentWhiteButton}" Click="AddClick" Margin="0,0,5,4"/>
+            <Button Content="复制为内部步骤" Style="{StaticResource ContentWhiteButton}" Click="CopyClick"/>
         </WrapPanel>
         <TextBlock Text="内部步骤仅保存在组合中；引用会使用原动作的最新配置。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
         <TextBlock Text="按顺序触发；失败即停止，再次触发组合可取消后续步骤。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>

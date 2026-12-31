@@ -129,9 +129,9 @@
             <Border x:Name="SettingsFooter" Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                     Padding="0,10,0,2" Margin="0,4,0,0">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="CancelSettingsButton" Content="撤销修改" Style="{StaticResource SettingsButton}"
-                            Width="90" Height="34" Margin="0,0,8,0" Click="CancelSettingsButton_Click"/>
-                    <Button Content="应用设置" Style="{StaticResource SettingsButton}" Width="100" Height="34" Click="ApplySettings"/>
+                    <Button x:Name="CancelSettingsButton" Content="撤销修改" Style="{StaticResource SettingsTextButton}"
+                            MinWidth="90" Height="34" Margin="0,0,8,0" Click="CancelSettingsButton_Click"/>
+                    <Button Content="应用设置" Style="{StaticResource SettingsTextButton}" MinWidth="100" Height="34" Click="ApplySettings"/>
                 </StackPanel>
             </Border>
         </Grid>

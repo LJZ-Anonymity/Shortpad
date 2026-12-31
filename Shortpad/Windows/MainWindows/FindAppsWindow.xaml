@@ -14,9 +14,9 @@
         <TextBox x:Name="SearchTextBox" Style="{StaticResource RoundedTextBox}"
                  TextChanged="SearchTextBox_TextChanged" ToolTip="搜索应用名称或路径"/>
         <WrapPanel Grid.Row="1" Margin="0,8,0,8">
-            <Button Style="{StaticResource WhiteButton}" Content="刷新" Padding="12,0" Margin="0,0,6,4" Click="RefreshButton_Click"/>
-            <Button Style="{StaticResource WhiteButton}" Content="浏览文件" Padding="12,0" Margin="0,0,6,4" Click="BrowseButton_Click"/>
-            <Button x:Name="SelectWindowButton" Style="{StaticResource WhiteButton}" Padding="10,0" Margin="0,0,0,4" Click="SelectWindowButton_Click">
+            <Button Style="{StaticResource ContentWhiteButton}" Content="刷新" Margin="0,0,6,4" Click="RefreshButton_Click"/>
+            <Button Style="{StaticResource ContentWhiteButton}" Content="浏览文件" Margin="0,0,6,4" Click="BrowseButton_Click"/>
+            <Button x:Name="SelectWindowButton" Style="{StaticResource ContentWhiteButton}" Margin="0,0,0,4" Click="SelectWindowButton_Click">
                 <StackPanel Orientation="Horizontal">
                     <ui:IconImage Source="{x:Static icons:LucideIcons.Crosshair}" Color="{DynamicResource ImageBrush}" Width="15" Height="15" Margin="0,0,5,0"/>
                     <TextBlock Text="选择窗口"/>
@@ -24,6 +24,9 @@
             </Button>
         </WrapPanel>
         <ListView Grid.Row="2" x:Name="ApplicationsListView" SelectionMode="Single"
+                  Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                  ItemContainerStyle="{StaticResource PickerListItemStyle}"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                   ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
                   VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
@@ -31,7 +34,7 @@
             <ListView.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Grid Margin="5,4">
+                    <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Image Source="{Binding Icon}" Width="28" Height="28" Stretch="Uniform"/>
                         <StackPanel Grid.Column="1" Margin="8,0,5,0">
@@ -46,8 +49,8 @@
         <Grid Grid.Row="3" Margin="0,10,0,0">
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SaveButton" Content="选择" Style="{StaticResource BlueButton}" Padding="14,0" IsEnabled="False" Click="SaveApp" Margin="0,0,6,0"/>
-                <Button Content="取消" Style="{StaticResource WhiteButton}" Padding="14,0" Click="CloseThisWindow"/>
+                <Button x:Name="SaveButton" Content="选择" Style="{StaticResource ContentBlueButton}" IsEnabled="False" Click="SaveApp" Margin="0,0,6,0"/>
+                <Button Content="取消" Style="{StaticResource ContentWhiteButton}" Click="CloseThisWindow"/>
             </StackPanel>
         </Grid>
     </Grid>
