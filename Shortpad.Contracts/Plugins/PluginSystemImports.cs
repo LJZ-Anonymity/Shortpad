@@ -7,7 +7,7 @@ public static class PluginSystemImports
     {
         ["shell32.dll"] = new(StringComparer.Ordinal) { "SHEmptyRecycleBin", "SHUpdateRecycleBinIcon" },
         ["psapi.dll"] = new(StringComparer.Ordinal) { "EmptyWorkingSet" },
-        ["kernel32.dll"] = new(StringComparer.Ordinal) { "OpenProcess", "CloseHandle" },
+        ["kernel32.dll"] = new(StringComparer.Ordinal) { "OpenProcess", "CloseHandle", "GlobalMemoryStatusEx" },
         ["user32.dll"] = new(StringComparer.Ordinal) { "GetForegroundWindow", "GetWindowThreadProcessId" }
     };
 
