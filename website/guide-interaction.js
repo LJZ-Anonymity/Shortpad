@@ -1,6 +1,7 @@
 (function(){
 const actions=[['▣','程序','打开常用程序'],['▤','文件','打开常用文件'],['▰','文件夹','打开工作目录'],['↗','网页','打开常用网址'],['⌘','命令','执行配置的命令'],['✎','文本','输入常用文本']];
 function mount(){
+if(location.hash && location.hash!=='#home')return;
 const hero=document.querySelector('main .hero');if(!hero)return;
 const p=document.createElement('section');p.className='playground';p.innerHTML='<div class="play-head"><strong>动手体验 · 界面示意</strong><div class="play-tabs"><button data-mode="panel" aria-pressed="true">快捷面板</button><button data-mode="wheel" aria-pressed="false">轮盘</button></div></div><div class="play-stage"></div><div class="play-status" aria-live="polite"></div>';hero.after(p);
 let mode='panel';const stage=p.querySelector('.play-stage'),status=p.querySelector('.play-status');
