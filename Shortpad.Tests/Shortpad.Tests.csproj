@@ -7,9 +7,6 @@
     <IsPackable>false</IsPackable>
     <UseWPF>true</UseWPF>
     <Platforms>AnyCPU</Platforms>
-    <OutputType>Exe</OutputType>
-    <GenerateProgramFile>false</GenerateProgramFile>
-    <StartupObject>Shortpad.Tests.Navigation.SettingsNavigationSmoke</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
@@ -38,9 +35,6 @@
     <Copy SourceFiles="@(_PluginHostFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 
-  <ItemGroup>
-    <Resource Include="..\Shortpad\Resources\Images\Windows\window_settings.png"
-              Link="Resources/Images/Windows/window_settings.png" />
-  </ItemGroup>
+
 
 </Project>
