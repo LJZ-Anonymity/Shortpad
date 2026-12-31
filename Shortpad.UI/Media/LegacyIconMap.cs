@@ -94,6 +94,8 @@ public static class LegacyIconMap
             return false;
         }
 
+        if (BuiltInIconCatalog.TryResolve(legacyPath.Trim(), out icon)) return true;
+
         string normalized = legacyPath.Trim().Replace('\\', '/');
         const string packPrefix = "pack://application:,,,";
         if (normalized.StartsWith(packPrefix, StringComparison.OrdinalIgnoreCase))

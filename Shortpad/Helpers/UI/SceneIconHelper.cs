@@ -79,7 +79,7 @@ namespace Shortpad.Helpers.UI
         private static FrameworkElement CreateImageControl(SceneData sceneData, ImageSource source, bool isMenu)
         {
             int size = isMenu ? 16 : 24;
-            if (IsDefaultScene(sceneData.SceneName))
+            if (IsDefaultScene(sceneData.SceneName) || Shortpad.UI.Converters.IsLucideIconConverter.IsBuiltIn(source))
             {
                 // 默认场景使用单色蒙版，跟随主题图标颜色；自定义场景保留原图颜色。
                 var icon = new IconImage

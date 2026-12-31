@@ -10,6 +10,21 @@ namespace Shortpad.Tests.UI;
 public sealed class IconPickerTests
 {
     [Fact]
+    public void BuiltInCatalogPathsResolveToSharedVectorImages()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var items = BuiltInIconCatalog.Items;
+            Assert.Equal(items.Count, items.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.All(items, item =>
+            {
+                Assert.True(LegacyIconMap.TryResolve(item.Path, out var image));
+                Assert.Same(item.Image, image);
+            });
+        });
+    }
+
+    [Fact]
     public void BuiltInSearchAndSelectionReturnVectorIdentity()
     {
         WpfTestHost.Run(() =>

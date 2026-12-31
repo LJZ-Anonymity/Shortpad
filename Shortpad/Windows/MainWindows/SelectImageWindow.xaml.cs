@@ -56,28 +56,9 @@ public partial class SelectImageWindow : Window
         RefreshChoices();
     }
 
-    private static List<IconChoice> BuiltIns()
-    {
-        (string Name, string Path)[] entries =
-        [
-            ("文件", "Actions/action_open_file"), ("文件夹", "Actions/action_open_folder"),
-            ("运行", "Actions/action_run"), ("网址", "Actions/action_open_web"),
-            ("插件", "Actions/action_load_plugin"), ("命令", "Actions/action_execute_command"),
-            ("文本片段", "Actions/action_text_snippet"), ("组合动作", "Actions/action_sequence"),
-            ("动作页", "Actions/action_open_page"), ("复制", "Actions/action_copy"),
-            ("剪切", "Actions/action_cut"), ("编辑", "Actions/action_edit"),
-            ("导入", "Actions/action_import"), ("粘贴", "Actions/paste_text"),
-            ("全局", "Scenes/scene_global"), ("桌面", "Scenes/scene_desktop"),
-            ("设置", "Windows/window_settings"), ("搜索", "Buttons/button_search")
-        ];
-        return entries.Select(entry =>
-        {
-            string path = "/Resources/Images/" + entry.Path + ".png";
-            // 旧 PNG 路径统一经兼容映射解析为矢量图标；无法解析的条目直接隐藏。
-            LegacyIconMap.TryResolve(path, out var image);
-            return new IconChoice(entry.Name, path, image, true);
-        }).Where(x => x.Preview != null).ToList();
-    }
+    private static List<IconChoice> BuiltIns() =>
+        BuiltInIconCatalog.Items.Select(item =>
+            new IconChoice(item.Name, item.Path, item.Image, true, searchText: item.Keyword)).ToList();
 
     private static List<IconChoice> SystemChoices()
     {
@@ -117,7 +98,7 @@ public partial class SelectImageWindow : Window
             source = local;
         }
         string query = SearchBox.Text.Trim();
-        filtered = source.Where(x => x.FileName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+        filtered = source.Where(x => x.Matches(query)).ToList();
         ImageItems.Clear();
         loaded = 0;
         SelectedImagePath = "";
@@ -200,12 +181,15 @@ public sealed class IconChoice : INotifyPropertyChanged
     private int started;
     public string FileName { get; }
     public string Path { get; }
+    private string? SearchText { get; }
+    public bool Matches(string query) => FileName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        (SearchText?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
     public bool IsVector { get; }
     public bool IsLocal { get; }
     public bool IsSystem => !IsLocal && !IsVector;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public IconChoice(string name, string path, ImageSource? image = null, bool vector = false, bool local = false)
-    { FileName = name; Path = path; preview = image; IsVector = vector; IsLocal = local; }
+    public IconChoice(string name, string path, ImageSource? image = null, bool vector = false, bool local = false, string? searchText = null)
+    { FileName = name; Path = path; preview = image; IsVector = vector; IsLocal = local; SearchText = searchText; }
     public ImageSource? Preview
     {
         get
