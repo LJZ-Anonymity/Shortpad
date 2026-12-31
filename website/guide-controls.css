@@ -9,3 +9,8 @@
 .lab-input input[type=range]{width:clamp(70px,12vw,160px)}
 .lab-footer{display:flex;align-items:center;gap:12px;margin-top:15px;color:var(--muted);font-size:12px}
 @media(max-width:680px){.lab-row{flex-wrap:wrap}.control-lab{padding:14px}}
+.lab-appearance-preview{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--sample-bg);color:var(--sample-text);overflow:auto}
+.lab-appearance-preview[hidden]{display:none}
+.lab-appearance-preview section{display:grid;grid-template-columns:repeat(4,var(--sample-size));gap:var(--sample-gap);margin-top:8px}
+.lab-appearance-preview section span{display:grid;place-items:center;height:var(--sample-size);border:var(--sample-border) solid var(--line);border-radius:var(--sample-radius);background:var(--sample-blank);font-size:var(--sample-font)}
+.lab-appearance-preview section span:nth-child(-n+3){background:var(--sample-button)}

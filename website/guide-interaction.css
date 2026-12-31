@@ -17,3 +17,9 @@
 .wheel-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--blue);font-size:22px}
 .play-status{padding:10px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);min-height:44px}
 .play-status b{color:var(--blue)}
+.radial-svg{width:min(360px,100%);height:auto;display:block}
+.radial-svg path{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.radial-svg text{fill:var(--ink);font:11px "Segoe UI","Microsoft YaHei",sans-serif;pointer-events:none}
+.radial-svg g{cursor:pointer;outline:none}
+.radial-svg g:hover path,.radial-svg g:focus path,.radial-svg g.selected path{fill:#405886;stroke:var(--blue)}
+.radial-svg g:hover text,.radial-svg g:focus text,.radial-svg g.selected text{fill:#fff}
