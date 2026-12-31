@@ -15,24 +15,29 @@
         <MenuItem Header="向下滚动" Margin="0,0,0,3" Command="ScrollBar.LineDownCommand" Style="{StaticResource CustomMenuItemStyle}"/>
     </ContextMenu>
 
-    <!-- 自定义 Thumb 样式，用于滚动条的滑块 -->
     <Style x:Key="ScrollThumb" TargetType="{x:Type Thumb}">
         <Setter Property="Background" Value="{DynamicResource ScrollThumbBrush}"/>
         <Setter Property="Tag" Value="Vertical"/>
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate>
-                    <!-- 设置圆角矩形背景，圆角半径为 3 -->
-                    <Border x:Name="Rectangle" CornerRadius="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{TemplateBinding Background}"/>
-
-                    <!-- 设置触发器 -->
+                <ControlTemplate TargetType="{x:Type Thumb}">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Surface" Width="2" CornerRadius="3"
+                                HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                IsHitTestVisible="False" Background="{TemplateBinding Background}"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="SurfaceScale"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
-                        <!-- 当滑块为纵向时，滑块宽度为 2 -->
-                        <Trigger Property="Tag" Value="Vertical">
-                            <Setter TargetName="Rectangle" Property="Height" Value="Auto"/>
-                            <Setter TargetName="Rectangle" Property="Width" Value="2"/>
+                        <Trigger Property="Tag" Value="Horizontal">
+                            <Setter TargetName="Surface" Property="Width" Value="Auto"/>
+                            <Setter TargetName="Surface" Property="Height" Value="2"/>
+                            <Setter TargetName="Surface" Property="HorizontalAlignment" Value="Stretch"/>
+                            <Setter TargetName="Surface" Property="VerticalAlignment" Value="Center"/>
                         </Trigger>
-                        <!-- 当滑块为纵向且鼠标位于滑块上时，通过动画改变宽度 -->
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
                                 <Condition Property="Tag" Value="Vertical"/>
@@ -41,26 +46,18 @@
                             <MultiTrigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Rectangle" Storyboard.TargetProperty="Width" From="2" To="6" Duration="0:0:0.2" FillBehavior="HoldEnd"/>
+                                        <DoubleAnimation Storyboard.TargetName="SurfaceScale" Storyboard.TargetProperty="ScaleX" To="3" Duration="0:0:0.15"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.EnterActions>
                             <MultiTrigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Rectangle" Storyboard.TargetProperty="Width" From="6" To="2" Duration="0:0:0.2" FillBehavior="HoldEnd">
-                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="SurfaceScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.ExitActions>
                         </MultiTrigger>
-
-                        <!-- 当滑块为横向时，滑块高度为 2 -->
-                        <Trigger Property="Tag" Value="Horizontal">
-                            <Setter TargetName="Rectangle" Property="Width" Value="Auto"/>
-                            <Setter TargetName="Rectangle" Property="Height" Value="2"/>
-                        </Trigger>
-                        <!-- 当滑块为横向且鼠标位于滑块上时，通过动画改变高度 -->
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
                                 <Condition Property="Tag" Value="Horizontal"/>
@@ -69,16 +66,14 @@
                             <MultiTrigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Rectangle" Storyboard.TargetProperty="Height" From="2" To="6" Duration="0:0:0.2" FillBehavior="HoldEnd">
-                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="SurfaceScale" Storyboard.TargetProperty="ScaleY" To="3" Duration="0:0:0.15"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.EnterActions>
                             <MultiTrigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Rectangle" Storyboard.TargetProperty="Height" From="6" To="2" Duration="0:0:0.2" FillBehavior="HoldEnd">
-                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="SurfaceScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.ExitActions>
@@ -102,7 +97,7 @@
                         <Track x:Name="PART_Track" Grid.Row="0" IsDirectionReversed="True" Focusable="False">
                             <!-- 使用自定义的 ScrollThumbs 样式 -->
                             <Track.Thumb>
-                                <Thumb x:Name="Thumb" Background="{TemplateBinding Foreground}" Style="{DynamicResource ScrollThumb}"/>
+                                <Thumb x:Name="Thumb" Style="{StaticResource ScrollThumb}"/>
                             </Track.Thumb>
                             <!-- 隐藏向上箭头按钮 -->
                             <Track.IncreaseRepeatButton>
@@ -119,11 +114,7 @@
                     <ControlTemplate.Triggers>
                         <!-- 当拖拽 Thumb 时，改变背景色 -->
                         <Trigger SourceName="Thumb" Property="IsDragging" Value="True">
-                            <Setter TargetName="Thumb" Property="Background" Value="#4D4D4D"/>
-                        </Trigger>
-                        <!-- 当释放 Thumb 时，还原背景色 -->
-                        <Trigger SourceName="Thumb" Property="IsDragging" Value="False">
-                            <Setter TargetName="Thumb" Property="Background" Value="Gray"/>
+                            <Setter TargetName="Thumb" Property="Background" Value="{DynamicResource AccentBrush}"/>
                         </Trigger>
                         <!-- 当滚动条被禁用时，隐藏 Thumb -->
                         <Trigger Property="IsEnabled" Value="False">
