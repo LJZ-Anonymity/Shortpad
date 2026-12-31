@@ -156,6 +156,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 case "打开文件/文件夹": _viewModel.OpenFileEnabled = enabled; break;
                 case "执行 URI 协议": _viewModel.OpenUriEnabled = enabled; break;
                 case "加载插件": _viewModel.LoadPluginEnabled = enabled; break;
+                case "组合动作": _viewModel.SequenceEnabled = enabled; break;
             }
             _viewModel.RefreshActionConsents();
         }

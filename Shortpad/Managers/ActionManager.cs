@@ -161,16 +161,31 @@ namespace Shortpad.Managers
             pasteTarget ??= WindowsTextPaste.Capture();
             SequenceProgressWindow? progress = null;
             SequenceStepUpdate? failure = null;
+            SequenceStepUpdate? latest = null;
+            using var showDelay = new CancellationTokenSource();
+            Task showProgress = Task.CompletedTask;
+            string finalStatus = "failed";
             try
             {
                 var dispatcher = Application.Current?.Dispatcher;
                 if (data.Data2 == "progress" && dispatcher != null)
                 {
-                    await dispatcher.InvokeAsync(() =>
+                    async Task ShowDelayedAsync()
                     {
-                        progress = new SequenceProgressWindow(data.Title ?? "组合动作", source);
-                        progress.Show();
-                    });
+                        try
+                        {
+                            await Task.Delay(500, showDelay.Token);
+                            await dispatcher.InvokeAsync(() =>
+                            {
+                                if (showDelay.IsCancellationRequested) return;
+                                progress = new SequenceProgressWindow(data.Title ?? "组合动作", source);
+                                progress.Show();
+                                if (latest != null) progress.Update(latest);
+                            });
+                        }
+                        catch (OperationCanceledException) when (showDelay.IsCancellationRequested) { }
+                    }
+                    showProgress = ShowDelayedAsync();
                 }
                 var target = originalWindow ?? ForegroundWindow.Capture();
                 List<(ButtonData Data, string TableName)>? indexedSnapshot = null;
@@ -188,16 +203,18 @@ namespace Shortpad.Managers
                     return current?.ActionUid == id ? new(current, location.Table) : null;
                 }, (child, token) => ExecuteSequenceChildAsync(child, token, target, pasteTarget), update =>
                 {
+                    latest = update;
                     if (update.State == SequenceStepState.Failed) failure = update;
                     if (progress != null && dispatcher != null)
                         dispatcher.BeginInvoke(() => progress.Update(update));
                 });
                 bool ok = await Task.Run(() => runner.RunAsync(data, source.Token), source.Token);
-                if (!ok && data.Data1 != "silent")
+                finalStatus = ok ? "completed" : "failed";
+                if (!ok && progress == null && data.Data1 != "silent")
                     ShowToast(failure is null ? "组合动作已停止，请检查动作和权限。" :
                         $"组合动作已停止 · 步骤 {failure.Number} · {failure.Title}\n{failure.Reason}", ToastType.Warning);
             }
-            catch (OperationCanceledException) { ShowToast("组合动作已取消。", ToastType.Common); }
+            catch (OperationCanceledException) { finalStatus = "cancelled"; ShowToast("组合动作已取消。", ToastType.Common); }
             catch (Exception ex)
             {
                 AppLog.Warn("组合动作失败：" + ex.GetType().Name);
@@ -205,8 +222,10 @@ namespace Shortpad.Managers
             }
             finally
             {
+                showDelay.Cancel();
+                await showProgress;
                 if (progress != null && Application.Current?.Dispatcher is { } dispatcher)
-                    await dispatcher.InvokeAsync(() => progress.Close());
+                    await dispatcher.InvokeAsync(() => progress.Finish(finalStatus, failure));
                 lock (SequenceLock) { RunningSequences.Remove(data.ActionUid); source.Dispose(); }
             }
         }
@@ -228,6 +247,22 @@ namespace Shortpad.Managers
                 ActivityLog.ActionFailed(child.Data.ActionType, ex.GetType().Name);
                 throw;
             }
+        }
+
+        internal async Task<bool> RunAuthorizedSequenceAsync(ButtonData root, Func<bool> authorized,
+            Func<SequenceAction, bool> canRun, Action<SequenceStepUpdate> report, CancellationToken token)
+        {
+            var snapshot = Services.Search.WindowsSearchService.GetActionSnapshot(token);
+            var index = new ActionIdentityIndex(snapshot);
+            SequenceAction? Resolve(string uid)
+            {
+                token.ThrowIfCancellationRequested();
+                if (index.Find(uid) is not { } location) return null;
+                var data = new ButtonDatabase().GetButtonDataByID(location.ButtonId, location.Table);
+                return data?.ActionUid == uid ? new(data, location.Table) : null;
+            }
+            return await AuthorizedSequenceRunner.RunAsync(root, Resolve, authorized, canRun,
+                (child, ct) => ExecuteSequenceChildAsync(child, ct, null, null), report, token);
         }
 
         private async Task<bool> ExecuteSequenceChildCoreAsync(SequenceAction child, CancellationToken token,

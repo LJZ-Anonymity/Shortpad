@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Shortpad.Services.Actions;
 
 namespace Shortpad.Windows.ToolWindows;
@@ -41,6 +42,22 @@ public partial class SequenceProgressWindow : Window
             CurrentStep.Text = $"步骤 {update.Number} · {update.Title}";
             LastStep.Text = update.Reason;
         }
+    }
+
+    internal void Finish(string status, SequenceStepUpdate? failure)
+    {
+        CancelButton.IsEnabled = false;
+        CurrentStep.Text = status switch
+        {
+            "completed" => "各步骤请求已完成",
+            "cancelled" => "已取消后续步骤",
+            _ => "组合动作已停止"
+        };
+        if (failure != null) LastStep.Text = $"步骤 {failure.Number} · {failure.Title}\n{failure.Reason}";
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(status == "failed" ? 3 : 1.5) };
+        timer.Tick += (_, _) => { timer.Stop(); Close(); };
+        Closed += (_, _) => timer.Stop();
+        timer.Start();
     }
 
     internal void ConfigurePluginExecution(bool supportsCancel)

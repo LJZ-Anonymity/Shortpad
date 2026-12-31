@@ -94,7 +94,7 @@
 
 ## MCP 对外接口
 
-`Shortpad.Mcp` 通过 HTTP 向 MCP 客户端暴露两个工具，服务端实现位于 `Shortpad.Mcp/McpServerManager.cs` 与 `Shortpad.Mcp/Tools/ShortpadSearchTools.cs`。
+`Shortpad.Mcp` 通过 HTTP 向 MCP 客户端暴露三个工具，服务端实现位于 `Shortpad.Mcp/McpServerManager.cs` 与 `Shortpad.Mcp/Tools/ShortpadSearchTools.cs`。
 
 ### 服务端约束
 
@@ -106,7 +106,12 @@
 
 ### 工具契约
 
-仅提供 `shortpad_search(query, limit=8)` 和 `shortpad_run(actionId)`。
+提供 `shortpad_search(query, limit=8)`、`shortpad_run(actionId)` 和本机专用的
+`shortpad_status(executionId, cancel=false)`。组合动作默认禁用，须在 MCP 设置中明确启用。
+只支持独立获准的普通引用步骤，拒绝内嵌、嵌套及插件步骤。执行前逐步复核授权。
+组合动作返回 executionId；状态为 running、cancelling、completed、failed 或 cancelled。
+completed 仅表示各步骤的执行请求已完成，不保证外部程序内部任务完成。
+cancel=true 请求停止后续步骤，不撤销已触发的操作。记录仅保留在当前服务进程内约五分钟。
 
 没有有效 ID 时，用用户意图中的短关键词（如“浏览器”）搜索，无需猜测完整标题。支持标题子串、英文首字母和多关键词。无结果时可用更短或同义名称重试；同义词由调用方选择，服务不自动扩展。空列表也可能表示类型或单动作权限不允许。搜索只读。
 
@@ -116,13 +121,11 @@
 
 执行必须使用搜索返回的原始 actionId。当前服务实例内仍有效且匹配目标的 ID 可直接复用，无需每次重新搜索。标识最长有效五分钟，执行前重新检查动作内容和权限。动作删除、修改、权限变更、标识过期或服务重启后，需重新搜索并确认授权。禁止猜测 ID。status 为 triggered 表示已触发，不能证明外部应用已完成操作。失败时 status 为 failed，code 可为 invalid_id、expired、stale、forbidden、cancelled 或 execution_failed。
 
-面板动作支持 OpenFile、OpenWebsite、OpenUwpApp、OpenUri。OpenFile 支持按顺序打开多个目标及各目标参数、工作目录。多目标或显式启动选项暂不通过 MCP 暴露，避免扩大原有授权。类型启用后默认允许，单动作例外优先。LoadPlugin 仅回环可用，须启用类型并验证插件指纹，仅限可验证的单 DLL 托管插件。应用和窗口范围的搜索与执行分别授权。鉴权和限流规则见上文。旧测试版工具已移除。
+面板动作支持 OpenFile、OpenWebsite、OpenUwpApp、OpenUri，以及显式启用的组合动作。OpenFile 支持按顺序打开多个目标及各目标参数、工作目录。多目标或显式启动选项暂不通过 MCP 暴露，避免扩大原有授权。类型启用后默认允许，单动作例外优先。LoadPlugin 仅回环可用，须启用类型并验证插件指纹，仅限可验证的单 DLL 托管插件。应用和窗口范围的搜索与执行分别授权。鉴权和限流规则见上文。旧测试版工具已移除。
 
 ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Location 保存单行命令原文，Data1 保存管理员运行标志，Data2、Data3 留空。平台层负责启动原生终端。Windows 使用 CMD 和 UAC，Linux 使用已安装的终端及可选 sudo，macOS 使用 Terminal 及可选 sudo。Windows 中调用 PowerShell 可使用 `powershell -Command "命令"`。目前主程序仍为 Windows WPF，Linux 和 macOS 的界面及实际运行尚未验收。
 
-当前动作执行接口不提供可靠的外部完成回执，启动失败也可能由本机提示显示。MCP 不提供完成状态查询，客户端不得把 triggered 当作完成证明。
-
-当前动作执行接口不提供可靠的外部完成回执，启动失败也可能由本机提示显示。MCP 不提供完成状态查询，客户端不得把 triggered 当作完成证明。
+普通动作的 triggered 不代表外部任务完成。组合动作使用 shortpad_status 查询步骤请求状态。
 ---
 
 ## 插件 Id 与数据目录

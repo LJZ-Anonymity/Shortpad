@@ -145,6 +145,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (OpenUwpAppEnabled) set.Add(ActionType.OpenUwpApp);
             if (OpenUriEnabled) set.Add(ActionType.OpenUri);
             if (LoadPluginEnabled) set.Add(ActionType.LoadPlugin);
+            if (SequenceEnabled) set.Add(ActionType.ActionSequence);
             McpRuntimeState.SetAllowed(set);
         }
 
@@ -165,6 +166,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 _openUwpAppEnabled = allowedSet.Contains(ActionType.OpenUwpApp);
                 _openUriEnabled = allowedSet.Contains(ActionType.OpenUri);
                 _loadPluginEnabled = allowedSet.Contains(ActionType.LoadPlugin);
+                _sequenceEnabled = allowedSet.Contains(ActionType.ActionSequence);
 
                 OnPropertyChanged(nameof(IsEnabled));
                 OnPropertyChanged(nameof(Port));
@@ -176,6 +178,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 OnPropertyChanged(nameof(OpenUwpAppEnabled));
                 OnPropertyChanged(nameof(OpenUriEnabled));
                 OnPropertyChanged(nameof(LoadPluginEnabled));
+                OnPropertyChanged(nameof(SequenceEnabled));
 
                 // 数据库加载后把权限一次性写入运行时快照
                 SyncPermissionsToRuntime();
@@ -196,6 +199,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             if (OpenUwpAppEnabled) allowedActionTypes.Add(ActionType.OpenUwpApp);
             if (OpenUriEnabled) allowedActionTypes.Add(ActionType.OpenUri);
             if (LoadPluginEnabled) allowedActionTypes.Add(ActionType.LoadPlugin);
+            if (SequenceEnabled) allowedActionTypes.Add(ActionType.ActionSequence);
 
             return new McpSettingsRecord
             {
@@ -358,6 +362,17 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             }
         }
 
+        private bool _sequenceEnabled;
+        public bool SequenceEnabled
+        {
+            get => _sequenceEnabled;
+            set
+            {
+                if (value && !_sequenceEnabled && !ApplyTypeDefault(ActionType.ActionSequence)) { OnPropertyChanged(); return; }
+                if (SetProperty(ref _sequenceEnabled, value)) OnPermissionChanged();
+            }
+        }
+
         private bool _openUriEnabled;
         private bool _loadPluginEnabled;
         public bool LoadPluginEnabled
@@ -409,6 +424,7 @@ namespace Shortpad.Views.Settings.Integration.Mcp
                 if (OpenUwpAppEnabled) set.Add(ActionType.OpenUwpApp);
                 if (OpenUriEnabled) set.Add(ActionType.OpenUri);
                 if (LoadPluginEnabled) set.Add(ActionType.LoadPlugin);
+            if (SequenceEnabled) set.Add(ActionType.ActionSequence);
 
                 record.AllowedActionTypes = set;
                 McpSettingsRepository.SaveSettings(record);
@@ -797,12 +813,14 @@ namespace Shortpad.Views.Settings.Integration.Mcp
             _openUwpAppEnabled = false;
             _openUriEnabled = false;
             _loadPluginEnabled = false;
+            _sequenceEnabled = false;
 
             OnPropertyChanged(nameof(OpenFileEnabled));
             OnPropertyChanged(nameof(OpenWebsiteEnabled));
             OnPropertyChanged(nameof(OpenUwpAppEnabled));
             OnPropertyChanged(nameof(OpenUriEnabled));
             OnPropertyChanged(nameof(LoadPluginEnabled));
+            OnPropertyChanged(nameof(SequenceEnabled));
 
             // 禁用类型时保留逐动作排除项。
             OnPermissionChanged();

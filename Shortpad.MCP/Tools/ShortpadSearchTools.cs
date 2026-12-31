@@ -29,9 +29,20 @@ public sealed class ShortpadSearchTools(IMcpActionService service)
     }
 
     [McpServerTool(Name = "shortpad_run", UseStructuredContent = true)]
-    [Description("使用匹配目标且仍有效的原始 actionId 触发动作，无需重复搜索。过期或目标变更后重新搜索并确认授权。勿猜 ID；triggered 仅表示已触发。")]
+    [Description("使用匹配目标且仍有效的原始 actionId 触发动作，无需重复搜索。过期或目标变更后重新搜索并确认授权。勿猜 ID；triggered 仅表示已触发；组合动作返回 executionId，可用 shortpad_status 查询。")]
     public Task<McpCommandResult> Run([Description("当前服务实例搜索返回且仍有效的原始 actionId，最长五分钟；失效时重新搜索并确认授权。")] string actionId, CancellationToken cancellationToken)
         => service is IMcpSearchSession session
             ? session.Run(actionId, cancellationToken)
             : Task.FromResult(new McpCommandResult("failed", "unavailable", "动作服务不可用。"));
+
+    [McpServerTool(Name = "shortpad_status", UseStructuredContent = true)]
+    [Description("查询组合动作的 executionId。completed 表示各步骤请求已完成，不保证外部程序内部任务完成。cancel=true 请求停止后续步骤。仅本机可用。")]
+    public McpExecutionStatus Status(
+        [Description("shortpad_run 返回的原始 executionId。")] string executionId,
+        [Description("仅在需要取消后续步骤时设为 true。")] bool cancel = false)
+    {
+        if (!McpRequestOrigin.IsLoopback || service is not IMcpExecutionStatus executions)
+            return new("failed", "unavailable");
+        return cancel ? executions.Cancel(executionId) : executions.GetStatus(executionId);
+    }
 }

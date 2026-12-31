@@ -2,6 +2,7 @@
 using Shortpad.Contracts.Mcp;
 using Shortpad.Database.Core;
 using Shortpad.Services.Mcp;
+using Shortpad.Services.Actions;
 using Shortpad.Search;
 using Shortpad.Mcp;
 using Shortpad.Plugins;
@@ -10,7 +11,7 @@ using System.Text.Json;
 
 namespace Shortpad.Managers
 {
-    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession, IMcpCancellableSearchSession
+    internal sealed class McpActionService : IMcpActionService, IMcpSearchSession, IMcpCancellableSearchSession, IMcpExecutionStatus
     {
         private readonly ButtonDatabase _db = new();
         private readonly Func<ActionType, bool>? _isActionAllowed;
@@ -18,6 +19,7 @@ namespace Shortpad.Managers
         private readonly Func<ButtonData, bool> _isActionGranted;
         private readonly Func<ButtonData, string, CancellationToken, Task>? _dispatch;
         private readonly McpSearchSession _session;
+        private static readonly SequenceExecutionRegistry _executions = new();
         private readonly McpExternalSearchSession? _external;
         private readonly Func<ButtonData, McpVerifiedPlugin?> _describePlugin;
         private readonly McpPluginSearchCache? _pluginSearchCache;
@@ -68,7 +70,8 @@ namespace Shortpad.Managers
             }
         }
 
-        private bool Allowed(ActionType type) => (type == ActionType.LoadPlugin ? McpRequestOrigin.IsLoopback : !IsBlockedActionType(type)) &&
+        private bool Allowed(ActionType type) => (type is ActionType.LoadPlugin or ActionType.ActionSequence
+            ? McpRequestOrigin.IsLoopback : !IsBlockedActionType(type)) &&
             (_isActionAllowed?.Invoke(type) ?? false);
 
         private McpActionSnapshot Snapshot(ButtonData data, string table, bool forSearch = false)
@@ -107,6 +110,18 @@ namespace Shortpad.Managers
             if (current.Fingerprint != expected.Fingerprint) return new("failed", "stale", "动作已更改。");
             if (!current.Allowed) return new("failed", "forbidden", "动作未获准执行。");
             ct.ThrowIfCancellationRequested();
+            if (data.ActionType == ActionType.ActionSequence)
+            {
+                bool Authorized()
+                {
+                    var latest = ReadSnapshot(info.ButtonId, info.TableName);
+                    return latest is not null && latest.Allowed && latest.Fingerprint == expected.Fingerprint;
+                }
+                var result = _executions.Start((report, token) =>
+                    new ActionManager().RunAuthorizedSequenceAsync(data, Authorized, CanRunSequenceChild, report, token));
+                if (result.Status == "running") _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
+                return result;
+            }
             if (data.ActionType == ActionType.LoadPlugin)
             {
                 var plugin = _describePlugin(data);
@@ -127,6 +142,20 @@ namespace Shortpad.Managers
             _onCallLogged?.Invoke(data.Title, "触发", info.TableName);
             return new("triggered", "ok", "已触发动作。");
         }
+
+        private bool CanRunSequenceChild(SequenceAction child)
+        {
+            // 内嵌步骤没有独立授权；插件和嵌套组合暂不通过此入口执行。
+            if (child.Data.ActionType is not (ActionType.OpenFile or ActionType.OpenWebsite or
+                ActionType.OpenUwpApp or ActionType.OpenUri) || string.IsNullOrEmpty(child.Table)) return false;
+            var current = ReadSnapshot(child.Data.ButtonID, child.Table);
+            if (current is null || !current.Allowed || current.Fingerprint != Snapshot(child.Data, child.Table).Fingerprint)
+                return false;
+            return true;
+        }
+
+        public McpExecutionStatus GetStatus(string executionId) => _executions.GetStatus(executionId);
+        public McpExecutionStatus Cancel(string executionId) => _executions.Cancel(executionId);
 
         internal static IReadOnlyList<McpConsentItem> ListConsentItems()
         {
