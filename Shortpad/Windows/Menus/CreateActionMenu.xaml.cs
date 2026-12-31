@@ -444,6 +444,10 @@ namespace Shortpad.Windows.Menus
 
         private void ExecuteCommand(object sender, RoutedEventArgs e) => CloseAndOpenAddWindow(6);
 
+        private void CreateTextSnippet(object sender, RoutedEventArgs e) => CloseAndOpenAddWindow(7);
+
+        private void CreateActionSequence(object sender, RoutedEventArgs e) => CloseAndOpenAddWindow(8);
+
         // 创建打开文件动作
         private void CreatOpenFileAction(object sender, RoutedEventArgs e)
         {

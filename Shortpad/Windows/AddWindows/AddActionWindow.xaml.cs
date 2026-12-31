@@ -72,10 +72,6 @@ namespace Shortpad.Windows.AddWindows
             Choice = choice; // 选择添加动作类型
             _appearance = SettingDatabase.GetAppearanceSettings().FirstOrDefault(); // 获取外观设置
             InitializeComponent(); // 初始化窗口组件
-#if !DEBUG
-            TextSnippetItem.Visibility = Visibility.Collapsed;
-            ActionSequenceItem.Visibility = Visibility.Collapsed;
-#endif
             if (inlineMode) ActionSequenceItem.Visibility = Visibility.Collapsed;
             AppThemeHelper.AttachWindow(this);
             SetButtonViewBackground(); // 设置初始背景色
@@ -152,6 +148,14 @@ namespace Shortpad.Windows.AddWindows
                 case 6:
                     ChoiceComboBox.SelectedIndex = 3;
                     ActionInfoGrid.Children.Add(new CommandEditor(this));
+                    break;
+                case 7:
+                    ChoiceComboBox.SelectedIndex = 5;
+                    ActionInfoGrid.Children.Add(new TextSnippetEditor(this));
+                    break;
+                case 8:
+                    ChoiceComboBox.SelectedIndex = 6;
+                    ActionInfoGrid.Children.Add(new ActionSequenceEditor(this));
                     break;
                 default:
                     break; // 其他情况

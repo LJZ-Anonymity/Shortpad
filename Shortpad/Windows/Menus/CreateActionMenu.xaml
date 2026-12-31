@@ -18,7 +18,7 @@
     Height="472"
     Width="758"
 >
-    <Grid x:Name="MainGrid" Width="178" Height="253" Margin="9,8,571,211">
+    <Grid x:Name="MainGrid" Width="178" Height="305" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="9,8,0,0">
         <!-- 窗口阴影 -->
         <Rectangle Fill="{DynamicResource WindowBackgroundBrush}" Margin="5,7">
             <Rectangle.Effect>
@@ -69,6 +69,18 @@
                     <Grid>
                         <ui:IconImage Source="{x:Static icons:LucideIcons.Puzzle}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
                         <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="加载插件"/>
+                    </Grid>
+                </Button>
+                <Button Click="CreateTextSnippet" Style="{StaticResource MenuButton}">
+                    <Grid>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.ClipboardList}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="文本片段"/>
+                    </Grid>
+                </Button>
+                <Button Click="CreateActionSequence" Style="{StaticResource MenuButton}">
+                    <Grid>
+                        <ui:IconImage Source="{x:Static icons:LucideIcons.Workflow}" Color="{DynamicResource ImageBrush}" Margin="7,0"/>
+                        <TextBlock Style="{StaticResource MenuButtonTextBlock}" Text="组合动作"/>
                     </Grid>
                 </Button>
                 <Button x:Name="CreateOpenFileActionButton" Click="CreatOpenFileAction" Style="{StaticResource MenuButton}">
