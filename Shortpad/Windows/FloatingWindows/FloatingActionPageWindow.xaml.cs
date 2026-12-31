@@ -13,6 +13,7 @@ namespace Shortpad.Windows.FloatingWindows
 {
     public partial class FloatingActionPageWindow : Window
     {
+        private readonly Shortpad.Services.Actions.TextPasteFocusTracker _pasteFocus;
         public int ActionPageIndex { get; private set; } // 当前按钮所在的页面索引
         public string TableName { get; private set; } // 表名
 
@@ -22,6 +23,8 @@ namespace Shortpad.Windows.FloatingWindows
 
         public FloatingActionPageWindow(int actionPageIndex, string tableName)
         {
+            _pasteFocus = new(this);
+            _pasteFocus.Capture();
             InitializeComponent();
             ActionPageIndex = actionPageIndex;
             TableName = tableName;
@@ -83,7 +86,7 @@ namespace Shortpad.Windows.FloatingWindows
             {
                 // 执行按钮动作
                 var actionManager = new ActionManager();
-                await actionManager.DoActionFromUiAsync(buttonData, TableName);
+                await actionManager.DoActionFromUiAsync(buttonData, TableName, pasteTarget: _pasteFocus.Target);
             }
         }
 

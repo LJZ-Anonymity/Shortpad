@@ -6,28 +6,36 @@ using Shortpad.Platform.Windows;
 
 namespace Shortpad.Services.Actions;
 
-/// <summary>执行文本片段动作：复制到剪贴板，按配置直接粘贴到原窗口。</summary>
 internal static class TextSnippetAction
 {
-    internal static Task<bool> RunAsync(ButtonData data, ForegroundWindowIdentity? originalWindow = null)
+    internal static Task<bool> RunAsync(ButtonData data, ForegroundWindowIdentity? originalWindow = null,
+        TextPasteTarget? target = null)
     {
-        if (string.IsNullOrEmpty(data.Location)) return Task.FromResult(false);
-        bool paste = string.Equals(data.Data1, "paste", StringComparison.OrdinalIgnoreCase);
-        bool Run()
+        if (string.IsNullOrEmpty(data.Location) || Application.Current?.Dispatcher is not { } dispatcher)
+            return Task.FromResult(false);
+
+        async Task<bool> Run()
         {
             try
             {
-                // 粘贴前先锁定目标窗口，防止 Shortpad 自身抢走焦点导致内容贴错位置。
-                nint target = paste ? WindowsTextPaste.CaptureTarget(originalWindow) : 0;
-                if (paste && target == 0) return false;
+                bool paste = string.Equals(data.Data1, "paste", StringComparison.OrdinalIgnoreCase);
+                if (paste)
+                {
+                    target ??= WindowsTextPaste.Capture();
+                    if (target == null || (originalWindow != null && target.Window != originalWindow) ||
+                        !WindowsTextPaste.SupportsPaste(target) || !WindowsTextPaste.TryRestore(target)) return false;
+
+                    // 激活窗口后等待原焦点恢复，超时则取消。
+                    for (int i = 0; i < 10 && !WindowsTextPaste.IsFocused(target); i++)
+                        await Task.Delay(25);
+                    if (!WindowsTextPaste.IsFocused(target)) return false;
+                }
                 Clipboard.SetText(data.Location);
-                return !paste || WindowsTextPaste.TryPaste(target, originalWindow);
+                return !paste || WindowsTextPaste.TryPaste(target!);
             }
             catch (ExternalException) { return false; }
         }
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null) return Task.FromResult(false);
-        // 剪贴板属于 OLE/UI 线程，必须在 WPF Dispatcher 上执行。
-        return dispatcher.CheckAccess() ? Task.FromResult(Run()) : dispatcher.InvokeAsync(Run).Task;
+
+        return dispatcher.CheckAccess() ? Run() : dispatcher.InvokeAsync(Run).Task.Unwrap();
     }
 }

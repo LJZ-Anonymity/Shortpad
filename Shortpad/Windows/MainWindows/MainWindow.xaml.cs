@@ -58,6 +58,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly object _dirtyLock = new();
         private bool isInitialized = false; // 初始化标志
         private bool _isShutdown = false; // 资源是否已释放
+        private readonly Shortpad.Services.Actions.TextPasteFocusTracker _pasteFocus;
         private bool _isSilentlyHidden;
         private bool _refreshScheduled; // 刷新调度中
         private bool _isSelfTriggered; // 自身触发标志
@@ -67,6 +68,7 @@ namespace Shortpad.Windows.MainWindows
 
         public MainWindow()
         {
+            _pasteFocus = new(this);
             InitializeComponent();
             UpdateService.Current.PropertyChanged += UpdateStateChanged;
             RefreshUpdateIndicator();
@@ -572,6 +574,10 @@ namespace Shortpad.Windows.MainWindows
         {
             if (_isShutdown) return;
             bool opening = _isSilentlyHidden || !IsVisible;
+            if (opening)
+            {
+                _pasteFocus.Capture();
+            }
             bool firstShow = !IsVisible;
             if (firstShow)
             {
@@ -627,7 +633,7 @@ namespace Shortpad.Windows.MainWindows
 
                 if (HandleShiftKeyAction(button, buttonType)) return; // 处理Shift键动作
                 var actionManager = new ActionManager();
-                await actionManager.DoActionFromUiAsync(data, buttonType);
+                await actionManager.DoActionFromUiAsync(data, buttonType, pasteTarget: _pasteFocus.Target);
             }
             else
             {

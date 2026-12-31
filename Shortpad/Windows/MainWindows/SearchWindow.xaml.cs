@@ -48,6 +48,7 @@ namespace Shortpad.Windows.MainWindows
         private readonly Action<string>? _bingSearch;
         private readonly bool _activateOnLoad;
         private readonly Shortpad.Platform.Windows.ForegroundWindowIdentity? _originalWindow;
+        private readonly Shortpad.Platform.Text.TextPasteTarget? _pasteTarget;
         private bool _isLoaded = false;
         private bool _isClosing;
         private readonly CancellationTokenSource _windowIconCancellation = new();
@@ -70,7 +71,8 @@ namespace Shortpad.Windows.MainWindows
         public SearchWindow() : this(LookupActions, null, null, null, true)
         {
             _searchService = new WindowsSearchService();
-            _originalWindow = Shortpad.Platform.Windows.ForegroundWindow.Capture();
+            _pasteTarget = Shortpad.Platform.Text.WindowsTextPaste.Capture();
+            _originalWindow = _pasteTarget?.Window ?? Shortpad.Platform.Windows.ForegroundWindow.Capture();
         }
 
         internal SearchWindow(
@@ -604,7 +606,7 @@ namespace Shortpad.Windows.MainWindows
                      data.ActionType == ActionType.LoadPlugin && !string.IsNullOrEmpty(data.Data1) ||
                      data.ActionType == ActionType.TextSnippet && data.Data1 == "paste"))
                     Close();
-                await actionManager.DoActionFromUiAsync(data, tableName, _originalWindow);
+                await actionManager.DoActionFromUiAsync(data, tableName, _originalWindow, _pasteTarget);
             }
         }
 

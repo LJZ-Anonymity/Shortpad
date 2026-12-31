@@ -6,6 +6,7 @@ using Shortpad.Contracts.Models;
 using Shortpad.Services.Actions;
 using Shortpad.Contracts.Plugins;
 using Shortpad.Platform.Windows;
+using Shortpad.Platform.Text;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
@@ -47,9 +48,9 @@ namespace Shortpad.Managers
             new ToastManager().Show(message, type);
         }
 
-        public async Task DoActionFromUiAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
+        public async Task DoActionFromUiAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null, TextPasteTarget? pasteTarget = null)
         {
-            try { await DoActionAsync(data, tableName, originalWindow); }
+            try { await DoActionAsync(data, tableName, originalWindow, pasteTarget); }
             catch (ActionLaunchException ex) { ShowToast(ex.Message, ToastType.Error); }
             catch (Exception ex)
             {
@@ -70,7 +71,7 @@ namespace Shortpad.Managers
         /// <summary>
         /// 执行动作
         /// </summary>
-        public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null)
+        public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null, TextPasteTarget? pasteTarget = null)
         {
             int buttonId = data.ButtonID;
             string actionUid = data.ActionUid;
@@ -113,14 +114,14 @@ namespace Shortpad.Managers
                         catch (Exception ex) { ActivityLog.ActionFailed(data.ActionType, ex.GetType().Name); ShowToast("命令启动失败：" + ex.Message, ToastType.Error); }
                         break;
                     case ActionType.TextSnippet:
-                        if (!await TextSnippetAction.RunAsync(data, originalWindow))
+                        if (!await TextSnippetAction.RunAsync(data, originalWindow, pasteTarget))
                         {
                             ActivityLog.ActionFailed(data.ActionType, "文本操作未成功");
-                            ShowToast("无法向当前窗口粘贴文本。", ToastType.Warning);
+                            ShowToast("无法粘贴文本，请先聚焦目标输入框后重试。", ToastType.Warning);
                         }
                         break;
                     case ActionType.ActionSequence:
-                        await RunSequenceAsync(data, originalWindow);
+                        await RunSequenceAsync(data, originalWindow, pasteTarget);
                         break;
                     default:
                         ActivityLog.ActionFailed(data.ActionType, "未知类型");
@@ -148,7 +149,7 @@ namespace Shortpad.Managers
             }
         }
 
-        private async Task RunSequenceAsync(ButtonData data, ForegroundWindowIdentity? originalWindow)
+        private async Task RunSequenceAsync(ButtonData data, ForegroundWindowIdentity? originalWindow, TextPasteTarget? pasteTarget)
         {
             if (string.IsNullOrWhiteSpace(data.ActionUid)) { ShowToast("组合动作缺少有效标识。", ToastType.Error); return; }
             CancellationTokenSource source;
@@ -157,6 +158,7 @@ namespace Shortpad.Managers
                 if (RunningSequences.TryGetValue(data.ActionUid, out var running)) { running.Cancel(); return; }
                 RunningSequences[data.ActionUid] = source = new();
             }
+            pasteTarget ??= WindowsTextPaste.Capture();
             SequenceProgressWindow? progress = null;
             SequenceStepUpdate? failure = null;
             try
@@ -184,7 +186,7 @@ namespace Shortpad.Managers
                     if (index?.Find(id) is not { } location) return null;
                     var current = new ButtonDatabase().GetButtonDataByID(location.ButtonId, location.Table);
                     return current?.ActionUid == id ? new(current, location.Table) : null;
-                }, (child, token) => ExecuteSequenceChildAsync(child, token, target), update =>
+                }, (child, token) => ExecuteSequenceChildAsync(child, token, target, pasteTarget), update =>
                 {
                     if (update.State == SequenceStepState.Failed) failure = update;
                     if (progress != null && dispatcher != null)
@@ -210,13 +212,13 @@ namespace Shortpad.Managers
         }
 
         private async Task<bool> ExecuteSequenceChildAsync(SequenceAction child, CancellationToken token,
-            ForegroundWindowIdentity? originalWindow)
+            ForegroundWindowIdentity? originalWindow, TextPasteTarget? pasteTarget)
         {
             token.ThrowIfCancellationRequested();
             ActivityLog.ActionTriggered(child.Data);
             try
             {
-                bool result = await ExecuteSequenceChildCoreAsync(child, token, originalWindow);
+                bool result = await ExecuteSequenceChildCoreAsync(child, token, originalWindow, pasteTarget);
                 if (!result) ActivityLog.ActionFailed(child.Data.ActionType, "组合子动作未成功");
                 return result;
             }
@@ -229,7 +231,7 @@ namespace Shortpad.Managers
         }
 
         private async Task<bool> ExecuteSequenceChildCoreAsync(SequenceAction child, CancellationToken token,
-            ForegroundWindowIdentity? originalWindow)
+            ForegroundWindowIdentity? originalWindow, TextPasteTarget? pasteTarget)
         {
             token.ThrowIfCancellationRequested();
             var data = child.Data;
@@ -254,7 +256,7 @@ namespace Shortpad.Managers
                     await CommandActionRunner.RunAsync(data);
                     return true;
                 case ActionType.TextSnippet:
-                    return await TextSnippetAction.RunAsync(data, originalWindow);
+                    return await TextSnippetAction.RunAsync(data, originalWindow, pasteTarget);
                 case ActionType.LoadPlugin:
                     return File.Exists(data.Location) && await LoadPluginAsync(data, token, originalWindow, captureTarget: false);
                 case ActionType.OpenActionPage:

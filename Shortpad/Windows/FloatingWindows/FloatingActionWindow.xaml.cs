@@ -12,6 +12,7 @@ namespace Shortpad.Windows.FloatingWindows
 {
     public partial class FloatingActionWindow : Window
     {
+        private readonly Shortpad.Services.Actions.TextPasteFocusTracker _pasteFocus;
         private readonly FloatingActionWindowViewModel viewModel;
         private readonly ButtonManager buttonManager = new(); // 按钮管理器
         private SolidColorBrush _normalBrush; // 按钮初始背景色
@@ -24,6 +25,8 @@ namespace Shortpad.Windows.FloatingWindows
         /// </summary>
         public FloatingActionWindow(int buttonID, string tableName)
         {
+            _pasteFocus = new(this);
+            _pasteFocus.Capture();
             InitializeComponent();
 
             // 创建并设置ViewModel
@@ -108,7 +111,7 @@ namespace Shortpad.Windows.FloatingWindows
             if (!_isDragging && viewModel.ButtonData != null)
             {
                 var actionManager = new ActionManager();
-                await actionManager.DoActionFromUiAsync(viewModel.ButtonData, viewModel.TableName); // 执行动作
+                await actionManager.DoActionFromUiAsync(viewModel.ButtonData, viewModel.TableName, pasteTarget: _pasteFocus.Target); // 执行动作
             }
         }
 
