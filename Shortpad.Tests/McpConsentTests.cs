@@ -127,7 +127,7 @@ public sealed class McpConsentTests
         {
             string title = "测试授权" + Guid.NewGuid().ToString("N");
             using (var connection = db.OpenConnection())
-            using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, ActionType) VALUES (1, @title, 'OpenWebsite')", connection))
+            using (var cmd = new SQLiteCommand($"INSERT INTO {ButtonDatabase.QuoteIdentifier(table)} (ButtonID, Title, Location, ActionType) VALUES (1, @title, 'https://example.com/', 'OpenWebsite')", connection))
             {
                 cmd.Parameters.AddWithValue("@title", title);
                 cmd.ExecuteNonQuery();

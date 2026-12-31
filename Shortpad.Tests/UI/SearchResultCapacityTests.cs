@@ -39,7 +39,14 @@ public sealed class SearchResultCapacityTests
                     foreach (int count in new[] { 0, 1, 4, 5, 6, 15, 5, 0 })
                     {
                         box.Text = count.ToString();
-                        await Task.Delay(250);
+                        // 等待查询结果实际发布，避免 CI 调度较慢时读到上一批结果。
+                        var deadline = DateTime.UtcNow.AddSeconds(10);
+                        while (panel.Children.OfType<Button>().Count(b => b.Tag is Tuple<string, ButtonData>) != count ||
+                               viewer.MaxHeight != (count > 5 ? 424 : 265))
+                        {
+                            if (DateTime.UtcNow >= deadline) throw new TimeoutException($"等待 {count} 条搜索结果超时。");
+                            await Task.Delay(20);
+                        }
                         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                         Assert.Equal(count, panel.Children.OfType<Button>().Count(b => b.Tag is Tuple<string, ButtonData>));
                         double height = window.ActualHeight;
