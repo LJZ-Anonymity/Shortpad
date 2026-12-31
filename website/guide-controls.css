@@ -1,0 +1,11 @@
+.control-lab{margin:24px 0 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.control-lab h2{margin:0 0 6px}.control-lab>p{font-size:13px}.lab-fields{margin-top:14px}
+.lab-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lab-input{display:flex;align-items:center;gap:8px;min-width:0}
+.lab-input input,.lab-input select,.lab-footer button{accent-color:var(--blue)}
+.lab-input input:not([type=checkbox]):not([type=range]):not([type=color]),.lab-input select,.lab-footer button{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 9px;max-width:100%;font:inherit}
+.lab-input input[type=checkbox]{width:18px;height:18px}
+.lab-input output{font:12px Consolas,monospace;color:var(--muted);min-width:56px}
+.lab-input input[type=range]{width:clamp(70px,12vw,160px)}
+.lab-footer{display:flex;align-items:center;gap:12px;margin-top:15px;color:var(--muted);font-size:12px}
+@media(max-width:680px){.lab-row{flex-wrap:wrap}.control-lab{padding:14px}}
