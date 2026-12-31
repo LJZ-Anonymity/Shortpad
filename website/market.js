@@ -101,18 +101,7 @@
     if (!r.ok) throw new Error('index unavailable');
     return r.json();
   }).then(index => {
-    if (index.schemaVersion !== 1 || !Array.isArray(index.plugins)) throw new Error('invalid index');
-    const revoked = index.revocations || [];
-    plugins = index.plugins.filter(p => p && typeof p.name === 'string' && Array.isArray(p.versions))
-      .map(p => ({...p, versions:p.versions.filter(v => v && !revoked.some(r =>
-        r.sha256 === v.sha256 || (r.id === p.id && r.version === v.version)))
-        .sort((a,b) => {
-          const av = String(a.version).split('-'), bv = String(b.version).split('-');
-          return bv[0].localeCompare(av[0], 'en', {numeric:true}) ||
-            Number(av.length > 1) - Number(bv.length > 1) ||
-            String(b.version).localeCompare(String(a.version), 'en', {numeric:true});
-        })}))
-      .filter(p => p.versions.length);
+    plugins = ShortpadCatalog.normalize(index);
     if (platform) {
       const platforms = new Set(plugins.flatMap(p => p.versions.flatMap(v => v.platforms || [])));
       [...platforms].sort().forEach(value => {

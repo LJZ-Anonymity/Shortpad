@@ -12,3 +12,13 @@ an icon is added under `assets` and mapped by ID in `market.js`.
 In repository Settings → Pages, set the source to GitHub Actions. The
 `Publish website` workflow deploys the `website` directory to GitHub Pages.
 The wheel graphic is an interaction illustration.
+
+Run the website checks from the repository root with:
+
+```sh
+node --test website/tests/*.test.cjs
+```
+
+The catalog checks validate release links against the plugin repository and
+exclude revoked releases. Installation and host compatibility checks remain
+the responsibility of the Shortpad application.
