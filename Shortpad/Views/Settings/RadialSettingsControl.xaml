@@ -178,6 +178,7 @@
                                     <WrapPanel VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
                                         <Image x:Name="InlineSlotIcon" Width="28" Height="28" Stretch="Uniform" Margin="0,0,8,0" Visibility="Collapsed"/>
+                                        <ui:IconImage x:Name="InlineSlotVector" Width="28" Height="28" Color="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" Visibility="Collapsed"/>
                                         <StackPanel VerticalAlignment="Center" MaxWidth="180">
                                             <TextBlock x:Name="InlineSlotName" Text="未绑定" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                             <TextBlock x:Name="InlineSlotSource" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap"/>

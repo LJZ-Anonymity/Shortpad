@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Data;
 using Shortpad.UI.Media;
+using Shortpad.UI.Converters;
 using Shortpad.Managers;
 using System.Windows;
 using System.Text.Json;
@@ -300,9 +301,13 @@ public partial class RadialSettingsControl : UserControl
         if (draft == null || previewLayout == null) return;
         var action = previewLayout.Slots[selectedSlot];
         InlineSlotName.Text = action?.Title ?? "未绑定";
-        InlineSlotIcon.Source = action != null && actionChoices.TryGetValue(action, out var choice)
+        ImageSource? icon = action != null && actionChoices.TryGetValue(action, out var choice)
             ? choice.Bitmap ?? choice.Symbol : null;
-        InlineSlotIcon.Visibility = InlineSlotIcon.Source == null ? Visibility.Collapsed : Visibility.Visible;
+        bool vector = IsLucideIconConverter.IsBuiltIn(icon);
+        InlineSlotVector.Source = vector ? icon : null;
+        InlineSlotVector.Visibility = vector ? Visibility.Visible : Visibility.Collapsed;
+        InlineSlotIcon.Source = vector ? null : icon;
+        InlineSlotIcon.Visibility = !vector && icon != null ? Visibility.Visible : Visibility.Collapsed;
         string source = "全局";
         if (editingScene != null)
         {
