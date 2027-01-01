@@ -1,14 +1,10 @@
-﻿using WinRTSize = Windows.Foundation.Size;
-using AppInfo = Shortpad.Models.AppInfo;
+﻿using AppInfo = Shortpad.Models.AppInfo;
 using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
-using Windows.Management.Deployment;
-using Windows.ApplicationModel.Core;
 using System.Windows.Media.Imaging;
 using System.Security.Cryptography;
 using Shortpad.Helpers.Platform;
 using Shortpad.Search;
-using Windows.ApplicationModel;
 using System.Windows.Interop;
 using System.ComponentModel;
 using System.Windows.Media;
@@ -35,10 +31,6 @@ namespace Shortpad.Managers.Platform
         // ==================== 静态共享 ====================
         private static readonly ConcurrentDictionary<string, WeakReference<ImageSource>> _iconCache = new();
         private static int _iconInsertions;
-        private static readonly PackageManager _packageManager = new();
-        private static readonly SemaphoreSlim _uwpThrottle =
-            new(MaxUwpConcurrency, MaxUwpConcurrency);
-
         // UWP 图标缓存懒初始化
         private static readonly Lazy<Task> _uwpIconInitLazy =
             new(() => UwpIconResolver.BuildCacheAsync(),
@@ -159,90 +151,12 @@ namespace Shortpad.Managers.Platform
         {
             try
             {
-                // ① 预热图标缓存（懒加载，仅一次）
-                // 图标缓存按需为可见行初始化。
-
-                // ② 枚举所有 UWP 包
-                var packages = _packageManager.FindPackagesForUser("").ToList();
-
-                // ③ 信号量限流
-                var tasks = packages.Select(async package =>
-                {
-                    await _uwpThrottle.WaitAsync();
-                    try { await ProcessUwpPackageAsync(package, appsList); }
-                    catch { }
-                    finally { _uwpThrottle.Release(); }
-                });
-
-                await Task.WhenAll(tasks);
+                var apps = await ExecutableApplicationSources.Store.ReadAsync(CancellationToken.None);
+                foreach (var app in apps)
+                    AddAppInfo(appsList, app.Name, app.Id, null, "[Windows 商店应用]", app.Id,
+                        async () => { await _uwpIconInitLazy.Value; return await GetUwpAppIconAsync(app); });
             }
             catch { }
-        }
-
-        /// <summary>
-        /// 判断 UWP 包是否需要纳入搜索列表。
-        /// 只过滤运行时/框架包，保留计算器、记事本等系统应用。
-        /// </summary>
-        private bool IsValidUwpPackage(Package package)
-        {
-            try
-            {
-                if (package.IsFramework || package.IsResourcePackage || package.IsBundle)
-                    return false;
-                if (string.IsNullOrWhiteSpace(package.DisplayName))
-                    return false;
-                if (package.DisplayName.Equals(package.Id.Name, StringComparison.OrdinalIgnoreCase))
-                    return false;
-                if (package.IsDevelopmentMode)
-                    return false;
-
-                string name = package.Id.Name;
-                if (name.StartsWith("Microsoft.VCLibs", StringComparison.OrdinalIgnoreCase)) return false;
-                if (name.StartsWith("Microsoft.NET.", StringComparison.OrdinalIgnoreCase)) return false;
-                if (name.StartsWith("Microsoft.UI.Xaml", StringComparison.OrdinalIgnoreCase)) return false;
-                if (name.StartsWith("Microsoft.Services.Store.Engagement", StringComparison.OrdinalIgnoreCase)) return false;
-                if (name.StartsWith("Microsoft.WindowsAppRuntime", StringComparison.OrdinalIgnoreCase)) return false;
-                if (name.StartsWith("Microsoft.WinJS", StringComparison.OrdinalIgnoreCase)) return false;
-
-                return true;
-            }
-            catch { return false; }
-        }
-
-        private async Task ProcessUwpPackageAsync(Package package, ConcurrentBag<AppInfo> appsList)
-        {
-            if (!IsValidUwpPackage(package)) return;
-
-            IReadOnlyList<AppListEntry> appEntries;
-            try { appEntries = await package.GetAppListEntriesAsync(); }
-            catch { return; }
-
-            foreach (var appEntry in appEntries)
-            {
-                try { await AddUwpAppEntryAsync(appEntry, package, appsList); }
-                catch { }
-            }
-        }
-
-        private async Task AddUwpAppEntryAsync(
-            AppListEntry appEntry, Package package, ConcurrentBag<AppInfo> appsList)
-        {
-            string aumid = appEntry.AppUserModelId;
-            if (string.IsNullOrEmpty(aumid)) return;
-
-            string displayName = appEntry.DisplayInfo?.DisplayName;
-            if (string.IsNullOrWhiteSpace(displayName)) return;
-
-
-
-            AddAppInfo(
-                appsList,
-                displayName,
-                aumid,
-                null,
-                "[Windows 商店应用]",
-                aumid,
-                async () => { await _uwpIconInitLazy.Value; return await GetUwpAppIconAsync(appEntry, package.Id.FamilyName, aumid); });
         }
 
         /// <summary>
@@ -251,12 +165,12 @@ namespace Shortpad.Managers.Platform
         ///   ② WinRT 的 DisplayInfo.GetLogo(400x400)
         /// </summary>
         private async Task<ImageSource> GetUwpAppIconAsync(
-            AppListEntry appEntry, string packageFamilyName, string aumid)
+            Shortpad.Platform.Applications.StoreApplication app)
         {
             // ① 磁盘缓存
             try
             {
-                string iconPath = UwpIconResolver.GetIconPath(aumid);
+                string iconPath = UwpIconResolver.GetIconPath(app.Id);
                 if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
                 {
                     var fromFile = LoadIconFromPath(iconPath);
@@ -268,12 +182,11 @@ namespace Shortpad.Managers.Platform
             // ② WinRT DisplayInfo 回退
             try
             {
-                var streamRef = appEntry.DisplayInfo.GetLogo(new WinRTSize(400, 400));
-                using var randomAccessStream = await streamRef.OpenReadAsync();
-
+                using var randomAccessStream = await app.OpenLogoAsync();
+                if (randomAccessStream is null) return null;
                 var bitmap = new BitmapImage();
                 bitmap.BeginInit();
-                bitmap.StreamSource = randomAccessStream.AsStream();
+                bitmap.StreamSource = randomAccessStream;
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
                 bitmap.EndInit();
                 bitmap.Freeze();

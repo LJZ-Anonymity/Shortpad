@@ -48,6 +48,34 @@ public sealed class AppIndexLoadTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task StoreApplicationsExposeIdsAndLoadLogosOnDemand()
+    {
+        var source = ExecutableApplicationSources.Store;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.ReadAsync(new CancellationToken(true)));
+        IReadOnlyList<Shortpad.Platform.Applications.StoreApplication> apps;
+        try { apps = await source.ReadAsync(default); }
+        catch (UnauthorizedAccessException)
+        {
+            output.WriteLine("Store enumeration unavailable in this environment.");
+            return;
+        }
+        Assert.All(apps, app =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(app.Name));
+            Assert.False(string.IsNullOrWhiteSpace(app.Id));
+        });
+        int readable = 0;
+        foreach (var app in apps.Take(3))
+        {
+            using var logo = await app.OpenLogoAsync();
+            if (logo is null) continue;
+            Assert.True(logo.CanRead && logo.Length > 0);
+            readable++;
+        }
+        output.WriteLine($"Store applications: {apps.Count}; readable sampled logos: {readable}");
+    }
+
+    [Fact]
     public async Task StartMenuExecutableShortcutsAreIndexed()
     {
         var shortcuts = ExecutableApplicationSources.Current.ReadStartMenu().ToArray();
