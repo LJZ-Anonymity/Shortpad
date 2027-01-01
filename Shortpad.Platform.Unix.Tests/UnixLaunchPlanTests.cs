@@ -42,6 +42,26 @@ public sealed class UnixLaunchPlanTests
     }
 
     [Fact]
+    public void DesktopEntryUsesGioWithoutReconstructingArguments()
+    {
+        string path = Path.GetFullPath("应用目录/My Editor.desktop");
+        var request = new LaunchRequest { Kind = LaunchKind.OpenDesktopEntry, Location = path };
+        var info = UnixLaunchPlan.Create(request, UnixDesktop.Linux, _ => false, p => p == path,
+            _ => false, p => p == "gio" ? "/usr/bin/gio" : null);
+        Assert.Equal("/usr/bin/gio", info.FileName);
+        Assert.False(info.UseShellExecute);
+        Assert.Equal(new[] { "launch", path }, info.ArgumentList);
+        Assert.Throws<NotSupportedException>(() => UnixLaunchPlan.Create(request, UnixDesktop.MacOS,
+            _ => false, _ => true, _ => false, _ => "/usr/bin/gio"));
+        Assert.Throws<NotSupportedException>(() => UnixLaunchPlan.Create(request, UnixDesktop.Linux,
+            _ => false, _ => true, _ => false, _ => null));
+        Assert.Throws<NotSupportedException>(() => UnixLaunchPlan.Create(request with { Arguments = "--extra" },
+            UnixDesktop.Linux, _ => false, _ => true, _ => false, _ => "/usr/bin/gio"));
+        Assert.Throws<NotSupportedException>(() => UnixLaunchPlan.Create(request with { WindowStyle = WindowShowStyle.Maximized },
+            UnixDesktop.Linux, _ => false, _ => true, _ => false, _ => "/usr/bin/gio"));
+    }
+
+    [Fact]
     public void RejectsUnsupportedOrInvalidRequests()
     {
         Assert.Throws<NotSupportedException>(() => Plan(new() { Kind = LaunchKind.OpenFile, Location = "/opt/app", RunAsAdmin = true }));

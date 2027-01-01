@@ -15,18 +15,29 @@ public sealed class UnixActionLauncher : IActionLauncher
 
         try
         {
-            await Task.Run(() =>
+            await Task.Run(async () =>
             {
                 ct.ThrowIfCancellationRequested();
                 var desktop = OperatingSystem.IsMacOS() ? UnixDesktop.MacOS : UnixDesktop.Linux;
                 var info = UnixLaunchPlan.Create(request, desktop, IsExecutable, File.Exists, Directory.Exists, FindOnPath);
                 ct.ThrowIfCancellationRequested();
                 using var process = Process.Start(info) ?? throw new InvalidOperationException("启动进程失败。");
+                if (request.Kind == LaunchKind.OpenDesktopEntry)
+                {
+                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    deadline.CancelAfter(TimeSpan.FromSeconds(10));
+                    try { await process.WaitForExitAsync(deadline.Token); }
+                    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                    {
+                        throw new TimeoutException("桌面项启动确认超时，应用可能已经启动。");
+                    }
+                    if (process.ExitCode != 0) throw new IOException("桌面环境无法启动该应用。");
+                }
             }, ct);
             return LaunchResult.Ok();
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or
-            System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException or TimeoutException)
         {
             return LaunchResult.Fail(ex.Message);
         }

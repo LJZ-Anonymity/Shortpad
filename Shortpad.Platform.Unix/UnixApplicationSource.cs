@@ -1,5 +1,6 @@
 using System.Globalization;
 using Shortpad.Platform.Applications;
+using Shortpad.Contracts.Launching;
 
 namespace Shortpad.Platform.Unix;
 
@@ -31,7 +32,7 @@ public sealed class UnixApplicationSource : IExecutableApplicationSource
                 string? content = ReadSmallFile(file);
                 if (content == null) continue;
                 var entry = DesktopEntryParser.Parse(content, locale, resolveExecutable, desktops);
-                if (entry is { } app) yield return new(app.Name, app.Executable);
+                if (entry != null) yield return new(entry, Path.GetFullPath(file)) { LaunchKind = LaunchKind.OpenDesktopEntry };
             }
         }
     }

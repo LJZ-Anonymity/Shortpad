@@ -16,6 +16,21 @@ internal static class UnixLaunchPlan
         if (request.Kind == LaunchKind.OpenFile && request.WindowStyle != WindowShowStyle.Normal)
             throw new NotSupportedException("当前平台不支持指定窗口状态。");
 
+        if (request.Kind == LaunchKind.OpenDesktopEntry)
+        {
+            if (desktop != UnixDesktop.Linux || !Path.IsPathFullyQualified(request.Location) ||
+                !request.Location.EndsWith(".desktop", StringComparison.OrdinalIgnoreCase) || !fileExists(request.Location))
+                throw new NotSupportedException("当前平台或路径不支持桌面项启动。");
+            if (!string.IsNullOrWhiteSpace(request.Arguments) || !string.IsNullOrWhiteSpace(request.WorkingDirectory) ||
+                request.WindowStyle != WindowShowStyle.Normal || request.TryActivateExistingWindow)
+                throw new NotSupportedException("桌面项启动不支持额外参数、工作目录或窗口选项。");
+            string gio = findOnPath("gio") ?? throw new NotSupportedException("未找到 gio，无法启动桌面项。");
+            var launch = StartInfo(gio);
+            launch.ArgumentList.Add("launch");
+            launch.ArgumentList.Add(request.Location);
+            return launch;
+        }
+
         if (request.Kind is LaunchKind.OpenWebsite or LaunchKind.OpenUri)
         {
             if (!Uri.TryCreate(request.Location, UriKind.Absolute, out _))

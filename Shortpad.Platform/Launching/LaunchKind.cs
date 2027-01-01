@@ -5,6 +5,7 @@
         OpenFile,
         OpenWebsite,
         OpenUri,
-        OpenUwpApp
+        OpenUwpApp,
+        OpenDesktopEntry
     }
 }
