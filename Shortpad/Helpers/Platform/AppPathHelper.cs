@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.IO;
+using Shortpad.Platform.Storage;
 
 namespace Shortpad.Helpers.Platform
 {
@@ -37,42 +38,42 @@ namespace Shortpad.Helpers.Platform
         /// <summary>
         /// 数据库文件夹路径
         /// </summary>
-        public static string DatabaseFolder => Path.Combine(AppDataRoot, "Database");
+        public static string DatabaseFolder => new AppDataPaths(AppDataRoot).Database;
 
         /// <summary>
         /// 图片文件夹根路径
         /// </summary>
-        public static string ImagesFolder => Path.Combine(AppDataRoot, "Images");
+        public static string ImagesFolder => new AppDataPaths(AppDataRoot).Images;
 
         /// <summary>
         /// 本地图标文件夹路径
         /// </summary>
-        public static string LocalIconsFolder => Path.Combine(ImagesFolder, "LocalIcons");
+        public static string LocalIconsFolder => new AppDataPaths(AppDataRoot).LocalIcons;
 
         /// <summary>
         /// 背景图片文件夹路径
         /// </summary>
-        public static string BackgroundImagesFolder => Path.Combine(ImagesFolder, "BackgroundImages");
+        public static string BackgroundImagesFolder => new AppDataPaths(AppDataRoot).BackgroundImages;
 
         /// <summary>
         /// 外观分享文件夹路径
         /// </summary>
-        public static string SharedAppearanceFolder => Path.Combine(ImagesFolder, "SharedAppearance");
+        public static string SharedAppearanceFolder => new AppDataPaths(AppDataRoot).SharedAppearance;
 
         /// <summary>
         /// 临时数据文件夹路径
         /// </summary>
-        public static string TempDataFolder => Path.Combine(AppDataRoot, "TempData");
+        public static string TempDataFolder => new AppDataPaths(AppDataRoot).TempData;
 
         /// <summary>
         /// 插件数据文件夹路径
         /// </summary>
-        public static string PluginDataFolder => Path.Combine(AppDataRoot, "PluginData");
+        public static string PluginDataFolder => new AppDataPaths(AppDataRoot).PluginData;
 
         /// <summary>
         /// 插件文件夹路径
         /// </summary>
-        public static string PluginFolder => Path.Combine(ProgramRoot, "Plugins");
+        public static string PluginFolder => AppDataPaths.PluginDirectory(ProgramRoot);
 
         /// <summary>
         /// 确保目录存在，如果不存在则创建
@@ -147,30 +148,7 @@ namespace Shortpad.Helpers.Platform
                     return null; // 本次仍回退默认
                 }
 
-                var allLines = File.ReadAllLines(configPath)
-                    .Select(l => l?.Trim())
-                    .Where(l => !string.IsNullOrWhiteSpace(l))
-                    .Where(l => !(l!.StartsWith("#") || l.StartsWith("//")))
-                    .ToList(); // 读取配置文件内容
-
-                if (allLines.Count == 0)
-                {
-                    // 空文件则写入默认并回退
-                    WriteDefaultConfig(configPath, DefaultAppDataRoot);
-                    return null;
-                }
-
-                string candidate = allLines[0]!;
-                var eqIndex = candidate.IndexOf('=');
-                if (eqIndex > 0)
-                {
-                    var key = candidate.Substring(0, eqIndex).Trim();
-                    var value = candidate.Substring(eqIndex + 1).Trim();
-                    if (key.Equals("path", StringComparison.OrdinalIgnoreCase))
-                    {
-                        candidate = value;
-                    }
-                }
+                string? candidate = AppDataPaths.ReadConfiguredRoot(File.ReadLines(configPath));
 
                 if (string.IsNullOrWhiteSpace(candidate))
                 {
@@ -179,9 +157,7 @@ namespace Shortpad.Helpers.Platform
                 }
 
                 // 允许相对路径：相对于程序目录
-                string resolved = Path.IsPathRooted(candidate)
-                    ? candidate
-                    : Path.GetFullPath(Path.Combine(ProgramRoot, candidate));
+                string resolved = AppDataPaths.ResolveRoot(ProgramRoot, candidate);
 
                 // 规范化并尝试创建
                 resolved = Path.GetFullPath(resolved);
@@ -237,12 +213,7 @@ namespace Shortpad.Helpers.Platform
                     return false;
                 }
 
-                string candidate = newRoot.Trim();
-                string resolved = Path.IsPathRooted(candidate)
-                    ? candidate
-                    : Path.GetFullPath(Path.Combine(ProgramRoot, candidate));
-
-                resolved = Path.GetFullPath(resolved);
+                string resolved = AppDataPaths.ResolveRoot(ProgramRoot, newRoot);
                 EnsureDirectoryExists(resolved);
 
                 var configPath = Path.Combine(ProgramRoot, CustomPathConfigFileName);

@@ -161,6 +161,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - Shortpad.Input 包含纯输入判定、轮盘状态机与路由。现有 SharpHook 继续运行。
 - 全局输入会话的启动、启用确认、停止与事件解绑由 `Shortpad.Input.SharpHook` 管理。适配层将按键、鼠标、修饰键和模拟事件标志转换为平台契约，主程序负责暂停状态、同步抑制及业务路由。未识别按键仅用于同一会话内区分按下和松开。真实全局钩子仍需交互验收。
 - Shortpad.Platform 包含启动契约和只读窗口上下文快照。Shortpad.Contracts 为原启动类型提供类型转发。Windows 进程启动与 WPF 仍由主程序实现。
+- `AppDataPaths` 统一数据子目录和配置路径解析。主程序仍负责选择默认根目录、创建目录及写入配置，现有 Windows 目录名称保持不变。
 - Shortpad.Data 提供基于 DbConnection 的 SQLite 版本记录与一致性快照，不依赖 WPF 或特定 SQLite 驱动。主程序仍使用 System.Data.SQLite；Shortpad.Data.Tests 使用 Microsoft.Data.Sqlite 验证事务与 WAL。其他操作系统的运行验证尚未完成。
 - Shortpad.Contracts 和 Shortpad.MCP 使用 `net10.0`，契约与 HTTP 服务不再要求 WPF。插件本机调用白名单仍针对 Windows；目标框架可移植不代表插件已支持其他系统。
 - 进程身份与名称规范化位于平台契约，Windows 适配器使用有限查询权限获取路径，失败时保留进程名回退。黑名单与轮盘共用同一结果。
