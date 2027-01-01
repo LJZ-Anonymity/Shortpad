@@ -1,20 +1,20 @@
 namespace Shortpad.Input
 {
-    internal enum InputEdge { Down, Up, Move, Cancel, Tick }
-    internal readonly record struct RoutedInput(InputEdge Edge, int PhysicalKey, RadialPoint Point,
+    public enum InputEdge { Down, Up, Move, Cancel, Tick }
+    public readonly record struct RoutedInput(InputEdge Edge, int PhysicalKey, RadialPoint Point,
         long Time, bool Injected = false);
-    internal readonly record struct RadialRouteContext(bool Enabled, bool Allowed, bool ConflictsWithLegacy,
+    public readonly record struct RadialRouteContext(bool Enabled, bool Allowed, bool ConflictsWithLegacy,
         int TriggerKey, long Revision, uint EnabledMask, bool AllowEmpty = false);
-    internal readonly record struct InputRouteResult(bool ForwardToLegacy, bool SuppressPhysical,
+    public readonly record struct InputRouteResult(bool ForwardToLegacy, bool SuppressPhysical,
         RadialUpdate Update = default);
 
-    internal interface IInputRouter
+    public interface IInputRouter
     {
         InputRouteResult Route(RoutedInput input, RadialRouteContext context);
     }
 
     // 由未来的输入适配器同步调用；不进行 I/O、不安装钩子、不访问 UI。
-    internal sealed class RadialInputRouter(RadialOptions options, double diameter = 0) : IInputRouter
+    public sealed class RadialInputRouter(RadialOptions options, double diameter = 0) : IInputRouter
     {
         private readonly RadialMenuInputStateMachine machine = new(options, diameter);
         private int? ownedKey;
@@ -58,7 +58,7 @@ namespace Shortpad.Input
         }
 
         // 只有在适配器确认物理触发键已松开后，才可调用此方法。
-        internal void ResetAfterVerifiedTriggerUp()
+        public void ResetAfterVerifiedTriggerUp()
         {
             if (ownedKey == null) return;
             machine.Cancel(token);

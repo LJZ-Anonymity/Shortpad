@@ -1,8 +1,7 @@
-using Shortpad.Helpers.Common;
 using Shortpad.Input;
 using Xunit;
 
-namespace Shortpad.Tests;
+namespace Shortpad.Input.Tests;
 
 public sealed class InputRoutingTests
 {

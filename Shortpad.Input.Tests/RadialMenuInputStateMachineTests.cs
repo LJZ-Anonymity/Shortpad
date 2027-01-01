@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Shortpad.Input;
 using Xunit;
 
-namespace Shortpad.Tests;
+namespace Shortpad.Input.Tests;
 
 public class RadialMenuInputStateMachineTests
 {
@@ -92,6 +92,6 @@ public class RadialMenuInputStateMachineTests
         long t = m.Begin(default, 0, 1, 255).Token;
         var results = Enumerable.Range(0, 32).AsParallel()
             .Select(_ => m.Release(t, new(30, 0), 1, 1)).ToArray();
-        Assert.Single(results.Where(r => r.Status == RadialStatus.Committed));
+        Assert.Single(results, r => r.Status == RadialStatus.Committed);
     }
 }

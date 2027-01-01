@@ -1,7 +1,7 @@
 namespace Shortpad.Input
 {
-    internal readonly record struct RadialPoint(double X, double Y);
-    internal enum RadialDirection { N, NE, E, SE, S, SW, W, NW }
+    public readonly record struct RadialPoint(double X, double Y);
+    public enum RadialDirection { N, NE, E, SE, S, SW, W, NW }
 
     /// <summary>轮盘半径为 3 环×8 方向共 24 个槽位，几何计算以 370 为参考直径等比例缩放。</summary>
     internal static class RadialGeometry

@@ -5,7 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Shortpad.Platform/Shortpad.Platform.csproj" />
     <InternalsVisibleTo Include="Shortpad" />
     <InternalsVisibleTo Include="Shortpad.Tests" />
+    <InternalsVisibleTo Include="Shortpad.Input.Tests" />
   </ItemGroup>
 </Project>

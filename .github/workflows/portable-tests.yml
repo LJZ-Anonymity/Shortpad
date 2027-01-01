@@ -25,6 +25,8 @@ jobs:
         run: dotnet test Shortpad.Actions.Tests/Shortpad.Actions.Tests.csproj -m:1 --configuration Release
       - name: Test platform contracts
         run: dotnet test Shortpad.Platform.Tests/Shortpad.Platform.Tests.csproj -m:1 --configuration Release
+      - name: Test portable input
+        run: dotnet test Shortpad.Input.Tests/Shortpad.Input.Tests.csproj -m:1 --configuration Release
       - name: Test search
         run: dotnet test Shortpad.Search.Tests/Shortpad.Search.Tests.csproj -m:1 --configuration Release
       - name: Test data

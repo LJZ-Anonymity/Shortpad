@@ -2,7 +2,7 @@ using System;
 using Shortpad.Input;
 using Xunit;
 
-namespace Shortpad.Tests;
+namespace Shortpad.Input.Tests;
 
 public class RadialMenuHitTestTests
 {

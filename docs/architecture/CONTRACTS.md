@@ -216,3 +216,5 @@ Unix 文本剪贴板实现 `ITextClipboard`。Linux 按桌面环境选择 `wl-co
 全局输入会话启动时读取 SharpHook 的实际能力，通过 `InputCapabilities` 暴露事件抑制及绝对坐标支持。宿主必须在依赖抑制的手势启用前检查能力。Linux 的 SharpHook 不支持抑制事件，不能把它当作 Windows 的鼠标按键拦截；macOS 还需要系统授予辅助功能权限。能力查询不会启动钩子。
 
 组合动作的子步骤由 `ActionStepDispatcher` 分发。启动目标复用共享启动器，命令、文本、插件和页面由宿主注入适配。组合递归与 MCP 权限复查仍由对应的序列执行器负责。
+
+`Shortpad.Input` 的轮盘状态机、输入路由和坐标转换提供公开的无 UI 接口。纯输入回归测试位于 `Shortpad.Input.Tests`，由三平台工作流运行；原 Windows 处理器继续复用同一实现。

@@ -3,17 +3,17 @@ using System;
 
 namespace Shortpad.Input;
 
-internal readonly record struct RadialOptions(double DeadZone, double MoveThreshold, long MaxAgeMs)
+public readonly record struct RadialOptions(double DeadZone, double MoveThreshold, long MaxAgeMs)
 {
     internal bool IsValid => double.IsFinite(DeadZone) && double.IsFinite(MoveThreshold)
         && DeadZone >= 0 && MoveThreshold >= DeadZone && MaxAgeMs > 0;
 }
 
-internal enum RadialStatus { Ignored, Tracking, Cancelled, Committed }
-internal readonly record struct RadialUpdate(RadialStatus Status, long Token, RadialDirection? Direction = null,
+public enum RadialStatus { Ignored, Tracking, Cancelled, Committed }
+public readonly record struct RadialUpdate(RadialStatus Status, long Token, RadialDirection? Direction = null,
     int Ring = 0, bool ExtendedVisible = false)
 {
-    internal int SlotIndex => Direction is { } direction && Ring is >= 0 and < RadialGeometry.RingCount &&
+    public int SlotIndex => Direction is { } direction && Ring is >= 0 and < RadialGeometry.RingCount &&
         (int)direction is >= 0 and < RadialGeometry.Directions ? Ring * RadialGeometry.Directions + (int)direction : -1;
 }
 
@@ -33,7 +33,7 @@ internal sealed class RadialReleaseWatchdog
 }
 
 // 令牌用于标识物理手势的代次。
-internal sealed class RadialMenuInputStateMachine
+public sealed class RadialMenuInputStateMachine
 {
     private enum Phase { Idle, Tracking, WaitingForRelease }
     private readonly RadialOptions options;
@@ -44,7 +44,7 @@ internal sealed class RadialMenuInputStateMachine
     private RadialPoint anchor;
     private bool activated;
 
-    internal RadialMenuInputStateMachine(RadialOptions options, double diameter = 0)
+    public RadialMenuInputStateMachine(RadialOptions options, double diameter = 0)
     {
         if (!options.IsValid) throw new ArgumentOutOfRangeException(nameof(options));
         this.options = options;
@@ -52,7 +52,7 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal RadialUpdate Begin(RadialPoint point, long timestampMs, long layoutRevision, uint enabledMask, bool allowEmpty = false)
+    public RadialUpdate Begin(RadialPoint point, long timestampMs, long layoutRevision, uint enabledMask, bool allowEmpty = false)
     {
         if (phase != Phase.Idle || timestampMs < 0 || enabledMask == 0 && !allowEmpty ||
             !double.IsFinite(point.X) || !double.IsFinite(point.Y) || sequence == long.MaxValue)
@@ -84,7 +84,7 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal RadialUpdate Move(long id, RadialPoint point, long time, long rev)
+    public RadialUpdate Move(long id, RadialPoint point, long time, long rev)
     {
         if (id != token || phase != Phase.Tracking) return Ignore(id);
         if (!Valid(time, rev) || !RadialMenuHitTest.TryDistance(anchor, point, out var distance)) return Cancel(id);
@@ -94,7 +94,7 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal RadialUpdate TryExpire(long id, long time, long rev)
+    public RadialUpdate TryExpire(long id, long time, long rev)
     {
         if (id != token || phase != Phase.Tracking) return Ignore(id);
         if (!Valid(time, rev)) return Cancel(id);
@@ -103,7 +103,7 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal RadialUpdate Cancel(long id)
+    public RadialUpdate Cancel(long id)
     {
         if (id != token || phase != Phase.Tracking) return Ignore(id);
         phase = Phase.WaitingForRelease;
@@ -112,7 +112,7 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal RadialUpdate Release(long id, RadialPoint point, long time, long rev)
+    public RadialUpdate Release(long id, RadialPoint point, long time, long rev)
     {
         if (id != token || phase == Phase.Idle) return Ignore(id);
         if (phase == Phase.WaitingForRelease)
@@ -133,7 +133,7 @@ internal sealed class RadialMenuInputStateMachine
     }
 
     [MethodImpl(MethodImplOptions.Synchronized)]
-    internal void ResetAfterVerifiedTriggerUp()
+    public void ResetAfterVerifiedTriggerUp()
     {
         if (phase == Phase.WaitingForRelease) phase = Phase.Idle;
     }
