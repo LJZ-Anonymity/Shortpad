@@ -189,3 +189,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - 验证加载器的托管程序集身份与路径检查已移至 `Shortpad.PluginHost.Core`。宿主显式提供框架目录，默认拒绝本机库；Windows 宿主单独保留原系统库白名单。
 
 - 主程序和插件宿主共用 `HostEnvelopeConnection` 的 UTF-8 逐行 JSON 编解码与流访问。调用方负责串行写入及连接关闭；Windows 管道 ACL 和对端 PID 校验仍由平台适配器负责。
+
+- `PluginCommandDispatcher` 负责握手、元数据、设置、菜单、动作和停止命令。平台宿主负责调度线程、通信与加载，不允许并发调用生命周期。
