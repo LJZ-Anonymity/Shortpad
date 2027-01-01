@@ -14,6 +14,8 @@ internal static class MacWindowNative
     [DllImport(AX)] [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool AXIsProcessTrusted();
     [DllImport(CG)] private static extern nint CGWindowListCopyWindowInfo(uint option, uint relativeTo);
+    [DllImport(CG)] [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool CGRectMakeWithDictionaryRepresentation(nint dictionary, out WindowRect rect);
     [DllImport(CF)] private static extern nint CFArrayGetCount(nint array);
     [DllImport(CF)] private static extern nint CFArrayGetValueAtIndex(nint array, nint index);
     [DllImport(CF)] private static extern nint CFDictionaryGetValue(nint dictionary, nint key);
@@ -31,6 +33,11 @@ internal static class MacWindowNative
     [DllImport(AX)] private static extern nint AXUIElementCreateApplication(int pid);
     [DllImport(AX)] private static extern nint AXUIElementCreateSystemWide();
     [DllImport(AX)] private static extern int AXUIElementGetPid(nint element, out int pid);
+    [DllImport(AX)] private static extern int AXUIElementSetMessagingTimeout(nint element, float timeout);
+    [DllImport(AX)] [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool AXValueGetValue(nint value, int type, out WindowPoint point);
+    [DllImport(AX, EntryPoint = "AXValueGetValue")] [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool AXSizeGetValue(nint value, int type, out WindowSize size);
     [DllImport(AX)] private static extern int AXUIElementCopyAttributeValue(nint element, nint attribute, out nint value);
     [DllImport(AX)] private static extern int AXUIElementPerformAction(nint element, nint action);
     [DllImport(AX)] private static extern int AXUIElementSetAttributeValue(nint element, nint attribute, nint value);
@@ -40,6 +47,60 @@ internal static class MacWindowNative
             Libraries.GetOrAdd(library, static path => new(() => NativeLibrary.Load(path))).Value, name));
 
     internal static bool IsTrusted() => OperatingSystem.IsMacOS() && AXIsProcessTrusted();
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WindowPoint { public double X, Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WindowSize { public double Width, Height; }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WindowRect { public WindowPoint Origin; public WindowSize Size; }
+
+    internal static string? MatchTitle(WindowRect bounds, IReadOnlyList<(WindowRect Bounds, string Title)> windows)
+    {
+        static bool Near(double a, double b) => double.IsFinite(a) && double.IsFinite(b) && Math.Abs(a - b) <= 1;
+        var matches = windows.Where(w => Near(bounds.Origin.X, w.Bounds.Origin.X) &&
+            Near(bounds.Origin.Y, w.Bounds.Origin.Y) && Near(bounds.Size.Width, w.Bounds.Size.Width) &&
+            Near(bounds.Size.Height, w.Bounds.Size.Height) && !string.IsNullOrWhiteSpace(w.Title)).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0].Title : null;
+    }
+
+    private static IReadOnlyList<(WindowRect Bounds, string Title)> ReadAccessibilityWindows(uint pid)
+    {
+        nint app = AXUIElementCreateApplication((int)pid);
+        nint windowsKey = Key("AXWindows"), titleKey = Key("AXTitle"), positionKey = Key("AXPosition"),
+            sizeKey = Key("AXSize"), windows = 0;
+        try
+        {
+            if (app == 0 || windowsKey == 0 || titleKey == 0 || positionKey == 0 || sizeKey == 0) return [];
+            AXUIElementSetMessagingTimeout(app, 0.5f);
+            if (AXUIElementCopyAttributeValue(app, windowsKey, out windows) != 0 || windows == 0) return [];
+            var result = new List<(WindowRect, string)>();
+            for (nint i = 0; i < CFArrayGetCount(windows); i++)
+            {
+                nint window = CFArrayGetValueAtIndex(windows, i), title = 0, position = 0, size = 0;
+                try
+                {
+                    AXUIElementSetMessagingTimeout(window, 0.5f);
+                    if (AXUIElementCopyAttributeValue(window, titleKey, out title) != 0 ||
+                        String(title) is not { Length: > 0 } name ||
+                        AXUIElementCopyAttributeValue(window, positionKey, out position) != 0 || position == 0 ||
+                        AXUIElementCopyAttributeValue(window, sizeKey, out size) != 0 || size == 0 ||
+                        !AXValueGetValue(position, 1, out var point) || !AXSizeGetValue(size, 2, out var dimensions)) continue;
+                    result.Add((new() { Origin = point, Size = dimensions }, name));
+                }
+                finally
+                {
+                    foreach (nint value in new[] { size, position, title }) if (value != 0) CFRelease(value);
+                }
+            }
+            return result;
+        }
+        finally
+        {
+            foreach (nint value in new[] { windows, sizeKey, positionKey, titleKey, windowsKey, app })
+                if (value != 0) CFRelease(value);
+        }
+    }
 
     internal static (uint ProcessId, string Title)? ReadFocusedWindow()
     {
@@ -71,8 +132,10 @@ internal static class MacWindowNative
         try
         {
             nint idKey = Export(CG, "kCGWindowNumber"), pidKey = Export(CG, "kCGWindowOwnerPID"),
-                titleKey = Export(CG, "kCGWindowName"), layerKey = Export(CG, "kCGWindowLayer");
+                titleKey = Export(CG, "kCGWindowName"), layerKey = Export(CG, "kCGWindowLayer"),
+                boundsKey = Export(CG, "kCGWindowBounds");
             var result = new List<MacWindowInfo>();
+            var accessibility = new Dictionary<uint, IReadOnlyList<(WindowRect Bounds, string Title)>>();
             for (nint i = 0; i < CFArrayGetCount(array); i++)
             {
                 nint row = CFArrayGetValueAtIndex(array, i);
@@ -80,6 +143,14 @@ internal static class MacWindowNative
                 if (id is <= 0 or > uint.MaxValue || pid is <= 0 or > int.MaxValue ||
                     Number(CFDictionaryGetValue(row, layerKey)) != 0) continue;
                 string? title = String(CFDictionaryGetValue(row, titleKey));
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    nint bounds = CFDictionaryGetValue(row, boundsKey);
+                    if (bounds == 0 || !CGRectMakeWithDictionaryRepresentation(bounds, out var rect)) continue;
+                    if (!accessibility.TryGetValue((uint)pid, out var windows))
+                        accessibility[(uint)pid] = windows = ReadAccessibilityWindows((uint)pid);
+                    title = MatchTitle(rect, windows);
+                }
                 if (!string.IsNullOrWhiteSpace(title)) result.Add(new((uint)id, (uint)pid, title));
             }
             return result;

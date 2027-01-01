@@ -6,6 +6,21 @@ namespace Shortpad.Platform.Unix.Tests;
 public sealed class MacWindowSearchTests
 {
     [Fact]
+    public void AccessibilityTitleRequiresUniqueMatchingBounds()
+    {
+        var bounds = new MacWindowNative.WindowRect
+        {
+            Origin = new() { X = -100, Y = 20 }, Size = new() { Width = 600, Height = 400 }
+        };
+        var shifted = bounds;
+        shifted.Origin.X += 0.5;
+        Assert.Equal("窗口", MacWindowNative.MatchTitle(bounds, [(shifted, "窗口")]));
+        Assert.Null(MacWindowNative.MatchTitle(bounds, [(bounds, "窗口"), (shifted, "另一个")]));
+        shifted.Size.Width += 5;
+        Assert.Null(MacWindowNative.MatchTitle(bounds, [(shifted, "窗口")]));
+    }
+
+    [Fact]
     public void SnapshotFiltersUnidentifiedWindowsAndHonorsCancellation()
     {
         MacWindowInfo[] rows = [new(1, 123, "标题"), new(1, 123, "重复"),
