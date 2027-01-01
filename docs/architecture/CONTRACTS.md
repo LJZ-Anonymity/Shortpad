@@ -156,6 +156,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 ## 可移植组件
 
 - Shortpad.Actions 包含组合动作解析、身份索引、取消与权限复核，实际动作由宿主委托派发。Shortpad.Actions.Tests 使用独立 net10.0 测试项目。
+- 文本片段由 Shortpad.Actions 协调剪贴板与窗口焦点校验。WPF 提供剪贴板和线程调度，平台适配器负责窗口恢复与粘贴。
 - Shortpad.Search 提供搜索匹配和限量排序。Windows 动作与应用提供者留在主程序。
 - Shortpad.Input 包含纯输入判定、轮盘状态机与路由。现有 SharpHook 继续运行。
 - 全局输入会话的启动、启用确认、停止与事件解绑由 `Shortpad.Input.SharpHook` 管理。适配层将按键、鼠标、修饰键和模拟事件标志转换为平台契约，主程序负责暂停状态、同步抑制及业务路由。未识别按键仅用于同一会话内区分按下和松开。真实全局钩子仍需交互验收。
