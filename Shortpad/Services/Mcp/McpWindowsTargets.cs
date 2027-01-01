@@ -1,3 +1,5 @@
+using Shortpad.Managers.Platform;
+using Shortpad.Platform.Interaction;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -146,7 +148,7 @@ internal static class McpWindowsTargets
         if (kind == McpExternalKind.Window)
         {
             if (!nint.TryParse(key, out nint handle)) return null;
-            var w = OpenWindowSearch.Read(handle);
+            var w = OpenWindowSearches.Current.Read(handle);
             return w is null ? null : WindowTarget(w);
         }
         var task = WindowsSearchService.GetApplicationsAsync();
@@ -157,7 +159,7 @@ internal static class McpWindowsTargets
     internal static IReadOnlyList<McpExternalTarget> List(McpExternalKind kind, CancellationToken token)
     {
         if (kind == McpExternalKind.Window)
-            return OpenWindowSearch.Snapshot(token).Select(w =>
+            return OpenWindowSearches.Current.Snapshot(token).Select(w =>
             {
                 string discovery = WindowDiscoveryIdentity(w);
                 return new McpExternalTarget(kind, WindowKey(w), discovery, w.Title, w.ProcessName, discovery);
@@ -177,8 +179,8 @@ internal static class McpWindowsTargets
         if (current is null || current.Identity != target.Identity || !IsEnabled(target.Kind) || !Authorized(current, true)) return false;
         if (target.Kind == McpExternalKind.Window)
         {
-            var w = OpenWindowSearch.Snapshot(token).FirstOrDefault(w => WindowKey(w) == target.Key);
-            return w is not null && WindowTarget(w)?.Identity == target.Identity && OpenWindowSearch.Activate(w);
+            var w = OpenWindowSearches.Current.Snapshot(token).FirstOrDefault(w => WindowKey(w) == target.Key);
+            return w is not null && WindowTarget(w)?.Identity == target.Identity && OpenWindowSearches.Current.Activate(w);
         }
         var task = WindowsSearchService.GetApplicationsAsync();
         if (!task.IsCompletedSuccessfully) return false;

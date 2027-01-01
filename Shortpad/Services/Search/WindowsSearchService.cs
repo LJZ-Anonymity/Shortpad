@@ -1,4 +1,5 @@
-﻿using Shortpad.Managers.Platform;
+﻿using Shortpad.Platform.Interaction;
+using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
 using System.Windows.Media;
@@ -93,7 +94,7 @@ internal sealed class WindowsSearchService
         UsesSystemApplications = applications == null;
         this.actions = new([new ActionSearchProvider(read ?? ((_, token) => Actions.Get(token)))]);
         this.applications = new([new ApplicationSearchProvider(applications ?? ReadyApplications)]);
-        this.windows = new([new OpenWindowProvider(windows ?? OpenWindowSearch.Snapshot)]);
+        this.windows = new([new OpenWindowProvider(windows ?? OpenWindowSearches.Current.Snapshot)]);
     }
 
     internal bool HasWarmActions => Actions.IsReady;

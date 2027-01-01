@@ -2,12 +2,12 @@ using System.Runtime.InteropServices;
 using System.Diagnostics;
 using System.Text;
 
-namespace Shortpad.Services.Search;
+using Shortpad.Platform.Interaction;
 
-internal sealed record OpenWindowTarget(nint Handle, uint ProcessId, string Title, string ProcessName);
+namespace Shortpad.Platform.Windows;
 
 /// <summary>枚举可切换的顶层可见窗口，并在激活前重新核对句柄、进程和标题。</summary>
-internal static class OpenWindowSearch
+public sealed class WindowsOpenWindowSearch : IOpenWindowSearch
 {
     private delegate bool EnumWindowProc(nint handle, nint parameter);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowProc callback, nint parameter);
@@ -27,7 +27,7 @@ internal static class OpenWindowSearch
         return text.ToString();
     }
 
-    internal static OpenWindowTarget? Read(nint handle)
+    public OpenWindowTarget? Read(nint handle)
     {
         if (handle == 0 || !IsWindow(handle) || !IsWindowVisible(handle)) return null;
         // 14 为 DWMWA_CLOAKED，排除实际不可见的窗口。
@@ -42,8 +42,9 @@ internal static class OpenWindowSearch
         return new(handle, pid, title, name);
     }
 
-    internal static IReadOnlyList<OpenWindowTarget> Snapshot(CancellationToken token)
+    public IReadOnlyList<OpenWindowTarget> Snapshot(CancellationToken token)
     {
+        if (token.IsCancellationRequested) return [];
         var windows = new List<OpenWindowTarget>();
         EnumWindows((handle, _) =>
         {
@@ -54,7 +55,7 @@ internal static class OpenWindowSearch
         return token.IsCancellationRequested ? [] : windows;
     }
 
-    internal static bool Activate(OpenWindowTarget target)
+    public bool Activate(OpenWindowTarget target)
     {
         // 句柄可能已被系统复用，激活前必须确认 PID 和标题仍与快照一致。
         if (!IsWindow(target.Handle) || !IsWindowVisible(target.Handle)) return false;

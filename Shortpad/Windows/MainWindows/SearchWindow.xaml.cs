@@ -1,4 +1,5 @@
-﻿using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
+﻿using Shortpad.Platform.Interaction;
+using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Launching;
@@ -567,7 +568,7 @@ namespace Shortpad.Windows.MainWindows
                 // 即使搜索窗口已固定，也让选中的窗口回到前台。
                 bool wasTopmost = Topmost;
                 if (wasTopmost) { _loweredForWindowActivation = true; Topmost = false; }
-                if (!OpenWindowSearch.Activate(window))
+                if (!OpenWindowSearches.Current.Activate(window))
                 {
                     if (wasTopmost) { _loweredForWindowActivation = false; Topmost = true; }
                     actionManager.ShowToast("窗口已关闭或无法激活", ToastType.Warning);

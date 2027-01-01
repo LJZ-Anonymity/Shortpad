@@ -1,4 +1,5 @@
-﻿﻿using System.Diagnostics;
+﻿using Shortpad.Platform.Interaction;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,6 +15,15 @@ namespace Shortpad.Tests.UI;
 [Collection(WpfCollection.Name)]
 public sealed class SearchScopeWindowTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void WindowSearch_RejectsInvalidAndCancelledTargets()
+    {
+        var search = new Shortpad.Platform.Windows.WindowsOpenWindowSearch();
+        Assert.Null(search.Read(0));
+        Assert.Empty(search.Snapshot(new CancellationToken(true)));
+        Assert.False(search.Activate(new OpenWindowTarget(0, 0, "test", "test")));
+    }
+
     [Fact]
     public void WindowIcon_UsesTargetWindowAndRejectsMismatchedProcess()
     {
