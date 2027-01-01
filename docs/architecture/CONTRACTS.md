@@ -161,6 +161,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - Shortpad.Contracts 和 Shortpad.MCP 使用 `net10.0`，契约与 HTTP 服务不再要求 WPF。插件本机调用白名单仍针对 Windows；目标框架可移植不代表插件已支持其他系统。
 - `IWindowInteraction` 定义窗口身份、输入目标及粘贴边界。Windows 实现在 `Shortpad.Platform.Windows`，主程序通过 `WindowInteractions` 选择实现。其他平台需提供自己的身份验证、焦点和输入适配；不支持的操作应返回失败。
 - Windows 文件、网址、URI 和 UWP 启动由 `Shortpad.Platform.Windows` 的 `ProcessActionLauncher` 实现。主程序通过 `ActionLaunchers` 选择 `IActionLauncher`，并传入临时目录。
+- Windows 插件管道的当前用户 ACL 与服务端进程身份校验集中在 `WindowsPluginPipe`。无法确认用户或对端进程时拒绝连接；其他平台需要等效的身份校验。
 
 ## 插件命名迁移
 

@@ -12,6 +12,7 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\Shortpad.Contracts\Shortpad.Contracts.csproj" />
+	  <ProjectReference Include="..\Shortpad.Platform.Windows\Shortpad.Platform.Windows.csproj" />
 	  <ProjectReference Include="..\Shortpad.UI\Shortpad.UI.csproj" />
 	</ItemGroup>
 

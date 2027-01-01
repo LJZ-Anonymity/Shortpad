@@ -337,7 +337,7 @@ internal static class Program
         ConcurrentQueue<ToastEvent> pendingToasts)
     {
         var lifecycle = new PluginLifecycle(ext, context);
-        using var server = CreateNamedPipeServer(pipeName);
+        using var server = Shortpad.Platform.Windows.WindowsPluginPipe.CreateServer(pipeName);
 
         using (var cts = new CancellationTokenSource(ConnectionWaitTimeout))
         {
@@ -541,27 +541,6 @@ internal static class Program
         }
 
         return 0;
-    }
-
-    private static NamedPipeServerStream CreateNamedPipeServer(string pipeName)
-    {
-        const PipeOptions options = PipeOptions.WriteThrough | PipeOptions.Asynchronous;
-
-        if (OperatingSystem.IsWindows())
-        {
-            var currentUser = System.Security.Principal.WindowsIdentity.GetCurrent().User;
-            if (currentUser is not null)
-            {
-                var security = new PipeSecurity();
-                security.AddAccessRule(new PipeAccessRule(
-                    currentUser, PipeAccessRights.ReadWrite, System.Security.AccessControl.AccessControlType.Allow));
-                return NamedPipeServerStreamAcl.Create(
-                    pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options, 0, 0, security);
-            }
-        }
-
-        return new NamedPipeServerStream(
-            pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options);
     }
 
     // ── 命令执行 ──────────────────────────────────────────────────

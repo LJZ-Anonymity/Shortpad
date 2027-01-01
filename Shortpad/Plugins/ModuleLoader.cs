@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Hosting;
@@ -1195,35 +1194,6 @@ namespace Shortpad.Plugins
             }
         }
 
-        // P3：GetNamedPipeServerProcessId —— 客户端侧获取管道对端（宿主）PID
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetNamedPipeServerProcessId(
-            Microsoft.Win32.SafeHandles.SafePipeHandle pipe,
-            out uint serverProcessId);
-
-        /// <summary>
-        /// 校验管道对端 PID 是否就是刚启动的宿主进程，防止连接到同名的错误进程。
-        /// - 非 Windows 平台跳过（Named Pipe 在不同平台语义不同，当前只针对 Windows 做校验）
-        /// - 只在 client.Connect 成功后调用，此时 SafePipeHandle 一定有效
-        /// </summary>
-        private static void VerifyServerProcessId(NamedPipeClientStream client, Process expectedProcess)
-        {
-            if (!OperatingSystem.IsWindows()) return;
-
-            if (!GetNamedPipeServerProcessId(client.SafePipeHandle, out uint actualPid))
-            {
-                int err = Marshal.GetLastWin32Error();
-                throw new IOException($"无法获取管道对端 PID（Win32 错误 {err}）");
-            }
-
-            if (actualPid != (uint)expectedProcess.Id)
-            {
-                throw new IOException(
-                    $"管道对端 PID 不匹配：期望 {expectedProcess.Id}，实际 {actualPid}（可能的管道劫持）");
-            }
-        }
-
         /// <summary>
         /// 连接到插件宿主，启动后台读循环，并完成版本握手。
         /// 失败时释放自己创建的管道。
@@ -1231,9 +1201,7 @@ namespace Shortpad.Plugins
         /// </summary>
         private PluginHostHandle ConnectToHost(string pipeName, Process process, string modulePath)
         {
-            var client = new NamedPipeClientStream(
-                ".", pipeName, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.WriteThrough);
+            var client = Shortpad.Platform.Windows.WindowsPluginPipe.CreateClient(pipeName);
 
             PluginHostHandle? handle = null;
 
@@ -1255,7 +1223,7 @@ namespace Shortpad.Plugins
                 if (!client.IsConnected)
                     throw new TimeoutException("连接插件宿主超时");
 
-                VerifyServerProcessId(client, process);
+                Shortpad.Platform.Windows.WindowsPluginPipe.VerifyServerProcess(client, process.Id);
 
                 var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
                 var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
