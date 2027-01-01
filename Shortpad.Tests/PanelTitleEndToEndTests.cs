@@ -1,3 +1,4 @@
+using Shortpad.Data.Sqlite;
 using Shortpad.Database.Core;
 using Shortpad.Database.SettingRepositories;
 using Shortpad.Database.Upgrade;

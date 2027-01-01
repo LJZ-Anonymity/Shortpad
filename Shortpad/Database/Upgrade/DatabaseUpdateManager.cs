@@ -1,3 +1,4 @@
+using Shortpad.Data.Sqlite;
 using Shortpad.Database.Upgrade.Versions;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Contracts.Models;
@@ -85,8 +86,8 @@ namespace Shortpad.Database.Upgrade
                     using (var transaction = conn.BeginTransaction())
                     {
                         step.Upgrade(conn, this);
-                        if ((SchemaVersionStore.Read(conn) ?? 1) < step.ToSchemaVersion)
-                            SchemaVersionStore.Write(conn, step.ToSchemaVersion);
+                        if ((SchemaVersionStore.Read(conn, transaction) ?? 1) < step.ToSchemaVersion)
+                            SchemaVersionStore.Write(conn, step.ToSchemaVersion, transaction);
                         transaction.Commit();
                     }
 

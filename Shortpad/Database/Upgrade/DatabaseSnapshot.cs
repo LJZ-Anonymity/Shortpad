@@ -1,3 +1,4 @@
+using Shortpad.Data.Sqlite;
 using Shortpad.Helpers.Platform;
 using System.Data.SQLite;
 using System.IO;
@@ -129,9 +130,7 @@ namespace Shortpad.Database.Upgrade
             var options = new SQLiteConnectionStringBuilder { DataSource = source, Pooling = false };
             using var connection = new SQLiteConnection(options.ConnectionString);
             connection.Open();
-            using var command = new SQLiteCommand("VACUUM INTO @target;", connection);
-            command.Parameters.AddWithValue("@target", target);
-            command.ExecuteNonQuery();
+            SqliteSnapshot.CopyTo(connection, target);
         }
 
         /// <summary>

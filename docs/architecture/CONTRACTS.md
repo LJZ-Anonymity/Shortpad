@@ -158,6 +158,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - Shortpad.Search 提供搜索匹配和限量排序。Windows 动作与应用提供者留在主程序。
 - Shortpad.Input 包含纯输入判定、轮盘状态机与路由。现有 SharpHook 继续运行。
 - Shortpad.Platform 包含启动契约和只读窗口上下文快照。Shortpad.Contracts 为原启动类型提供类型转发。Windows 进程启动与 WPF 仍由主程序实现。
+- Shortpad.Data 提供基于 DbConnection 的 SQLite 版本记录与一致性快照，不依赖 WPF 或特定 SQLite 驱动。主程序仍使用 System.Data.SQLite；Shortpad.Data.Tests 使用 Microsoft.Data.Sqlite 验证事务与 WAL。其他操作系统的运行验证尚未完成。
 - Shortpad.Contracts 和 Shortpad.MCP 使用 `net10.0`，契约与 HTTP 服务不再要求 WPF。插件本机调用白名单仍针对 Windows；目标框架可移植不代表插件已支持其他系统。
 - `IWindowInteraction` 定义窗口身份、输入目标及粘贴边界。Windows 实现在 `Shortpad.Platform.Windows`，主程序通过 `WindowInteractions` 选择实现。其他平台需提供自己的身份验证、焦点和输入适配；不支持的操作应返回失败。
 - Windows 文件、网址、URI 和 UWP 启动由 `Shortpad.Platform.Windows` 的 `ProcessActionLauncher` 实现。主程序通过 `ActionLaunchers` 选择 `IActionLauncher`，并传入临时目录。
