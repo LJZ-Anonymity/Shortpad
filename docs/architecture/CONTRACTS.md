@@ -166,6 +166,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - `IOpenWindowSearch` 提供窗口发现、身份复核和激活边界。搜索与 MCP 通过 `OpenWindowSearches` 使用 Windows 实现；其他平台需实现本机窗口身份与激活，不应复用 Windows 句柄。
 - `IExecutableApplicationSource` 将注册应用与开始菜单快捷方式发现交给平台适配器。Windows 保留无参数可执行快捷方式筛选。
 - `IStoreApplicationSource` 提供商店应用元数据与按需打开的图标流。Windows 使用 WinRT，主程序负责 WPF 图像解码与缓存。
+- Windows 图标提取通过安全句柄管理 Shell 图标生命周期，WPF 层负责转换并冻结图像。
 - Windows 文件、网址、URI 和 UWP 启动由 `Shortpad.Platform.Windows` 的 `ProcessActionLauncher` 实现。主程序通过 `ActionLaunchers` 选择 `IActionLauncher`，并传入临时目录。
 - 自启动策略通过 `IAutoStartStore` 读写。Windows 适配器仅管理当前用户的 Shortpad Run 项，并只读检查 Windows 启动审批状态。
 - Windows 插件管道的当前用户 ACL 与服务端进程身份校验集中在 `WindowsPluginPipe`。无法确认用户或对端进程时拒绝连接；其他平台需要等效的身份校验。
