@@ -61,13 +61,6 @@ namespace Shortpad.Managers
 
         private sealed class ActionLaunchException(string message) : Exception(message) { }
 
-        private static IReadOnlyList<FileTarget> ReadFileTargets(string? location)
-        {
-            if (!FileTargets.TryDecode(location, out var targets) || targets.Count == 0)
-                throw new FormatException("文件目标为空或格式无效。");
-            return targets;
-        }
-
         /// <summary>
         /// 执行动作
         /// </summary>
@@ -83,25 +76,21 @@ namespace Shortpad.Managers
                 {
                     case ActionType.OpenFile:
                         ActionLaunchException? launchFailure = null;
-                        foreach (var target in ReadFileTargets(data.Location))
+                        foreach (var target in ActionLaunchPlan.ReadFileTargets(data.Location))
                         {
-                            try { await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
-                            {
-                                Location = target.Path, Arguments = target.Arguments, WorkingDirectory = target.WorkingDirectory,
-                                LiteralLocation = literalFileTargets
-                            }); }
+                            try { await RunLauncherAsync(ActionLaunchPlan.ForTarget(ActionLaunchPlan.Create(data, LaunchKind.OpenFile), target, literalFileTargets)); }
                             catch (ActionLaunchException ex) { launchFailure ??= ex; }
                         }
                         if (launchFailure != null) throw launchFailure;
                         break;
                     case ActionType.OpenWebsite:
-                        await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenWebsite));
+                        await RunLauncherAsync(ActionLaunchPlan.Create(data, LaunchKind.OpenWebsite));
                         break;
                     case ActionType.OpenUwpApp:
-                        await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenUwpApp));
+                        await RunLauncherAsync(ActionLaunchPlan.Create(data, LaunchKind.OpenUwpApp));
                         break;
                     case ActionType.OpenUri:
-                        await RunLauncherAsync(ToLaunchRequest(data, LaunchKind.OpenUri));
+                        await RunLauncherAsync(ActionLaunchPlan.Create(data, LaunchKind.OpenUri));
                         break;
                     case ActionType.LoadPlugin:
                         if (!await LoadPluginAsync(data, target: originalWindow, captureTarget: originalWindow is null))
@@ -282,12 +271,10 @@ namespace Shortpad.Managers
             switch (data.ActionType)
             {
                 case ActionType.OpenFile:
-                    foreach (var target in ReadFileTargets(data.Location))
+                    foreach (var target in ActionLaunchPlan.ReadFileTargets(data.Location))
                     {
                         token.ThrowIfCancellationRequested();
-                        var result = await _launcher.LaunchAsync(ToLaunchRequest(data, LaunchKind.OpenFile) with
-                        { Location = target.Path, Arguments = target.Arguments, WorkingDirectory = target.WorkingDirectory,
-                            LiteralLocation = literalFileTargets }, token);
+                        var result = await _launcher.LaunchAsync(ActionLaunchPlan.ForTarget(ActionLaunchPlan.Create(data, LaunchKind.OpenFile), target, literalFileTargets), token);
                         if (!result.Success) return false;
                     }
                     return true;
@@ -296,7 +283,7 @@ namespace Shortpad.Managers
                 case ActionType.OpenUri:
                     var kind = data.ActionType == ActionType.OpenWebsite ? LaunchKind.OpenWebsite :
                         data.ActionType == ActionType.OpenUwpApp ? LaunchKind.OpenUwpApp : LaunchKind.OpenUri;
-                    return (await _launcher.LaunchAsync(ToLaunchRequest(data, kind), token)).Success;
+                    return (await _launcher.LaunchAsync(ActionLaunchPlan.Create(data, kind), token)).Success;
                 case ActionType.ExecuteCommand:
                     await CommandActionRunner.RunAsync(data);
                     return true;
@@ -330,25 +317,6 @@ namespace Shortpad.Managers
                 }, "启动请求失败");
                 throw new ActionLaunchException($"打开失败：{result.ErrorMessage}");
             }
-        }
-
-        /// <summary>
-        /// ButtonData 映射为窄契约，集中在这一处
-        /// </summary>
-        private static LaunchRequest ToLaunchRequest(ButtonData data, LaunchKind kind)
-        {
-            return new LaunchRequest
-            {
-                Kind = kind,
-                Location = data.Location ?? string.Empty,
-                WebsiteMode = int.TryParse(data.Data1, out var mode) ? mode : 0,
-                BrowserPath = kind == LaunchKind.OpenWebsite ? data.Data2 : null,
-                RunAsAdmin = string.Equals(data.Data1, "True", StringComparison.OrdinalIgnoreCase),
-                WindowStyle = int.TryParse(data.Data3, out var ws)
-                    ? (WindowShowStyle)ws
-                    : WindowShowStyle.Normal,
-                TryActivateExistingWindow = string.Equals(data.Data2, "true", StringComparison.OrdinalIgnoreCase)
-            };
         }
 
         // 将 LoadPlugin 改为异步执行
