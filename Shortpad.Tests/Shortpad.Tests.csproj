@@ -30,10 +30,10 @@
     </MSBuild>
     <Error Condition="'@(_PluginHostTarget)' == ''" Text="PluginHost target path was not resolved." />
     <ItemGroup>
-      <_PluginHostFiles Include="@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.exe');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.dll');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.deps.json');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.runtimeconfig.json')" />
+      <_PluginHostFiles Include="@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.exe');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.dll');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.Core.dll');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.deps.json');@(_PluginHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.runtimeconfig.json')" />
     </ItemGroup>
     <Error Condition="!Exists('%(_PluginHostFiles.Identity)')" Text="PluginHost file was not built: %(_PluginHostFiles.Identity)" />
-    <Copy SourceFiles="@(_PluginHostFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginHostFiles)" DestinationFolder="$(OutDir)" />
   </Target>
 
 

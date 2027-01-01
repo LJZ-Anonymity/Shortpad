@@ -12,7 +12,7 @@ public class PluginCommandSessionTests
     [Fact]
     public async Task BusyCancellationAndShutdownUseTheSameSession()
     {
-        string name = "shortpad-session-test-" + Guid.NewGuid().ToString("N");
+        string name = "sp-" + Guid.NewGuid().ToString("N")[..16];
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
