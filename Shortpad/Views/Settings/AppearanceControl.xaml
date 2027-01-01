@@ -437,7 +437,7 @@
             <!-- 其他 -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="46,20,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
                 <StackPanel>
-                    <Button x:Name="PresetStyleButton" Content="预置风格..." Foreground="#FF00B3FF" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="PresetStyleButton_Click"/>
+                    <Button x:Name="PresetStyleButton" Content="预置风格..." Foreground="{DynamicResource AccentBrush}" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="PresetStyleButton_Click"/>
                     <Button x:Name="ResetAppearanceButton" Content="重置" Style="{StaticResource SettingsTextButton}" ToolTip="还原到配置之前的设置" Margin="0,0,0,5" Click="ResetAppearanceButton_Click"/>
                     <Button x:Name="ShareSaveAppearanceButton" Content="分享或保存外观" ToolTip="分享或保存当前的外观" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="ShareSaveAppearanceButton_Click"/>
                     <Button x:Name="SharedSavedAppearanceButton" Content="已分享或保存的外观" ToolTip="查看已分享或保存的外观" Style="{StaticResource SettingsTextButton}" Margin="0,0,0,5" Click="SharedSavedAppearanceButton_Click"/>
@@ -446,7 +446,7 @@
                 </StackPanel>
                 <StackPanel Margin="12,3,0,0">
                     <CheckBox x:Name="EnablePreviewCheckBox" Content="开启预览" ToolTip="查看应用设置后的功能面板外观" FontSize="14" Click="EnablePreviewCheckBox_Click"/>
-                    <TextBlock Text="只加载全局动作，通用动作用于做空白对照" Margin="0,8,0,0" FontSize="11" Foreground="#FFB4B4B4" TextWrapping="Wrap" MaxWidth="210"/>
+                    <TextBlock Text="只加载全局动作，通用动作用于做空白对照" Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="210"/>
                 </StackPanel>
             </StackPanel>
             <Popup x:Name="PresetStylePopup" PopupAnimation="Fade" Width="154" Height="140" PlacementTarget="{Binding ElementName=PresetStyleButton}" AllowsTransparency="True" StaysOpen="False">

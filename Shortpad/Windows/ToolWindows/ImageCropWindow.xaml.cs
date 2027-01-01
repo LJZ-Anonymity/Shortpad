@@ -2,6 +2,7 @@ using Rectangle = System.Windows.Shapes.Rectangle;
 using Point = System.Windows.Point;
 using System.Windows.Media.Imaging;
 using Shortpad.Helpers.Platform;
+using Shortpad.Helpers.UI;
 using Shortpad.Contracts.Models;
 using Shortpad.UI.UserControls;
 using System.Windows.Controls;
@@ -70,6 +71,7 @@ namespace Shortpad.Windows.ToolWindows
         public ImageCropWindow(string filePath, double aspectRatio, CornerRadius cornerRadius)
         {
             InitializeComponent();
+            AppThemeHelper.AttachWindow(this);
             var maskGeometry = new CombinedGeometry(GeometryCombineMode.Exclude, _maskBounds, _maskHole);
             MaskRect.OpacityMask = new DrawingBrush(new GeometryDrawing(Brushes.White, null, maskGeometry));
             this.aspectRatio = aspectRatio;

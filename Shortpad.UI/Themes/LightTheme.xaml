@@ -101,6 +101,7 @@
     <Color x:Key="TooltipShadowColor">LightGray</Color>
     
     <!-- 切换按钮（ToggleButton） -->
+    <SolidColorBrush x:Key="ToggleButtonTrackBrush" Color="#FF9099A8"/>
     <SolidColorBrush x:Key="ToggleButtonCheckedBrush" Color="{StaticResource AccentColor}"/>
 
     <!-- TextBox 专属键 -->

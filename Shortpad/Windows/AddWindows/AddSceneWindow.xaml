@@ -1,48 +1,58 @@
-﻿<Window
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+<Window
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:local="clr-namespace:Shortpad.Windows.AddWindows"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:icons="clr-namespace:Shortpad.UI.Media;assembly=Shortpad.UI"
     xmlns:ui="clr-namespace:Shortpad.UI.UserControls;assembly=Shortpad.UI"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     x:Class="Shortpad.Windows.AddWindows.AddSceneWindow"
-    mc:Ignorable="d"
-
-    WindowStartupLocation="CenterScreen"
-    ResizeMode="NoResize"
-    Title="添加场景"
-    Height="307"
-    Width="434"
-    
-    KeyDown="AddSceneWindow_KeyDown"
->
-    <Grid>
-        <Label Content="应用程序" HorizontalAlignment="Left" Margin="50,12,0,0" VerticalAlignment="Top"/>
-        <ComboBox x:Name="AppComboBox" HorizontalAlignment="Left" Margin="113,11,0,0" VerticalAlignment="Top" Height="27" Width="200" SelectionChanged="AppComboBox_SelectionChanged">
-            <ComboBox.ItemTemplate>
-                <DataTemplate>
-                    <StackPanel Orientation="Horizontal">
-                        <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,5,0"/>
-                        <TextBlock Text="{Binding ProcessName}" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
-        <Button x:Name="SelectWindow" Style="{StaticResource WhiteButton}" ToolTip="按下并点击到软件窗口上来快速选择软件" HorizontalAlignment="Left" Margin="318,11,0,0" VerticalAlignment="Top" Width="27" Height="27" Click="SelectWindow_Click">
-            <ui:IconImage Source="{x:Static icons:LucideIcons.Crosshair}" Color="{DynamicResource ImageBrush}"
-                          Height="16" Width="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Button>
-
-        <Label Content="场景标识" HorizontalAlignment="Left" Margin="50,46,0,0" VerticalAlignment="Top"/>
-        <TextBlock x:Name="SceneTagTextBlock" HorizontalAlignment="Left" Margin="113,51,0,0" Foreground="#FF326CF3" TextWrapping="Wrap" VerticalAlignment="Top"/>
-
-        <Label Content="场景名称" HorizontalAlignment="Left" Margin="50,80,0,0" VerticalAlignment="Top"/>
-        <TextBox x:Name="SceneNameTextBox" Style="{StaticResource RoundedTextBox}" HorizontalAlignment="Left" Margin="113,81,0,0" TextWrapping="Wrap" VerticalAlignment="Top" Width="200"/>
-        <Rectangle HorizontalAlignment="Center" Height="1" Margin="0,206,0,0" Stroke="LightGray" VerticalAlignment="Top" Width="394"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,218,0,0">
-            <Button Padding="10,0" x:Name="SaveButton" Content="保存(S)" Style="{StaticResource BlueButton}" IsEnabled="False" Width="Auto" Height="30" Click="SaveButton_Click"/>
-            <Button Margin="8,0,0,0" Padding="10,0" x:Name="CancelButton" Content="取消(C)" Style="{StaticResource WhiteButton}" Width="Auto" Height="30" Click="CancelButton_Click"/>
+    WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+    Title="添加场景" Height="255" Width="470"
+    KeyDown="AddSceneWindow_KeyDown">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid VerticalAlignment="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="12"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="12"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="应用程序" VerticalAlignment="Center"/>
+            <DockPanel Grid.Column="2">
+                <Button x:Name="SelectWindow" DockPanel.Dock="Right" Margin="6,0,0,0"
+                        Style="{StaticResource WhiteButton}" Width="30" Height="28"
+                        ToolTip="点击以选择软件窗口" Click="SelectWindow_Click">
+                    <ui:IconImage Source="{x:Static icons:LucideIcons.Crosshair}" Color="{DynamicResource ImageBrush}" Width="16" Height="16"/>
+                </Button>
+                <ComboBox x:Name="AppComboBox" Height="28" SelectionChanged="AppComboBox_SelectionChanged">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,5,0"/>
+                                <TextBlock Text="{Binding ProcessName}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <TextBlock Grid.Row="2" Text="场景标识" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" x:Name="SceneTagTextBlock" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="4" Text="场景名称" VerticalAlignment="Center"/>
+            <TextBox Grid.Row="4" Grid.Column="2" x:Name="SceneNameTextBox" Style="{StaticResource RoundedTextBox}"/>
+        </Grid>
+        <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10,0,12"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button x:Name="SaveButton" Content="保存(S)" Style="{StaticResource BlueButton}" IsEnabled="False" Padding="10,0" Height="30" Click="SaveButton_Click"/>
+            <Button x:Name="CancelButton" Content="取消(C)" Style="{StaticResource WhiteButton}" Margin="8,0,0,0" Padding="10,0" Height="30" Click="CancelButton_Click"/>
         </StackPanel>
     </Grid>
 </Window>

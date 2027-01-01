@@ -521,15 +521,16 @@ namespace Shortpad.Windows.MainWindows
         /// </summary>
         private TextBlock CreateTagTextBlock(string subtitle)
         {
-            return new TextBlock
+            TextBlock textBlock = new()
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(51, 0, 0, 9),
-                Foreground = Brushes.LightGray,
                 Text = "(" + subtitle + ")",
                 FontSize = 10
             };
+            textBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            return textBlock;
         }
 
         /// <summary>

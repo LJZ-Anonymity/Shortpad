@@ -486,17 +486,18 @@ namespace Shortpad.Windows.MainWindows
         {
             string sceneTag = button?.Tag as string ?? button?.Name;
             if (button == null || string.IsNullOrEmpty(sceneTag) || sceneTag == type) return;
+            if (button.Template?.FindName("Bd", button) is not Border border) return;
 
             if (isDragEnter)
             {
                 var targetSceneData = db3.GetSceneData(sceneTag);
                 if (targetSceneData != null && targetSceneData.SceneCount >= 10) return;
 
-                button.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E9E9E9"));
+                border.SetResourceReference(Border.BackgroundProperty, "ListItemSelectedHoverBrush");
             }
             else
             {
-                button.Background = Brushes.Transparent;
+                border.ClearValue(Border.BackgroundProperty);
             }
         }
 
