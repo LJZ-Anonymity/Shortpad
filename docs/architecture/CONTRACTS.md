@@ -185,3 +185,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 插件 DLL 放在程序目录的 `Plugins` 下，数据保存在应用数据目录的 `PluginData/<Id>`，备份归档使用相同名称。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`。插件管理中的禁用状态保存在 `PluginSettings/disabled.json`，禁用优先于面板和 MCP 加载。旧数据目录不自动迁移。
 
 - `Shortpad.PluginHost.Core` 管理插件初始化、清理和动作取消确认，不依赖 WPF。宿主负责在其调度线程串行调用生命周期方法；插件初始化不会执行默认动作。Windows 宿主继续负责管道和 UI 调度。
+
+- 验证加载器的托管程序集身份与路径检查已移至 `Shortpad.PluginHost.Core`。宿主显式提供框架目录，默认拒绝本机库；Windows 宿主单独保留原系统库白名单。
