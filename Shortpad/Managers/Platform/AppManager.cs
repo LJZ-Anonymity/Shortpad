@@ -94,8 +94,8 @@ namespace Shortpad.Managers.Platform
             );
             await Task.Run(() =>
             {
-                foreach (var (name, target) in StartMenuApplications.Enumerate())
-                    AddAppInfo(allApps, name, target, null, target, target, () => GetIconAsync(target));
+                foreach (var app in ExecutableApplicationSources.Current.ReadStartMenu())
+                    AddAppInfo(allApps, app.Name, app.Location, null, app.Location, app.Location, () => GetIconAsync(app.Location));
             });
 
             var result = allApps
@@ -111,36 +111,11 @@ namespace Shortpad.Managers.Platform
         {
             try
             {
-                var subKeys = GetRegistryAppSubKeys().ToList();
-                if (subKeys.Count == 0) return;
-
-                await Parallel.ForEachAsync(
-                    subKeys,
-                    new ParallelOptions { MaxDegreeOfParallelism = 8 },
-                    async (subKeyName, ct) => await TryAddRegistryAppAsync(subKeyName, appsList));
-            }
-            catch { }
-        }
-
-        private IEnumerable<string> GetRegistryAppSubKeys()
-        {
-            using RegistryKey key = Registry.LocalMachine.OpenSubKey(
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths");
-            return key?.GetSubKeyNames() ?? Array.Empty<string>();
-        }
-
-        private async Task TryAddRegistryAppAsync(string subKeyName, ConcurrentBag<AppInfo> appsList)
-        {
-            try
-            {
-                using RegistryKey subKey = Registry.LocalMachine.OpenSubKey(
-                    $@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{subKeyName}");
-
-                string path = (string)subKey?.GetValue("");
-                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-
-                string appName = Path.GetFileNameWithoutExtension(path);
-                AddAppInfo(appsList, appName, path, null, path, path, () => GetIconAsync(path));
+                await Task.Run(() =>
+                {
+                    foreach (var app in ExecutableApplicationSources.Current.ReadRegistered())
+                        AddAppInfo(appsList, app.Name, app.Location, null, app.Location, app.Location, () => GetIconAsync(app.Location));
+                });
             }
             catch { }
         }

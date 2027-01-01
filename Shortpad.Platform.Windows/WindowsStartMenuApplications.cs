@@ -3,11 +3,11 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
-namespace Shortpad.Managers.Platform;
+namespace Shortpad.Platform.Windows;
 
 // 读取快捷方式但不解析或启动它们。仅索引纯可执行文件
 // 目标，因此快捷方式参数绝不会被静默丢弃。
-internal static class StartMenuApplications
+internal static class WindowsStartMenuApplications
 {
     internal static IEnumerable<(string Name, string Target)> Enumerate()
     {

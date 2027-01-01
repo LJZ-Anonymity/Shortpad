@@ -50,11 +50,11 @@ public sealed class AppIndexLoadTests(ITestOutputHelper output)
     [Fact]
     public async Task StartMenuExecutableShortcutsAreIndexed()
     {
-        var shortcuts = StartMenuApplications.Enumerate().ToArray();
+        var shortcuts = ExecutableApplicationSources.Current.ReadStartMenu().ToArray();
         var apps = await new AppManager().LoadAllApplicationsAsync();
-        foreach (var (name, target) in shortcuts)
-            Assert.Contains(apps, app => string.Equals(app.Name, name, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(app.Location, target, StringComparison.OrdinalIgnoreCase));
+        foreach (var shortcut in shortcuts)
+            Assert.Contains(apps, app => string.Equals(app.Name, shortcut.Name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(app.Location, shortcut.Location, StringComparison.OrdinalIgnoreCase));
         output.WriteLine($"Executable shortcuts indexed: {shortcuts.Length}");
 
         // 可选的本机只读探测，使用与 MCP 搜索相同的入口。
