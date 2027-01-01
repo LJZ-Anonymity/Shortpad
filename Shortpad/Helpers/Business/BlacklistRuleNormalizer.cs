@@ -26,15 +26,7 @@ namespace Shortpad.Helpers.Business
         /// </summary>
         public static string NormalizeProcessName(string input)
         {
-            if (string.IsNullOrWhiteSpace(input)) return string.Empty;
-
-            string name = input.Trim().Trim('"');
-            name = Path.GetFileName(name); // 完整路径取文件名；纯进程名保持不变
-
-            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                name = name.Substring(0, name.Length - 4);
-
-            return name.Trim().ToLowerInvariant();
+            return Shortpad.Platform.Processes.ProcessNameNormalizer.Normalize(input);
         }
 
         /// <summary>

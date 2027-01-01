@@ -31,6 +31,7 @@ using Shortpad.Windows.MainWindows;
 using Shortpad.Windows.ToolWindows;
 using Shortpad.Managers.Platform;
 using Shortpad.Helpers.Platform;
+using Shortpad.Platform.Windows;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Upgrade;
 using Shortpad.Services.Updates;
@@ -1036,7 +1037,7 @@ namespace Shortpad
                 if (!ruleSet.HasWhitelistRules)
                     return true;
 
-                var foreground = ProcessIdentityHelper.GetForeground();
+                var foreground = WindowsProcessIdentity.GetForeground();
                 if (ruleSet.IsWhitelisted(foreground))
                     return false;
 
@@ -1059,7 +1060,7 @@ namespace Shortpad
                 if (!ruleSet.HasBlacklistRules)
                     return false;
 
-                return ruleSet.IsBlacklisted(ProcessIdentityHelper.GetForeground());
+                return ruleSet.IsBlacklisted(WindowsProcessIdentity.GetForeground());
             }
             catch
             {

@@ -3,6 +3,7 @@ using KeyboardHookEventArgs = Shortpad.Platform.Input.GlobalKeyEvent;
 using MouseHookEventArgs = Shortpad.Platform.Input.GlobalMouseEvent;
 using KeyCode = Shortpad.Platform.Input.InputKey;
 using Shortpad.Helpers.Platform;
+using Shortpad.Platform.Windows;
 using System.Windows.Threading;
 using Shortpad.Helpers.Common;
 using System.Windows.Interop;
@@ -182,7 +183,7 @@ internal sealed class RadialInputHost : IDisposable
             if (disposed || AppStateManager.Pause || !canProcess()) return new(0, revision, false, null);
             var hwnd = WindowHelper.GetCurrentForegroundWindow();
             long identity = RadialDesktop.WindowIdentity(hwnd);
-            var process = ProcessIdentityHelper.FromWindow(hwnd);
+            var process = WindowsProcessIdentity.FromWindow(hwnd);
             if (identity == 0 || identity != RadialDesktop.ForegroundIdentity() || !process.HasPath ||
                 AppStateManager.BlacklistRules.IsBlacklisted(process))
                 return new(identity, revision, false, null);

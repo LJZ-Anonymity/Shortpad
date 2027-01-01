@@ -1,4 +1,4 @@
-using Shortpad.Helpers.Platform;
+using Shortpad.Platform.Processes;
 using Shortpad.Models.Settings;
 
 namespace Shortpad.Managers
