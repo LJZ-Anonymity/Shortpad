@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
-using System.Buffers.Binary;
 using Microsoft.Win32.SafeHandles;
 using Shortpad.Platform.Files;
 
@@ -14,7 +13,6 @@ namespace Shortpad.Platform.Windows;
 
 public sealed class FileImportPipe : IFileImportListener
 {
-    private const int MaxBytes = FileImportPath.MaxCharacters * 4;
     private static readonly UTF8Encoding Encoding = new(false, true);
     private readonly CancellationTokenSource stop = new();
     private readonly Func<string, bool> accept;
@@ -106,18 +104,8 @@ public sealed class FileImportPipe : IFileImportListener
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(3));
                 if (!SameSession(pipe.SafePipeHandle, true)) { diagnostic?.Invoke("session-rejected"); continue; }
-                byte[] header = new byte[4];
-                await pipe.ReadExactlyAsync(header, timeout.Token);
-                int size = BinaryPrimitives.ReadInt32LittleEndian(header);
-                if (size is <= 0 or > MaxBytes) continue;
-                byte[] body = new byte[size];
-                await pipe.ReadExactlyAsync(body, timeout.Token);
-                bool accepted = FileImportPath.TryNormalize(Encoding.GetString(body), out string path) &&
-                    File.Exists(path) && accept(path);
-                diagnostic?.Invoke("accepted-" + accepted);
-                await pipe.WriteAsync(new byte[] { accepted ? (byte)1 : (byte)0 }, timeout.Token);
-                byte[] receipt = new byte[1];
-                await pipe.ReadExactlyAsync(receipt, timeout.Token);
+                await FileImportProtocol.ReceiveAsync(pipe, accept, timeout.Token,
+                    accepted => diagnostic?.Invoke("accepted-" + accepted));
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
             catch (Exception ex) when (ex is IOException or OperationCanceledException or DecoderFallbackException or UnauthorizedAccessException)
@@ -139,16 +127,9 @@ public sealed class FileImportPipe : IFileImportListener
                 PipeOptions.Asynchronous);
             await pipe.ConnectAsync(timeout.Token);
             if (!IsOwnedByCurrentUser(pipe) || !SameSession(pipe.SafePipeHandle, false)) { diagnostic?.Invoke("client-session"); return false; }
-            byte[] body = Encoding.GetBytes(normalized);
-            byte[] header = new byte[4];
-            BinaryPrimitives.WriteInt32LittleEndian(header, body.Length);
-            await pipe.WriteAsync(header, timeout.Token);
-            await pipe.WriteAsync(body, timeout.Token);
-            byte[] response = new byte[1];
-            await pipe.ReadExactlyAsync(response, timeout.Token);
-            await pipe.WriteAsync(new byte[] { 1 }, timeout.Token);
-            diagnostic?.Invoke("response-" + response[0]);
-            return response[0] == 1;
+            bool accepted = await FileImportProtocol.SendAsync(pipe, normalized, timeout.Token);
+            diagnostic?.Invoke("response-" + (accepted ? 1 : 0));
+            return accepted;
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or UnauthorizedAccessException)
         { diagnostic?.Invoke(ex.GetType().Name); return false; }

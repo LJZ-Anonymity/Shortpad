@@ -32,13 +32,26 @@ public static class UnixPluginPipe
     {
         ArgumentNullException.ThrowIfNull(client);
         if (expectedProcessId <= 0 || !client.IsConnected) throw new IOException("插件管道或进程无效。");
+        if (VerifyCurrentUser(client) != expectedProcessId)
+            throw new IOException("插件管道对端进程或用户不匹配。");
+    }
+
+    internal static uint CurrentUserId()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException();
+        return GetEffectiveUserId();
+    }
+
+    internal static int VerifyCurrentUser(PipeStream pipe)
+    {
+        if (!pipe.IsConnected) throw new IOException("管道未连接。");
 
         int pid;
         uint uid;
         if (OperatingSystem.IsLinux())
         {
             uint size = (uint)Marshal.SizeOf<LinuxCredentials>();
-            if (GetLinuxCredentials(client.SafePipeHandle, 1, 17, out var credentials, ref size) != 0 ||
+            if (GetLinuxCredentials(pipe.SafePipeHandle, 1, 17, out var credentials, ref size) != 0 ||
                 size != Marshal.SizeOf<LinuxCredentials>())
                 throw new IOException("无法读取插件管道对端身份。");
             pid = credentials.Pid;
@@ -47,13 +60,14 @@ public static class UnixPluginPipe
         else if (OperatingSystem.IsMacOS())
         {
             uint size = sizeof(int);
-            if (GetMacPeerPid(client.SafePipeHandle, 0, 2, out pid, ref size) != 0 || size != sizeof(int) ||
-                GetMacPeerUser(client.SafePipeHandle, out uid, out _) != 0)
+            if (GetMacPeerPid(pipe.SafePipeHandle, 0, 2, out pid, ref size) != 0 || size != sizeof(int) ||
+                GetMacPeerUser(pipe.SafePipeHandle, out uid, out _) != 0)
                 throw new IOException("无法读取插件管道对端身份。");
         }
         else throw new PlatformNotSupportedException();
 
-        if (pid != expectedProcessId || uid != GetEffectiveUserId())
-            throw new IOException("插件管道对端进程或用户不匹配。");
+        if (pid <= 0 || uid != GetEffectiveUserId())
+            throw new IOException("管道对端进程或用户不匹配。");
+        return pid;
     }
 }

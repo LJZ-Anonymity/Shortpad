@@ -210,3 +210,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 `PluginHostLaunch` 统一保留参数边界的启动信息，并拒绝不完整的指纹授权参数。便携管道名由系统随机数生成，供 Unix 使用。
 
 Unix 文本剪贴板实现 `ITextClipboard`。Linux 按桌面环境选择 `wl-copy`、`xclip` 或 `xsel`，macOS 使用 `pbcopy`。文本通过标准输入传递，工具缺失、失败或超时会报告错误。Windows 仍使用 WPF 剪贴板。
+
+文件导入的长度、UTF-8 路径和确认消息由 `FileImportProtocol` 共享。Unix 管道使用当前用户限定的端点，并在双向连接后核对内核提供的用户身份。Unix 端点按用户隔离，尚未区分同一用户的多个图形会话；WPF 仍使用 Windows 会话隔离实现。
