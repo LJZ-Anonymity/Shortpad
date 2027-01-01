@@ -5,6 +5,30 @@ namespace Shortpad.Platform.Unix.Tests;
 
 public sealed class MacAutoStartStoreTests
 {
+    [Theory]
+    [InlineData("disabled services = {\n \"io.github.ljz-anonymity.shortpad\" => disabled\n}", true)]
+    [InlineData("disabled services = {\n \"io.github.ljz-anonymity.shortpad\" => true\n}", true)]
+    [InlineData("disabled services = {\n \"io.github.ljz-anonymity.shortpad\" => enabled\n}", false)]
+    [InlineData("disabled services = {\n \"other\" => disabled\n}", false)]
+    [InlineData("unexpected output", null)]
+    [InlineData("disabled services = {\n \"io.github.ljz-anonymity.shortpad\" => unknown\n}", null)]
+    [InlineData("disabled services = {\n io.github.ljz-anonymity.shortpad => disabled\n}", null)]
+    [InlineData("disabled services = {\n \"io.github.ljz-anonymity.shortpad\" => enabled\n \"io.github.ljz-anonymity.shortpad\" => disabled\n}", null)]
+    public void ReadsOnlyRecognizedLaunchdState(string output, bool? expected) =>
+        Assert.Equal(expected, MacLaunchAgentStatus.ParseDisabled(output));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void DoesNotEnableWhenLaunchdStateIsDisabledOrUnknown(bool? disabled)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "shortpad-launchagent-" + Guid.NewGuid().ToString("N"));
+        var store = new MacAutoStartStore(root, () => disabled);
+        Assert.Equal((null, disabled), store.Read());
+        Assert.Throws<IOException>(() => store.Write(AutoStartCommand.Format(Path.Combine(root, "Shortpad"))));
+        Assert.False(Directory.Exists(root));
+    }
+
     [Fact]
     public void WritesReadsAndRemovesManagedPlist()
     {

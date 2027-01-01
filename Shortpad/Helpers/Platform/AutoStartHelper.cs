@@ -1,7 +1,6 @@
 using Shortpad.Platform.Startup;
 using Shortpad.Platform.Windows;
 using System.IO;
-using System.Text.RegularExpressions;
 
 namespace Shortpad.Helpers.Platform;
 
@@ -11,35 +10,30 @@ public static class AutoStartHelper
 {
     internal static string GetExecutablePath() => Environment.ProcessPath ?? "";
 
+    private static bool IsShortpadExecutable(string path) =>
+        string.Equals(Path.GetFileName(path), "Shortpad.exe", StringComparison.OrdinalIgnoreCase);
+
     internal static string BuildStartupCommand(string executable)
     {
         if (!Path.IsPathFullyQualified(executable) || executable.IndexOfAny(['"', '\0', '\r', '\n']) >= 0 ||
             !string.Equals(Path.GetFileName(executable), "Shortpad.exe", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("无法确定 Shortpad 可执行文件路径。");
-        return $"\"{Path.GetFullPath(executable)}\" -autorun";
+        return AutoStartCommand.Format(Path.GetFullPath(executable));
     }
 
     internal static AutoStartStatus Inspect(string executable, IAutoStartStore? store = null, Func<string, bool>? exists = null)
     {
-        try
+        var result = AutoStartPolicy.Inspect(store ?? new WindowsAutoStartStore(), executable,
+            IsShortpadExecutable, StringComparison.OrdinalIgnoreCase, exists);
+        var kind = result.Kind switch
         {
-            var (command, disabled) = (store ?? new WindowsAutoStartStore()).Read();
-            if (command == null) return new(AutoStartKind.Missing, disabled);
-            var match = Regex.Match(command.Trim(), """^(?:"([^"]+)"|(\S+))\s+-autorun$""",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            string path = match.Success ? (match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value) : "";
-            if (!Path.IsPathFullyQualified(path) ||
-                !string.Equals(Path.GetFileName(path), "Shortpad.exe", StringComparison.OrdinalIgnoreCase))
-                return new(AutoStartKind.Conflict, disabled, "同名启动项格式或目标不匹配，未修改。");
-            bool current = string.Equals(Path.GetFullPath(path), Path.GetFullPath(executable), StringComparison.OrdinalIgnoreCase)
-                && (exists ?? File.Exists)(path);
-            return new(current ? AutoStartKind.Current : AutoStartKind.Stale, disabled);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException
-            or ArgumentException or NotSupportedException)
-        {
-            return new(AutoStartKind.Unreadable, null, "无法读取自启动状态，请检查权限。");
-        }
+            AutoStartRegistrationKind.Missing => AutoStartKind.Missing,
+            AutoStartRegistrationKind.Current => AutoStartKind.Current,
+            AutoStartRegistrationKind.Stale => AutoStartKind.Stale,
+            AutoStartRegistrationKind.Conflict => AutoStartKind.Conflict,
+            _ => AutoStartKind.Unreadable
+        };
+        return new(kind, result.Disabled, result.Message);
     }
 
     // 若随后保存设置失败，向调用方返回回滚操作。
@@ -51,26 +45,9 @@ public static class AutoStartHelper
         rollback = null;
         try
         {
-            var status = Inspect(executable, store, exists);
-            if (status.Kind is AutoStartKind.Conflict or AutoStartKind.Unreadable)
-                throw new InvalidOperationException(status.Message);
-            if (enabled && status.WindowsDisabled == true)
-                throw new InvalidOperationException("Windows 已禁用此启动项，请在 Windows 设置的启动应用中启用。");
-            if (enabled && !(exists ?? File.Exists)(executable))
-                throw new InvalidOperationException("当前程序文件不存在。");
-            string? previous = store.Read().Command;
-            string? next = enabled ? BuildStartupCommand(executable) : null;
-            store.Write(next);
-            try
-            {
-                if (store.Read().Command != next) throw new IOException("启动项写入后复验失败。");
-            }
-            catch
-            {
-                store.Write(previous);
-                throw;
-            }
-            rollback = () => store.Write(previous);
+            rollback = AutoStartPolicy.Apply(store, enabled, executable, IsShortpadExecutable,
+                StringComparison.OrdinalIgnoreCase, BuildStartupCommand,
+                "Windows 已禁用此启动项，请在 Windows 设置的启动应用中启用。", exists);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException

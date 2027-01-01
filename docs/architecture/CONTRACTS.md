@@ -175,7 +175,8 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - Windows 文件、网址、URI 和 UWP 启动由 `Shortpad.Platform.Windows` 的 `ProcessActionLauncher` 实现。主程序通过 `ActionLaunchers` 选择 `IActionLauncher`，并传入临时目录。
 - `Shortpad.Platform.Unix` 提供 Linux/macOS 的 `IActionLauncher` 实现，使用系统关联打开文件和地址，或直接启动可执行文件。管理员运行、UWP 和 Windows 窗口状态暂不支持，会明确返回失败。现有 WPF 主程序仍选择 Windows 实现。
 - 自启动策略通过 `IAutoStartStore` 读写。Windows 适配器仅管理当前用户的 Shortpad Run 项，并只读检查 Windows 启动审批状态。
-- Linux 适配器仅管理当前用户 XDG `autostart` 下的 Shortpad 文件，识别 `Hidden`，拒绝覆盖外来或修改过的内容。macOS 适配器仅管理当前用户 `LaunchAgents` 中的 Shortpad plist，不修改 launchd 的禁用状态；该状态尚未读取，调用方需显示未知。两者尚未接入桌面设置。
+- Linux 适配器仅管理当前用户 XDG `autostart` 下的 Shortpad 文件，识别 `Hidden`，拒绝覆盖外来或修改过的内容。macOS 适配器仅管理当前用户 `LaunchAgents` 中的 Shortpad plist，使用 `launchctl print-disabled` 只读检查覆盖状态，禁用或无法确认时拒绝启用。两者尚未接入桌面设置。
+- `AutoStartPolicy` 统一注册项身份检查、路径比较、写后复验和回滚。回滚前发现启动项被外部修改时拒绝覆盖。Windows 设置页已使用该策略。
 - Windows 插件管道的当前用户 ACL 与服务端进程身份校验集中在 `WindowsPluginPipe`。无法确认用户或对端进程时拒绝连接；其他平台需要等效的身份校验。
 - 文件导入的用户 ACL、会话校验和超时协议由 Windows 的 `FileImportPipe` 实现，主程序通过 `FileImportChannels` 创建监听与转发。管道名仍绑定入口程序集版本。
 
