@@ -9,7 +9,6 @@ using Shortpad.Managers;
 using System.Text.Json;
 using System.Threading;
 using System.IO.Pipes;
-using System.Text;
 using System.IO;
 
 namespace Shortpad.Plugins
@@ -1225,10 +1224,9 @@ namespace Shortpad.Plugins
 
                 Shortpad.Platform.Windows.WindowsPluginPipe.VerifyServerProcess(client, process.Id);
 
-                var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
-                var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+                var connection = new HostEnvelopeConnection(client);
 
-                handle = new PluginHostHandle(modulePath, client, reader, writer, _toast)
+                handle = new PluginHostHandle(modulePath, client, connection, _toast)
                 {
                     Process = process
                 };
@@ -1308,7 +1306,7 @@ namespace Shortpad.Plugins
                     string? line;
                     try
                     {
-                        line = await handle.Reader.ReadLineAsync().ConfigureAwait(false);
+                        line = await handle.Connection.ReadLineAsync().ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
                     {
@@ -1327,7 +1325,7 @@ namespace Shortpad.Plugins
                     HostEnvelope? envelope;
                     try
                     {
-                        envelope = JsonSerializer.Deserialize<HostEnvelope>(line);
+                        envelope = HostEnvelopeConnection.Decode(line);
                     }
                     catch (Exception ex)
                     {
@@ -1487,7 +1485,6 @@ namespace Shortpad.Plugins
                     command.Action,
                     command.Args);
 
-                string line = JsonSerializer.Serialize(envelope);
 
                 lock (handle.WriteLock)
                 {
@@ -1495,7 +1492,7 @@ namespace Shortpad.Plugins
                         throw new TimeoutException("上一次插件操作仍未返回，请先确认执行结果。");
                     if (handle.ConnectionLost)
                         throw new IOException("插件宿主连接已断开");
-                    handle.Writer.WriteLine(line);
+                    handle.Connection.Write(envelope);
                 }
 
                 if (cancelToken.CanBeCanceled)
@@ -1536,8 +1533,8 @@ namespace Shortpad.Plugins
                 lock (handle.WriteLock)
                 {
                     if (!handle.HasPending(target) || handle.ConnectionLost) return;
-                    handle.Writer.WriteLine(JsonSerializer.Serialize(new HostEnvelope(id, MessageKind.Request,
-                        "cancel-operation", JsonSerializer.SerializeToElement(target))));
+                    handle.Connection.Write(new HostEnvelope(id, MessageKind.Request,
+                        "cancel-operation", JsonSerializer.SerializeToElement(target)));
                 }
                 if (tcs.Task.Wait(2000))
                 {
@@ -1658,8 +1655,7 @@ namespace Shortpad.Plugins
             public PluginHostHandle(
                 string modulePath,
                 NamedPipeClientStream pipe,
-                StreamReader reader,
-                StreamWriter writer,
+                HostEnvelopeConnection connection,
                 ToastManager toast)
             {
                 ModulePath = modulePath;
@@ -1667,8 +1663,7 @@ namespace Shortpad.Plugins
                     ? File.GetLastWriteTimeUtc(modulePath)
                     : DateTime.MinValue;
                 Pipe = pipe;
-                Reader = reader;
-                Writer = writer;
+                Connection = connection;
                 Toast = toast;
             }
 
@@ -1676,8 +1671,7 @@ namespace Shortpad.Plugins
             public DateTime FileTimestamp { get; }
             public Process? Process { get; set; }
             public NamedPipeClientStream Pipe { get; }
-            public StreamReader Reader { get; }
-            public StreamWriter Writer { get; }
+            public HostEnvelopeConnection Connection { get; }
             public ToastManager Toast { get; }
 
             /// <summary>串行化对同一管道的写入</summary>
@@ -1748,14 +1742,13 @@ namespace Shortpad.Plugins
                 bool locked = Monitor.TryEnter(WriteLock, WriteLockWaitTimeout);
                 try
                 {
-                    try { Writer.Dispose(); } catch { }
+                    try { Connection.Dispose(); } catch { }
                 }
                 finally
                 {
                     if (locked) Monitor.Exit(WriteLock);
                 }
 
-                try { Reader.Dispose(); } catch { }
                 try { _cts.Dispose(); } catch { }
                 try { Process?.Dispose(); } catch { }
             }

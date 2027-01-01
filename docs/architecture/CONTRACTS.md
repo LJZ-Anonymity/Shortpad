@@ -187,3 +187,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - `Shortpad.PluginHost.Core` 管理插件初始化、清理和动作取消确认，不依赖 WPF。宿主负责在其调度线程串行调用生命周期方法；插件初始化不会执行默认动作。Windows 宿主继续负责管道和 UI 调度。
 
 - 验证加载器的托管程序集身份与路径检查已移至 `Shortpad.PluginHost.Core`。宿主显式提供框架目录，默认拒绝本机库；Windows 宿主单独保留原系统库白名单。
+
+- 主程序和插件宿主共用 `HostEnvelopeConnection` 的 UTF-8 逐行 JSON 编解码与流访问。调用方负责串行写入及连接关闭；Windows 管道 ACL 和对端 PID 校验仍由平台适配器负责。

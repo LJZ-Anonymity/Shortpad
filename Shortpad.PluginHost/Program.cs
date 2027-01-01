@@ -11,7 +11,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.IO.Pipes;
 using System.Windows;
-using System.Text;
 using System.IO;
 
 namespace Shortpad.PluginHost;
@@ -354,8 +353,7 @@ internal static class Program
         }
         HostLog.Write("命名管道已连接。");
 
-        using var reader = new StreamReader(server, Encoding.UTF8);
-        var writer = new StreamWriter(server, new UTF8Encoding(false)) { AutoFlush = true };
+        var connection = new HostEnvelopeConnection(server);
 
         var outbox = Channel.CreateUnbounded<HostEnvelope>(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
@@ -368,8 +366,7 @@ internal static class Program
                 {
                     try
                     {
-                        string line = JsonSerializer.Serialize(envelope);
-                        await writer.WriteLineAsync(line).ConfigureAwait(false);
+                        await connection.WriteAsync(envelope).ConfigureAwait(false);
                     }
                     catch { break; }
                 }
@@ -435,7 +432,7 @@ internal static class Program
                 string? line;
                 try
                 {
-                    line = await reader.ReadLineAsync().ConfigureAwait(false);
+                    line = await connection.ReadLineAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException)
                 {
@@ -454,7 +451,7 @@ internal static class Program
                 HostEnvelope? envelope = null;
                 try
                 {
-                    envelope = JsonSerializer.Deserialize<HostEnvelope>(line);
+                    envelope = HostEnvelopeConnection.Decode(line);
                 }
                 catch (JsonException ex)
                 {
@@ -537,7 +534,7 @@ internal static class Program
             if (context is PluginHostContext ctx2) ctx2.DetachOutbox();
             outbox.Writer.TryComplete();
             try { await writerTask.ConfigureAwait(false); } catch { }
-            try { writer.Dispose(); } catch { }
+            try { connection.Dispose(); } catch { }
             HostLog.Write("通信循环结束。");
         }
 
