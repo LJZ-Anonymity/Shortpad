@@ -14,3 +14,9 @@
 - 纯搜索测试位于 `Shortpad.Search.Tests`，Windows 搜索提供者集成测试仍留在 `Shortpad.Tests`。
 - `portable-tests.yml` 在 Windows、Linux 和 macOS 分别串行运行动作、搜索及数据测试。工作流提交后需查看各平台的实际结果。
 - 本机搜索测试 24 项、Windows 搜索提供者测试 2 项通过；Windows 测试项目隔离 Debug 构建成功。标准 VSTest 在本机仍被拒绝访问父进程，定向验证使用 xUnit 控制台。
+
+## Unix 启动适配
+
+`Shortpad.Platform.Unix.Tests` 使用模拟文件和路径查询验证启动计划，不启动外部程序。Linux/macOS 的系统关联、实际进程启动和桌面交互仍需在对应系统验证。
+
+Windows 本机隔离构建无警告，5 项启动计划测试通过。CI 矩阵已加入该项目，远端结果待验证。

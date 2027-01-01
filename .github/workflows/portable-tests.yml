@@ -27,3 +27,5 @@ jobs:
         run: dotnet test Shortpad.Search.Tests/Shortpad.Search.Tests.csproj -m:1 --configuration Release
       - name: Test data
         run: dotnet test Shortpad.Data.Tests/Shortpad.Data.Tests.csproj -m:1 --configuration Release
+      - name: Test Unix launch planning
+        run: dotnet test Shortpad.Platform.Unix.Tests/Shortpad.Platform.Unix.Tests.csproj -m:1 --configuration Release

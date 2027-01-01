@@ -171,6 +171,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - 轮盘的 Win32 光标、DPI、窗口样式与单击重放由 Windows 桌面适配层提供，轮盘保留手势及坐标逻辑。
 - Windows 图标提取通过安全句柄管理 Shell 图标生命周期，WPF 层负责转换并冻结图像。
 - Windows 文件、网址、URI 和 UWP 启动由 `Shortpad.Platform.Windows` 的 `ProcessActionLauncher` 实现。主程序通过 `ActionLaunchers` 选择 `IActionLauncher`，并传入临时目录。
+- `Shortpad.Platform.Unix` 提供 Linux/macOS 的 `IActionLauncher` 实现，使用系统关联打开文件和地址，或直接启动可执行文件。管理员运行、UWP 和 Windows 窗口状态暂不支持，会明确返回失败。现有 WPF 主程序仍选择 Windows 实现。
 - 自启动策略通过 `IAutoStartStore` 读写。Windows 适配器仅管理当前用户的 Shortpad Run 项，并只读检查 Windows 启动审批状态。
 - Windows 插件管道的当前用户 ACL 与服务端进程身份校验集中在 `WindowsPluginPipe`。无法确认用户或对端进程时拒绝连接；其他平台需要等效的身份校验。
 - 文件导入的用户 ACL、会话校验和超时协议由 Windows 的 `FileImportPipe` 实现，主程序通过 `FileImportChannels` 创建监听与转发。管道名仍绑定入口程序集版本。
