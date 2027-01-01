@@ -1,19 +1,11 @@
-using Microsoft.Win32;
+using Shortpad.Platform.Files;
+using Shortpad.Managers.Platform;
 using System.IO;
 
 namespace Shortpad.Services.Files;
 
-internal interface IExplorerVerbStore
-{
-    string? ReadOwner();
-    string? ReadCommand();
-    void Write(string command, string executable, string owner);
-    void Delete();
-}
-
 internal static class ExplorerFileVerb
 {
-    private const string KeyPath = @"Software\Classes\*\shell\Shortpad.AddFile";
     private const string Owner = "Shortpad.FileImport.v1";
 
     internal static string Command(string executable)
@@ -23,39 +15,11 @@ internal static class ExplorerFileVerb
         return "\"" + executable + "\" --add-file \"%1\"";
     }
 
-    private sealed class RegistryStore : IExplorerVerbStore
-    {
-        public string? ReadOwner()
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
-            return key == null ? null : key.GetValue("ShortpadManaged") as string ?? "";
-        }
-
-        public string? ReadCommand()
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(KeyPath + @"\command");
-            return key?.GetValue("") as string;
-        }
-
-        public void Write(string command, string executable, string owner)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true)!;
-            key.SetValue("ShortpadManaged", owner);
-            key.SetValue("MUIVerb", "添加到 Shortpad");
-            key.SetValue("Icon", "\"" + executable + "\"");
-            key.SetValue("MultiSelectModel", "Single");
-            using var cmd = key.CreateSubKey("command", writable: true)!;
-            cmd.SetValue("", command, RegistryValueKind.String);
-        }
-
-        public void Delete() => Registry.CurrentUser.DeleteSubKeyTree(KeyPath, false);
-    }
-
     internal static (bool? Enabled, string Message) Inspect(string executable, IExplorerVerbStore? store = null)
     {
         try
         {
-            store ??= new RegistryStore();
+            store ??= ExplorerVerbStores.Create();
             string? owner = store.ReadOwner();
             if (owner == null) return (false, "Windows 11 中可在“显示更多选项”找到此菜单。");
             if (owner != Owner) return (null, "发现同名注册项，无法管理。");
@@ -73,7 +37,7 @@ internal static class ExplorerFileVerb
     // 仅在用户显式操作设置页后才访问注册表。
     internal static string SetEnabled(bool enabled, string executable, IExplorerVerbStore? store = null)
     {
-        store ??= new RegistryStore();
+        store ??= ExplorerVerbStores.Create();
         string? existing = store.ReadOwner();
         if (existing != null && existing != Owner) return "发现同名注册项，未修改。";
         if (!enabled)
