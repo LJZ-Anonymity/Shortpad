@@ -9,19 +9,21 @@ public sealed class TextSnippetRunnerTests
     private sealed class Clipboard : ITextClipboard
     {
         public string? Text;
-        public void SetText(string text) => Text = text;
+        public Action? OnSet;
+        public void SetText(string text) { Text = text; OnSet?.Invoke(); }
     }
 
     private sealed class Windows : IWindowInteraction
     {
         public readonly WindowIdentity Window = new(12, 34, 56);
         public bool Supported = true, Restored = true, Focused = true, Pasted = true;
+        public Action? OnSupports;
         public int Captures, Restores, Pastes;
         public WindowIdentity? CaptureWindow() => Window;
         public TextInputTarget? CaptureTextTarget() { Captures++; return new(Window, 78); }
         public bool TryRestore(TextInputTarget target) { Restores++; return Restored; }
         public bool IsFocused(TextInputTarget target) => Focused;
-        public bool SupportsPaste(TextInputTarget target) => Supported;
+        public bool SupportsPaste(TextInputTarget target) { OnSupports?.Invoke(); return Supported; }
         public bool TryPaste(TextInputTarget target) { Pastes++; return Pasted; }
     }
 
@@ -80,5 +82,42 @@ public sealed class TextSnippetRunnerTests
         windows.Pasted = false;
         Assert.False(await TextSnippetRunner.RunAsync("片段", true, clipboard, windows));
         Assert.Equal("片段", clipboard.Text);
+    }
+
+    [Fact]
+    public async Task CancellationPreventsRestoreAndClipboardWrite()
+    {
+        using var cancel = new CancellationTokenSource();
+        var clipboard = new Clipboard();
+        var windows = new Windows { OnSupports = cancel.Cancel };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            TextSnippetRunner.RunAsync("片段", true, clipboard, windows, token: cancel.Token));
+        Assert.Equal(0, windows.Restores);
+        Assert.Null(clipboard.Text);
+    }
+
+    [Fact]
+    public async Task CancellationWhileWaitingPreventsPaste()
+    {
+        using var cancel = new CancellationTokenSource();
+        var clipboard = new Clipboard();
+        var windows = new Windows { Focused = false };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            TextSnippetRunner.RunAsync("片段", true, clipboard, windows,
+                delay: _ => { cancel.Cancel(); return Task.CompletedTask; }, token: cancel.Token));
+        Assert.Null(clipboard.Text);
+        Assert.Equal(0, windows.Pastes);
+    }
+
+    [Fact]
+    public async Task CancellationAfterClipboardWriteDoesNotPaste()
+    {
+        using var cancel = new CancellationTokenSource();
+        var clipboard = new Clipboard { OnSet = cancel.Cancel };
+        var windows = new Windows();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            TextSnippetRunner.RunAsync("片段", true, clipboard, windows, token: cancel.Token));
+        Assert.Equal("片段", clipboard.Text);
+        Assert.Equal(0, windows.Pastes);
     }
 }

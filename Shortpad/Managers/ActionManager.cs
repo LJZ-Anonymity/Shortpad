@@ -256,7 +256,7 @@ namespace Shortpad.Managers
         {
             var dispatcher = new ActionStepDispatcher(_launcher,
                 async (data, ct) => { await CommandActionRunner.RunAsync(data, ct); return true; },
-                (data, _) => TextSnippetAction.RunAsync(data, originalWindow, pasteTarget),
+                (data, ct) => TextSnippetAction.RunAsync(data, originalWindow, pasteTarget, ct),
                 (data, ct) => File.Exists(data.Location)
                     ? LoadPluginAsync(data, ct, originalWindow, captureTarget: false) : Task.FromResult(false),
                 async (data, ct) =>

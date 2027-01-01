@@ -1,5 +1,6 @@
 using Shortpad.Managers.Platform;
 using System.Windows;
+using System.Windows.Threading;
 using System.Runtime.InteropServices;
 using Shortpad.Contracts.Models;
 using Shortpad.Platform.Interaction;
@@ -18,7 +19,7 @@ internal static class TextSnippetAction
     private static readonly ITextClipboard ClipboardAdapter = new WpfTextClipboard();
 
     internal static Task<bool> RunAsync(ButtonData data, WindowIdentity? originalWindow = null,
-        TextInputTarget? target = null)
+        TextInputTarget? target = null, CancellationToken token = default)
     {
         if (string.IsNullOrEmpty(data.Location) || Application.Current?.Dispatcher is not { } dispatcher)
             return Task.FromResult(false);
@@ -29,11 +30,11 @@ internal static class TextSnippetAction
             {
                 return await TextSnippetRunner.RunAsync(data.Location,
                     string.Equals(data.Data1, "paste", StringComparison.OrdinalIgnoreCase),
-                    ClipboardAdapter, WindowInteractions.Current, originalWindow, target);
+                    ClipboardAdapter, WindowInteractions.Current, originalWindow, target, token: token);
             }
             catch (ExternalException) { return false; }
         }
 
-        return dispatcher.CheckAccess() ? Run() : dispatcher.InvokeAsync(Run).Task.Unwrap();
+        return dispatcher.CheckAccess() ? Run() : dispatcher.InvokeAsync(Run, DispatcherPriority.Normal, token).Task.Unwrap();
     }
 }
