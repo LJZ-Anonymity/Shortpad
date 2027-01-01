@@ -29,6 +29,8 @@ internal static class MacWindowNative
     [DllImport(CF)] private static extern nint CFRetain(nint value);
     [DllImport(CF)] private static extern void CFRelease(nint value);
     [DllImport(AX)] private static extern nint AXUIElementCreateApplication(int pid);
+    [DllImport(AX)] private static extern nint AXUIElementCreateSystemWide();
+    [DllImport(AX)] private static extern int AXUIElementGetPid(nint element, out int pid);
     [DllImport(AX)] private static extern int AXUIElementCopyAttributeValue(nint element, nint attribute, out nint value);
     [DllImport(AX)] private static extern int AXUIElementPerformAction(nint element, nint action);
     [DllImport(AX)] private static extern int AXUIElementSetAttributeValue(nint element, nint attribute, nint value);
@@ -38,6 +40,28 @@ internal static class MacWindowNative
             Libraries.GetOrAdd(library, static path => new(() => NativeLibrary.Load(path))).Value, name));
 
     internal static bool IsTrusted() => OperatingSystem.IsMacOS() && AXIsProcessTrusted();
+
+    internal static (uint ProcessId, string Title)? ReadFocusedWindow()
+    {
+        if (!IsTrusted()) return null;
+        nint system = AXUIElementCreateSystemWide(), app = 0, window = 0, title = 0;
+        nint appKey = Key("AXFocusedApplication"), windowKey = Key("AXFocusedWindow"), titleKey = Key("AXTitle");
+        try
+        {
+            if (system == 0 || appKey == 0 || windowKey == 0 || titleKey == 0 ||
+                AXUIElementCopyAttributeValue(system, appKey, out app) != 0 || app == 0 ||
+                AXUIElementGetPid(app, out int pid) != 0 || pid <= 0 ||
+                AXUIElementCopyAttributeValue(app, windowKey, out window) != 0 || window == 0 ||
+                AXUIElementCopyAttributeValue(window, titleKey, out title) != 0 ||
+                String(title) is not { Length: > 0 } name) return null;
+            return ((uint)pid, name);
+        }
+        finally
+        {
+            foreach (nint value in new[] { title, window, app, titleKey, windowKey, appKey, system })
+                if (value != 0) CFRelease(value);
+        }
+    }
 
     internal static IReadOnlyList<MacWindowInfo> ReadWindows()
     {
