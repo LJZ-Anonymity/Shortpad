@@ -2,13 +2,12 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Shortpad.Platform.Windows;
+using Shortpad.Platform.Interaction;
 
 namespace Shortpad.Platform.Text;
 
-public sealed record TextPasteTarget(ForegroundWindowIdentity Window, long FocusHandle);
-
 /// <summary>仅向已确认的原窗口焦点控件发送标准粘贴消息。</summary>
-public static class WindowsTextPaste
+internal static class WindowsTextPaste
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }
@@ -28,7 +27,7 @@ public static class WindowsTextPaste
     [DllImport("user32.dll", SetLastError = true)] private static extern nint SendMessageTimeout(
         nint window, uint message, nuint wParam, nint lParam, uint flags, uint timeout, out nuint result);
 
-    public static TextPasteTarget? Capture()
+    public static TextInputTarget? Capture()
     {
         if (!OperatingSystem.IsWindows() || ForegroundWindow.Capture() is not { } window) return null;
         nint foreground = GetForegroundWindow();
@@ -40,7 +39,7 @@ public static class WindowsTextPaste
         return focusProcess == process ? new(window, info.Focus.ToInt64()) : null;
     }
 
-    private static bool IsValid(TextPasteTarget target)
+    private static bool IsValid(TextInputTarget target)
     {
         nint hwnd = new(target.Window.Handle);
         if (!IsWindow(hwnd) || !IsWindow(new nint(target.FocusHandle))) return false;
@@ -55,7 +54,7 @@ public static class WindowsTextPaste
         { return false; }
     }
 
-    public static bool TryRestore(TextPasteTarget target)
+    public static bool TryRestore(TextInputTarget target)
     {
         if (!OperatingSystem.IsWindows() || !IsValid(target)) return false;
         nint current = GetForegroundWindow();
@@ -65,10 +64,10 @@ public static class WindowsTextPaste
         return pid == Environment.ProcessId && SetForegroundWindow(new nint(target.Window.Handle));
     }
 
-    public static bool IsFocused(TextPasteTarget target) =>
+    public static bool IsFocused(TextInputTarget target) =>
         IsValid(target) && Capture() == target;
 
-    public static bool SupportsPaste(TextPasteTarget target)
+    public static bool SupportsPaste(TextInputTarget target)
     {
         if (!OperatingSystem.IsWindows() || !IsValid(target)) return false;
         var name = new StringBuilder(128);
@@ -78,7 +77,7 @@ public static class WindowsTextPaste
             value.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static bool TryPaste(TextPasteTarget target)
+    public static bool TryPaste(TextInputTarget target)
     {
         if (!SupportsPaste(target) || !IsFocused(target)) return false;
         return SendMessageTimeout(new nint(target.FocusHandle), 0x0302, 0, 0, 0x0002, 500, out _) != 0;

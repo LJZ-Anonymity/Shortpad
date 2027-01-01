@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Shortpad\Shortpad.csproj" />
     <ProjectReference Include="..\Shortpad.MCP\Shortpad.MCP.csproj" />
+    <ProjectReference Include="..\Shortpad.Platform.Windows\Shortpad.Platform.Windows.csproj" />
     <ProjectReference Include="..\Shortpad.Tests.PluginFixture\Shortpad.Tests.PluginFixture.csproj" />
     <ProjectReference Include="..\Shortpad.PluginHost\Shortpad.PluginHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

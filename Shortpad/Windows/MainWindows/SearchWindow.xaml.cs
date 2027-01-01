@@ -2,6 +2,7 @@
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Launching;
+using Shortpad.Platform.Interaction;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.UI.UserControls;
@@ -47,8 +48,8 @@ namespace Shortpad.Windows.MainWindows
         private readonly Action<Button, string>? _contextMenu;
         private readonly Action<string>? _bingSearch;
         private readonly bool _activateOnLoad;
-        private readonly Shortpad.Platform.Windows.ForegroundWindowIdentity? _originalWindow;
-        private readonly Shortpad.Platform.Text.TextPasteTarget? _pasteTarget;
+        private readonly WindowIdentity? _originalWindow;
+        private readonly TextInputTarget? _pasteTarget;
         private bool _isLoaded = false;
         private bool _isClosing;
         private readonly CancellationTokenSource _windowIconCancellation = new();
@@ -71,8 +72,8 @@ namespace Shortpad.Windows.MainWindows
         public SearchWindow() : this(LookupActions, null, null, null, true)
         {
             _searchService = new WindowsSearchService();
-            _pasteTarget = Shortpad.Platform.Text.WindowsTextPaste.Capture();
-            _originalWindow = _pasteTarget?.Window ?? Shortpad.Platform.Windows.ForegroundWindow.Capture();
+            _pasteTarget = WindowInteractions.Current.CaptureTextTarget();
+            _originalWindow = _pasteTarget?.Window ?? WindowInteractions.Current.CaptureWindow();
         }
 
         internal SearchWindow(

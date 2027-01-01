@@ -5,8 +5,7 @@ using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Services.Actions;
 using Shortpad.Contracts.Plugins;
-using Shortpad.Platform.Windows;
-using Shortpad.Platform.Text;
+using Shortpad.Platform.Interaction;
 using System.Threading.Tasks;
 using Shortpad.Database.Core;
 using Shortpad.Managers;
@@ -48,7 +47,7 @@ namespace Shortpad.Managers
             new ToastManager().Show(message, type);
         }
 
-        public async Task DoActionFromUiAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null, TextPasteTarget? pasteTarget = null)
+        public async Task DoActionFromUiAsync(ButtonData data, string tableName, WindowIdentity? originalWindow = null, TextInputTarget? pasteTarget = null)
         {
             try { await DoActionAsync(data, tableName, originalWindow, pasteTarget); }
             catch (ActionLaunchException ex) { ShowToast(ex.Message, ToastType.Error); }
@@ -71,7 +70,7 @@ namespace Shortpad.Managers
         /// <summary>
         /// 执行动作
         /// </summary>
-        public async Task DoActionAsync(ButtonData data, string tableName, ForegroundWindowIdentity? originalWindow = null, TextPasteTarget? pasteTarget = null, bool literalFileTargets = false)
+        public async Task DoActionAsync(ButtonData data, string tableName, WindowIdentity? originalWindow = null, TextInputTarget? pasteTarget = null, bool literalFileTargets = false)
         {
             int buttonId = data.ButtonID;
             string actionUid = data.ActionUid;
@@ -157,7 +156,7 @@ namespace Shortpad.Managers
             }
         }
 
-        private async Task<bool> RunSequenceAsync(ButtonData data, ForegroundWindowIdentity? originalWindow, TextPasteTarget? pasteTarget)
+        private async Task<bool> RunSequenceAsync(ButtonData data, WindowIdentity? originalWindow, TextInputTarget? pasteTarget)
         {
             if (string.IsNullOrWhiteSpace(data.ActionUid)) { ShowToast("组合动作缺少有效标识。", ToastType.Error); return false; }
             CancellationTokenSource source;
@@ -166,7 +165,7 @@ namespace Shortpad.Managers
                 if (RunningSequences.TryGetValue(data.ActionUid, out var running)) { running.Cancel(); return false; }
                 RunningSequences[data.ActionUid] = source = new();
             }
-            pasteTarget ??= WindowsTextPaste.Capture();
+            pasteTarget ??= WindowInteractions.Current.CaptureTextTarget();
             SequenceProgressWindow? progress = null;
             SequenceStepUpdate? failure = null;
             SequenceStepUpdate? latest = null;
@@ -195,7 +194,7 @@ namespace Shortpad.Managers
                     }
                     showProgress = ShowDelayedAsync();
                 }
-                var target = originalWindow ?? ForegroundWindow.Capture();
+                var target = originalWindow ?? WindowInteractions.Current.CaptureWindow();
                 List<(ButtonData Data, string TableName)>? indexedSnapshot = null;
                 ActionIdentityIndex? index = null;
                 var runner = new ActionSequenceRunner(id =>
@@ -240,7 +239,7 @@ namespace Shortpad.Managers
         }
 
         private async Task<bool> ExecuteSequenceChildAsync(SequenceAction child, CancellationToken token,
-            ForegroundWindowIdentity? originalWindow, TextPasteTarget? pasteTarget, bool literalFileTargets = false)
+            WindowIdentity? originalWindow, TextInputTarget? pasteTarget, bool literalFileTargets = false)
         {
             token.ThrowIfCancellationRequested();
             ActivityLog.ActionTriggered(child.Data);
@@ -275,7 +274,7 @@ namespace Shortpad.Managers
         }
 
         private async Task<bool> ExecuteSequenceChildCoreAsync(SequenceAction child, CancellationToken token,
-            ForegroundWindowIdentity? originalWindow, TextPasteTarget? pasteTarget, bool literalFileTargets)
+            WindowIdentity? originalWindow, TextInputTarget? pasteTarget, bool literalFileTargets)
         {
             token.ThrowIfCancellationRequested();
             var data = child.Data;
@@ -353,7 +352,7 @@ namespace Shortpad.Managers
 
         // 将 LoadPlugin 改为异步执行
         private async Task<bool> LoadPluginAsync(ButtonData data, CancellationToken token = default,
-            ForegroundWindowIdentity? target = null, bool captureTarget = true)
+            WindowIdentity? target = null, bool captureTarget = true)
         {
             string dllPath = data.Location;
             if (string.IsNullOrEmpty(dllPath) || !File.Exists(dllPath))
@@ -364,7 +363,7 @@ namespace Shortpad.Managers
             PluginActionInvocation? invocation = null;
             if (!string.IsNullOrWhiteSpace(data.Data1))
             {
-                if (captureTarget) target = ForegroundWindow.Capture();
+                if (captureTarget) target = WindowInteractions.Current.CaptureWindow();
                 invocation = new(data.Data1, data.Data2, target is null ? null :
                     new PluginWindowTarget(target.Handle, target.ProcessId, target.ProcessStartUtcTicks));
             }

@@ -140,6 +140,7 @@
 		<ProjectReference Include="..\Shortpad.Search\Shortpad.Search.csproj" />
 		<ProjectReference Include="..\Shortpad.Input\Shortpad.Input.csproj" />
 		<ProjectReference Include="..\Shortpad.Platform\Shortpad.Platform.csproj" />
+		<ProjectReference Include="..\Shortpad.Platform.Windows\Shortpad.Platform.Windows.csproj" />
 		<ProjectReference Include="..\Shortpad.UI\Shortpad.UI.csproj" />
 	</ItemGroup>
 

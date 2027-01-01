@@ -1,17 +1,16 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Shortpad.Platform.Interaction;
 
 namespace Shortpad.Platform.Windows;
 
-public sealed record ForegroundWindowIdentity(long Handle, int ProcessId, long ProcessStartUtcTicks);
-
 // 仅捕获窗口身份；Windows 相关操作由插件自行完成并必须重新校验身份。
-public static class ForegroundWindow
+internal static class ForegroundWindow
 {
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
 
-    public static ForegroundWindowIdentity? Capture()
+    public static WindowIdentity? Capture()
     {
         if (!OperatingSystem.IsWindows()) return null;
         nint hwnd = GetForegroundWindow();

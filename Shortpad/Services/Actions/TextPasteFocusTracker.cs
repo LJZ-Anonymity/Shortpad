@@ -1,12 +1,13 @@
+using Shortpad.Managers.Platform;
 using System.Windows;
 using System.Windows.Interop;
-using Shortpad.Platform.Text;
+using Shortpad.Platform.Interaction;
 
 namespace Shortpad.Services.Actions;
 
 internal sealed class TextPasteFocusTracker
 {
-    public TextPasteTarget? Target { get; private set; }
+    public TextInputTarget? Target { get; private set; }
 
     public TextPasteFocusTracker(Window window)
     {
@@ -32,6 +33,6 @@ internal sealed class TextPasteFocusTracker
 
     public void Capture()
     {
-        if (WindowsTextPaste.Capture() is { } target) Target = target;
+        if (WindowInteractions.Current.CaptureTextTarget() is { } target) Target = target;
     }
 }
