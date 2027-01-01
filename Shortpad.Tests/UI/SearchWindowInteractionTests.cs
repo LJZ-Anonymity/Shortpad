@@ -207,6 +207,28 @@ public sealed class SearchWindowInteractionTests
             result.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Until(() => invoked != null);
             Assert.Equal(table + ":" + title, invoked);
+            databaseWindow.Close();
+
+            int? contextId = null;
+            databaseWindow = new SearchWindow((_, _) => [], null, (button, name) =>
+            {
+                Assert.Equal(table, name);
+                contextId = ((Tuple<string, ButtonData>)button.Tag).Item2.ButtonID;
+            }, null, false, databaseService) { ShowActivated = false, Opacity = 0 };
+            databaseWindow.Show();
+            ((TextBox)databaseWindow.FindName("SearchBox")).Text = title;
+            panel = (StackPanel)databaseWindow.FindName("stackPanel");
+            await Until(() => panel.Children.OfType<Button>().Any(b => b.Tag is Tuple<string, ButtonData>));
+            result = Assert.Single(panel.Children.OfType<Button>().Where(b => b.Tag is Tuple<string, ButtonData>));
+            using (var connection = database.OpenConnection())
+            using (var command = new System.Data.SQLite.SQLiteCommand(
+                $"UPDATE {ButtonDatabase.QuoteIdentifier(table)} SET ButtonID = 2 WHERE ButtonID = 1", connection))
+                Assert.Equal(1, command.ExecuteNonQuery());
+            WindowsSearchService.InvalidateActions();
+            result.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
+                { RoutedEvent = UIElement.MouseRightButtonDownEvent });
+            await Until(() => contextId != null);
+            Assert.Equal(2, contextId);
         }
         finally
         {

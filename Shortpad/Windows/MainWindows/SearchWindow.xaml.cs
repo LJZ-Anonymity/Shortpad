@@ -71,6 +71,7 @@ namespace Shortpad.Windows.MainWindows
         private bool _loweredForWindowActivation;
         private TextComposition? _activeComposition;
         public Button targetButton;
+        private long _contextRequest;
         public SearchWindow() : this(LookupActions, null, null, null, true)
         {
             _searchService = new WindowsSearchService();
@@ -563,6 +564,7 @@ namespace Shortpad.Windows.MainWindows
         private async void Button_Click(object sender, RoutedEventArgs e)
         {
             Button btn = (Button)sender;
+            _contextRequest++;
             if (!btn.IsEnabled) return;
             if (btn.Tag is OpenWindowTarget window)
             {
@@ -588,8 +590,23 @@ namespace Shortpad.Windows.MainWindows
                 return;
             }
             var tag = (Tuple<string, ButtonData>)btn.Tag; // 提取表名和按钮数据
-            string tableName = tag.Item1;
-            ButtonData data = tag.Item2;
+            var resolved = await ResolveActionAsync(btn, tag);
+            if (resolved == null) return;
+            var (data, tableName) = resolved.Value;
+            if (_execute != null) await _execute(data, tableName);
+            else
+            {
+                if (_originalWindow != null && !AppStateManager.SearchWindowPinned &&
+                    (data.ActionType == ActionType.ActionSequence ||
+                     data.ActionType == ActionType.LoadPlugin && !string.IsNullOrEmpty(data.Data1) ||
+                     data.ActionType == ActionType.TextSnippet && data.Data1 == "paste"))
+                    Close();
+                await actionManager.DoActionFromUiAsync(data, tableName, _originalWindow, _pasteTarget);
+            }
+        }
+
+        private async Task<(ButtonData Data, string Table)?> ResolveActionAsync(Button btn, Tuple<string, ButtonData> tag)
+        {
             if (_searchService != null && _execute == null)
             {
                 (ButtonData Data, string Table)? current;
@@ -604,39 +621,32 @@ namespace Shortpad.Windows.MainWindows
                 catch (Exception ex)
                 {
                     AppLog.Warn("核对搜索动作失败：" + ex.GetType().Name);
-                    return;
+                    return null;
                 }
-                if (!_isLoaded || !btn.IsEnabled || !Equals(btn.Tag, tag)) return;
+                if (!_isLoaded || !btn.IsEnabled || !Equals(btn.Tag, tag)) return null;
                 if (current == null)
                 {
                     WindowsSearchService.InvalidateActions();
                     _ = RefreshSearchAsync();
-                    return;
+                    return null;
                 }
-                (data, tableName) = current.Value;
+                return current;
             }
-            if (_execute != null) await _execute(data, tableName);
-            else
-            {
-                if (_originalWindow != null && !AppStateManager.SearchWindowPinned &&
-                    (data.ActionType == ActionType.ActionSequence ||
-                     data.ActionType == ActionType.LoadPlugin && !string.IsNullOrEmpty(data.Data1) ||
-                     data.ActionType == ActionType.TextSnippet && data.Data1 == "paste"))
-                    Close();
-                await actionManager.DoActionFromUiAsync(data, tableName, _originalWindow, _pasteTarget);
-            }
+            return (tag.Item2, tag.Item1);
         }
 
         // 右键菜单
-        private void Button_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        private async void Button_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (sender is not Button { IsEnabled: true, Tag: Tuple<string, ButtonData> }) return;
-            targetButton = (Button)sender;
-            var tag = (Tuple<string, ButtonData>)targetButton.Tag; // 提取表名和按钮数据
-            var data = (ButtonData)tag.Item2; // 按钮数据
-            string tableName = tag.Item1; // 表名
-            if (_contextMenu != null) _contextMenu(targetButton, tableName);
-            else buttonManager.OpenMenu(sender, "OperationMenu", this, tableName); // 使用表名
+            if (sender is not Button { IsEnabled: true, Tag: Tuple<string, ButtonData> tag } button) return;
+            long request = ++_contextRequest;
+            var resolved = await ResolveActionAsync(button, tag);
+            if (request != _contextRequest || !_isLoaded || resolved is not { } current || !button.IsEnabled) return;
+            targetButton = button;
+            button.Name = $"{current.Table}{current.Data.ButtonID}";
+            button.Tag = Tuple.Create(current.Table, current.Data);
+            if (_contextMenu != null) _contextMenu(button, current.Table);
+            else buttonManager.OpenMenu(button, "OperationMenu", this, current.Table);
         }
 
         // 移除按钮
@@ -815,6 +825,7 @@ namespace Shortpad.Windows.MainWindows
             }
 
             _isLoaded = false;
+            _contextRequest++;
             HideHeldHelp();
             _searchQueries.Cancel();
             _windowIconCancellation.Cancel();
