@@ -1,4 +1,5 @@
 using Shortpad.Contracts.Models;
+using Shortpad.Actions;
 using Shortpad.Database.Core;
 using System.Data.SQLite;
 using System.IO;
@@ -105,6 +106,24 @@ public sealed class ButtonDatabaseTests : IDisposable
         Assert.True(db.ExchangeButtonID(102, Table, 101, Table, copy: false));
         Assert.Equal(original, db.GetButtonDataByID(101, Table).ActionUid);
         Assert.Equal(copy, db.GetButtonDataByID(102, Table).ActionUid);
+    }
+
+    [Fact]
+    public void SearchSelectionResolvesMovedActionAndRejectsChangedContent()
+    {
+        var db = CreateDatabase();
+        Insert(db, 100, "原动作");
+        var selected = db.GetButtonDataByID(100, Table);
+        Assert.True(db.ExchangeButtonID(100, Table, 101, Table, copy: false));
+        var index = new ActionIdentityIndex(db.GetAllButtons());
+        var resolved = ActionSelectionResolver.Resolve(selected, Table, index, db.GetButtonDataByID);
+        Assert.NotNull(resolved);
+        Assert.Equal(101, resolved.Value.Data.ButtonID);
+
+        var edited = db.GetButtonDataByID(101, Table);
+        edited.Title = "修改后的动作";
+        db.UpdateAction(edited, Table);
+        Assert.Null(ActionSelectionResolver.Resolve(selected, Table, index, db.GetButtonDataByID));
     }
 
     [Fact]

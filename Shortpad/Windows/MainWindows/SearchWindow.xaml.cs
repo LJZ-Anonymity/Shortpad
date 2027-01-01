@@ -3,6 +3,7 @@ using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Shortpad.Contracts.Launching;
+using Shortpad.Actions;
 using Shortpad.Platform.Interaction;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
@@ -587,20 +588,33 @@ namespace Shortpad.Windows.MainWindows
                 return;
             }
             var tag = (Tuple<string, ButtonData>)btn.Tag; // 提取表名和按钮数据
+            string tableName = tag.Item1;
+            ButtonData data = tag.Item2;
             if (_searchService != null && _execute == null)
             {
-                var db = new ButtonDatabase();
-                var current = db.GetButtonDataByID(tag.Item2.ButtonID, tag.Item1);
-                if (current == null || current.ActionUid != tag.Item2.ActionUid ||
-                    current.LatestEditTime != tag.Item2.LatestEditTime)
+                (ButtonData Data, string Table)? current;
+                try
+                {
+                    current = await Task.Run(() =>
+                    {
+                        var index = new ActionIdentityIndex(WindowsSearchService.GetActionSnapshot(CancellationToken.None));
+                        return ActionSelectionResolver.Resolve(tag.Item2, tag.Item1, index, new ButtonDatabase().GetButtonDataByID);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Warn("核对搜索动作失败：" + ex.GetType().Name);
+                    return;
+                }
+                if (!_isLoaded || !btn.IsEnabled || !Equals(btn.Tag, tag)) return;
+                if (current == null)
                 {
                     WindowsSearchService.InvalidateActions();
                     _ = RefreshSearchAsync();
                     return;
                 }
+                (data, tableName) = current.Value;
             }
-            string tableName = tag.Item1; // 表名
-            ButtonData data = tag.Item2; // 按钮数据
             if (_execute != null) await _execute(data, tableName);
             else
             {

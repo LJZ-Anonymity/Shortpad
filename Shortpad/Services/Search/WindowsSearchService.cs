@@ -5,6 +5,7 @@ using Shortpad.Database.Core;
 using System.Windows.Media;
 using Shortpad.Search;
 using Shortpad.Helpers.Common;
+using System.Runtime.CompilerServices;
 
 namespace Shortpad.Services.Search;
 
@@ -15,17 +16,24 @@ internal sealed record ApplicationSearchTarget(string Location, bool IsUwp, Imag
 internal sealed record WindowSearchTarget(ButtonData? Action, string? Table, ApplicationSearchTarget? Application,
     OpenWindowTarget? Window = null);
 
-/// <summary>从按钮数据库读取动作并按“表长度:表名:ID”生成稳定候选项键。</summary>
+/// <summary>优先使用持久动作身份，旧数据或重复身份使用格位键。</summary>
 internal sealed class ActionSearchProvider(
     Func<string, CancellationToken, List<(ButtonData Data, string TableName)>> read) : ISearchProvider<WindowSearchTarget>
 {
+    private readonly ConditionalWeakTable<List<(ButtonData Data, string TableName)>, HashSet<string>> identities = new();
     public string Id => "actions";
     public IEnumerable<SearchCandidate<WindowSearchTarget>> GetCandidates(string query, CancellationToken cancellationToken)
     {
-        foreach (var (data, table) in read(query, cancellationToken))
+        var rows = read(query, cancellationToken);
+        var unique = identities.GetValue(rows, static snapshot => snapshot
+            .Where(x => Guid.TryParseExact(x.Data.ActionUid, "N", out _))
+            .GroupBy(x => x.Data.ActionUid, StringComparer.Ordinal).Where(g => g.Count() == 1)
+            .Select(g => g.Key).ToHashSet(StringComparer.Ordinal));
+        foreach (var (data, table) in rows)
         {
             if (cancellationToken.IsCancellationRequested) yield break;
-            yield return new($"{table.Length}:{table}:{data.ButtonID}", data.Title, "Shortpad动作", new(data, table, null));
+            string key = unique.Contains(data.ActionUid) ? "uid:" + data.ActionUid : $"slot:{table.Length}:{table}:{data.ButtonID}";
+            yield return new(key, data.Title, "Shortpad动作", new(data, table, null));
         }
     }
 }
