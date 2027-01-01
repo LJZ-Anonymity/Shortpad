@@ -1200,30 +1200,15 @@ namespace Shortpad.Plugins
         /// </summary>
         private PluginHostHandle ConnectToHost(string pipeName, Process process, string modulePath)
         {
-            var client = Shortpad.Platform.Windows.WindowsPluginPipe.CreateClient(pipeName);
+            var client = Shortpad.Platform.Plugins.PluginHostPipeConnector.ConnectAsync(
+                () => Shortpad.Platform.Windows.WindowsPluginPipe.CreateClient(pipeName),
+                pipe => Shortpad.Platform.Windows.WindowsPluginPipe.VerifyServerProcess(pipe, process.Id),
+                () => IsProcessExited(process), TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
 
             PluginHostHandle? handle = null;
 
             try
             {
-                var timeoutMs = (int)TimeSpan.FromSeconds(10).TotalMilliseconds;
-
-                Task.Run(() =>
-                {
-                    var sw = Stopwatch.StartNew();
-                    while (!client.IsConnected && sw.ElapsedMilliseconds < timeoutMs)
-                    {
-                        if (IsProcessExited(process))
-                            throw new IOException($"插件宿主已退出：{DescribeProcessExit(process)}");
-                        try { client.Connect(200); } catch (TimeoutException) { }
-                    }
-                }).GetAwaiter().GetResult();
-
-                if (!client.IsConnected)
-                    throw new TimeoutException("连接插件宿主超时");
-
-                Shortpad.Platform.Windows.WindowsPluginPipe.VerifyServerProcess(client, process.Id);
-
                 var connection = new HostEnvelopeConnection(client);
 
                 handle = new PluginHostHandle(modulePath, client, connection, _toast)
