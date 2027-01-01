@@ -36,10 +36,15 @@ public sealed class WindowsOpenWindowSearch : IOpenWindowSearch
         if (string.IsNullOrWhiteSpace(title)) return null;
         GetWindowThreadProcessId(handle, out uint pid);
         if (pid == 0 || pid == Environment.ProcessId) return null;
-        string name = "";
-        try { using var process = Process.GetProcessById((int)pid); name = process.ProcessName; }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        return new(handle, pid, title, name);
+        try
+        {
+            using var process = Process.GetProcessById(checked((int)pid));
+            long start = process.StartTime.ToUniversalTime().Ticks;
+            if (start <= 0 || GetWindowThreadProcessId(handle, out uint currentPid) == 0 || currentPid != pid) return null;
+            return new(handle, pid, title, process.ProcessName) { ProcessStartUtcTicks = start };
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or
+            System.ComponentModel.Win32Exception or OverflowException) { return null; }
     }
 
     public IReadOnlyList<OpenWindowTarget> Snapshot(CancellationToken token)
@@ -57,10 +62,8 @@ public sealed class WindowsOpenWindowSearch : IOpenWindowSearch
 
     public bool Activate(OpenWindowTarget target)
     {
-        // 句柄可能已被系统复用，激活前必须确认 PID 和标题仍与快照一致。
-        if (!IsWindow(target.Handle) || !IsWindowVisible(target.Handle)) return false;
-        GetWindowThreadProcessId(target.Handle, out uint pid);
-        if (pid != target.ProcessId || !string.Equals(Title(target.Handle), target.Title, StringComparison.Ordinal)) return false;
+        // 句柄与 PID 都可能被复用，激活前核对进程启动时间。
+        if (target.ProcessStartUtcTicks is not > 0 || Read(target.Handle) != target) return false;
         if (IsIconic(target.Handle)) ShowWindowAsync(target.Handle, 9);
         return SetForegroundWindow(target.Handle);
     }

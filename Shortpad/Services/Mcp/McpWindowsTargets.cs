@@ -78,7 +78,7 @@ internal static class McpWindowsTargets
         ? "uwp:" + app.Location : "exe:" + Path.GetFullPath(app.Location).ToUpperInvariant();
     private static string WindowKey(OpenWindowTarget window) => window.Handle.ToString();
     private static string WindowDiscoveryIdentity(OpenWindowTarget w) =>
-        Digest($"{w.Handle}\n{w.ProcessId}\n{w.Title}");
+        Digest($"{w.Handle}\n{w.ProcessId}\n{w.ProcessStartUtcTicks}\n{w.Title}");
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string? PackageIdentity(string family, string appId, bool forSearch)
@@ -130,12 +130,15 @@ internal static class McpWindowsTargets
         }
         catch (Exception) { return null; }
     }
-    private static McpExternalTarget? WindowTarget(OpenWindowTarget w)
+    internal static McpExternalTarget? WindowTarget(OpenWindowTarget w)
     {
         try
         {
+            if (w.ProcessStartUtcTicks is not > 0) return null;
             using var process = Process.GetProcessById(checked((int)w.ProcessId));
-            string identity = Digest($"{w.Handle}\n{w.ProcessId}\n{process.StartTime.ToUniversalTime().Ticks}\n{w.Title}");
+            long start = process.StartTime.ToUniversalTime().Ticks;
+            if (start != w.ProcessStartUtcTicks) return null;
+            string identity = Digest($"{w.Handle}\n{w.ProcessId}\n{start}\n{w.Title}");
             return new(McpExternalKind.Window, WindowKey(w), identity, w.Title, w.ProcessName, WindowDiscoveryIdentity(w));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or OverflowException) { return null; }

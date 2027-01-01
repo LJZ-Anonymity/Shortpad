@@ -12,6 +12,18 @@ namespace Shortpad.Tests;
 public sealed class McpExternalSearchTests
 {
     [Fact]
+    public void WindowIdentityRequiresMatchingProcessStart()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        long start = process.StartTime.ToUniversalTime().Ticks;
+        var target = new Shortpad.Platform.Interaction.OpenWindowTarget(42, (uint)process.Id, "窗口", process.ProcessName)
+            { ProcessStartUtcTicks = start };
+        Assert.NotNull(McpWindowsTargets.WindowTarget(target));
+        Assert.Null(McpWindowsTargets.WindowTarget(target with { ProcessStartUtcTicks = null }));
+        Assert.Null(McpWindowsTargets.WindowTarget(target with { ProcessStartUtcTicks = start + 1 }));
+    }
+
+    [Fact]
     public void SearchFingerprintCacheNeverReplacesFreshExecutionVerification()
     {
         string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".exe");
