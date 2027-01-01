@@ -285,7 +285,7 @@ namespace Shortpad.Managers
                         data.ActionType == ActionType.OpenUwpApp ? LaunchKind.OpenUwpApp : LaunchKind.OpenUri;
                     return (await _launcher.LaunchAsync(ActionLaunchPlan.Create(data, kind), token)).Success;
                 case ActionType.ExecuteCommand:
-                    await CommandActionRunner.RunAsync(data);
+                    await CommandActionRunner.RunAsync(data, token);
                     return true;
                 case ActionType.TextSnippet:
                     return await TextSnippetAction.RunAsync(data, originalWindow, pasteTarget);

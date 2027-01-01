@@ -1,18 +1,15 @@
-using Shortpad.Platform.Launching;
+using Shortpad.Actions;
 using Shortpad.Contracts.Models;
-using System.Diagnostics;
+using Shortpad.Platform.Launching;
 
 namespace Shortpad.Services.Actions;
 
 internal static class CommandActionRunner
 {
+    private static readonly CommandAction Action = new(new SystemTerminalLauncher());
+
     internal static bool IsValid(string? command) => TerminalCommand.IsValid(command);
 
-    internal static async Task RunAsync(ButtonData data)
-    {
-        bool admin = bool.TryParse(data.Data1, out bool elevated) && elevated;
-        var info = TerminalCommand.Create(data.Location ?? "", admin);
-        using var process = await Task.Run(() => Process.Start(info))
-            ?? throw new InvalidOperationException("终端进程未启动。");
-    }
+    internal static Task RunAsync(ButtonData data, CancellationToken cancellationToken = default) =>
+        Action.RunAsync(data, cancellationToken);
 }
