@@ -191,3 +191,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - 主程序和插件宿主共用 `HostEnvelopeConnection` 的 UTF-8 逐行 JSON 编解码与流访问。调用方负责串行写入及连接关闭；Windows 管道 ACL 和对端 PID 校验仍由平台适配器负责。
 
 - `PluginCommandDispatcher` 负责握手、元数据、设置、菜单、动作和停止命令。平台宿主负责调度线程、通信与加载，不允许并发调用生命周期。
+
+- `PluginCommandSession` 管理请求串行、动作取消、忙碌响应和输出队列。平台宿主提供已验证连接、调度及停止回调，断线时等待在途动作结束后清理。

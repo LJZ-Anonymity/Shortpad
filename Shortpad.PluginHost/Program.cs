@@ -355,194 +355,48 @@ internal static class Program
         HostLog.Write("命名管道已连接。");
 
         var connection = new HostEnvelopeConnection(server);
-
-        var outbox = Channel.CreateUnbounded<HostEnvelope>(
-            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
-
-        Task writerTask = Task.Run(async () =>
+        try
         {
-            try
-            {
-                await foreach (var envelope in outbox.Reader.ReadAllAsync().ConfigureAwait(false))
+            await PluginCommandSession.RunAsync(
+                connection,
+                async (request, control) =>
+                {
+                    var innerTask = await app.Dispatcher.InvokeAsync(() =>
+                        dispatcher.ExecuteAsync(request, control)).Task.ConfigureAwait(false);
+                    return await innerTask.ConfigureAwait(false);
+                },
+                writer =>
+                {
+                    if (context is PluginHostContext ctx)
+                    {
+                        ctx.AttachOutbox(writer);
+                        while (pendingToasts.TryDequeue(out var cached)) ctx.EnqueueOrSendToast(cached);
+                    }
+                    else
+                    {
+                        while (pendingToasts.TryDequeue(out var cached))
+                            writer.TryWrite(MakeEvent("toast", cached));
+                    }
+                },
+                async () =>
                 {
                     try
                     {
-                        await connection.WriteAsync(envelope).ConfigureAwait(false);
+                        await app.Dispatcher.InvokeAsync(() => lifecycle.StopAsync())
+                            .Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                     }
-                    catch { break; }
-                }
-            }
-            catch { }
-        });
-
-        if (context is PluginHostContext ctx)
-        {
-            ctx.AttachOutbox(outbox.Writer);
-            while (pendingToasts.TryDequeue(out var cached))
-            {
-                ctx.EnqueueOrSendToast(cached);
-            }
-        }
-        else
-        {
-            while (pendingToasts.TryDequeue(out var cached))
-            {
-                outbox.Writer.TryWrite(MakeEvent("toast", cached));
-            }
-        }
-
-        PluginActionControl? activeAction = null;
-        Task? activeActionTask = null;
-
-        async Task<HostResult> DispatchAsync(HostEnvelope request, PluginActionControl? control = null)
-        {
-            try
-            {
-                var innerTask = await app.Dispatcher.InvokeAsync(() =>
-                    dispatcher.ExecuteAsync(request, control)).Task.ConfigureAwait(false);
-                return await innerTask.ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                HostLog.Write($"[派发失败] Type={request.Type}: {ex}");
-                return new HostResult(false, request.Type == "plugin-action" ? "插件动作执行失败。" : ex.ToString(),
-                    HostProtocol.ErrorUnknownCommand);
-            }
-        }
-
-        async Task DispatchActionAsync(HostEnvelope request, PluginActionControl control)
-        {
-            HostResult result;
-            try { result = await DispatchAsync(request, control).ConfigureAwait(false); }
-            finally { await control.CompleteAsync().ConfigureAwait(false); }
-            outbox.Writer.TryWrite(MakeResponse(request.RequestId, result));
-        }
-
-        async Task SendCancelResponseAsync(HostEnvelope request, PluginActionControl control)
-        {
-            bool accepted = await control.RequestCancelAsync().ConfigureAwait(false);
-            outbox.Writer.TryWrite(MakeResponse(request.RequestId, accepted
-                ? new HostResult(true)
-                : new HostResult(false, "动作不可取消、已结束或已请求取消。", HostProtocol.ErrorCancelUnavailable)));
-        }
-
-        try
-        {
-            while (server.IsConnected)
-            {
-                string? line;
-                try
-                {
-                    line = await connection.ReadLineAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is IOException or ObjectDisposedException)
-                {
-                    HostLog.Write("读取管道时连接断开。");
-                    break;
-                }
-
-                if (line == null)
-                {
-                    HostLog.Write("主程序关闭了管道，通信循环退出。");
-                    break;
-                }
-
-                if (string.IsNullOrWhiteSpace(line)) continue;
-
-                HostEnvelope? envelope = null;
-                try
-                {
-                    envelope = HostEnvelopeConnection.Decode(line);
-                }
-                catch (JsonException ex)
-                {
-                    HostLog.Write($"[反序列化失败] {ex.Message}; raw={Truncate(line, 200)}");
-                }
-
-                if (envelope == null)
-                {
-                    string reqId = TryExtractRequestId(line) ?? string.Empty;
-                    outbox.Writer.TryWrite(MakeResponse(reqId, new HostResult(
-                        false, "invalid envelope", HostProtocol.ErrorInvalidEnvelope)));
-                    continue;
-                }
-
-                if (envelope.Kind != MessageKind.Request)
-                {
-                    HostLog.Write($"[忽略] 非 Request 消息: Kind={envelope.Kind}, Type={envelope.Type}");
-                    continue;
-                }
-
-                HostLog.Write($"收到命令: Type={envelope.Type}, RequestId={envelope.RequestId}");
-
-                // Only the control message can bypass an in-flight named action. All other
-                // business requests remain serialized, including settings, menus and shutdown.
-                if (activeAction is { IsCompleted: false } running)
-                {
-                    if (envelope.RequestId == running.RequestId)
+                    finally
                     {
-                        HostLog.Write("忽略重复的运行中 RequestId。");
-                        continue;
+                        if (context is PluginHostContext ctx) ctx.DetachOutbox();
                     }
-                    if (envelope.Type == "cancel-operation")
-                    {
-                        string? target = envelope.Payload is { ValueKind: JsonValueKind.String } payload ? payload.GetString() : null;
-                        if (target == running.RequestId)
-                            _ = SendCancelResponseAsync(envelope, running);
-                        else
-                            outbox.Writer.TryWrite(MakeResponse(envelope.RequestId,
-                                new HostResult(false, "取消目标不存在。", HostProtocol.ErrorCancelUnavailable)));
-                    }
-                    else
-                        outbox.Writer.TryWrite(MakeResponse(envelope.RequestId,
-                            new HostResult(false, "插件动作执行中。", HostProtocol.ErrorBusy)));
-                    continue;
-                }
-                if (envelope.Type == "cancel-operation")
-                {
-                    outbox.Writer.TryWrite(MakeResponse(envelope.RequestId,
-                        new HostResult(false, "取消目标不存在。", HostProtocol.ErrorCancelUnavailable)));
-                    continue;
-                }
-                if (envelope.Type == "plugin-action")
-                {
-                    activeAction = new PluginActionControl(envelope.RequestId, HostLog.Write);
-                    activeActionTask = DispatchActionAsync(envelope, activeAction);
-                    continue;
-                }
+                },
+                HostLog.Write).ConfigureAwait(false);
 
-                var result = await DispatchAsync(envelope).ConfigureAwait(false);
-                outbox.Writer.TryWrite(MakeResponse(envelope.RequestId, result));
-
-                if (envelope.Type == "shutdown")
-                {
-                    HostLog.Write("收到 shutdown 命令，通信循环结束。");
-                    break;
-                }
-            }
         }
-        finally
-        {
-            // Pipe closure does not cancel a business action; avoid deactivation during writes.
-            if (activeActionTask is not null)
-                try { await activeActionTask.ConfigureAwait(false); } catch (Exception ex) { HostLog.Write(ex.Message); }
-            try
-            {
-                await app.Dispatcher.InvokeAsync(() => lifecycle.StopAsync())
-                    .Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-            }
-            catch (Exception ex) { HostLog.Write($"[插件清理失败] {ex.Message}"); }
-            if (context is PluginHostContext ctx2) ctx2.DetachOutbox();
-            outbox.Writer.TryComplete();
-            try { await writerTask.ConfigureAwait(false); } catch { }
-            try { connection.Dispose(); } catch { }
-            HostLog.Write("通信循环结束。");
-        }
+        finally { try { connection.Dispose(); } catch { } }
 
         return 0;
     }
-
-    // ── 命令执行 ──────────────────────────────────────────────────
 
     // ── 模块加载与校验 ─────────────────────────────────────────────
 
@@ -637,33 +491,8 @@ internal static class Program
 
     // ── 信封辅助 ─────────────────────────────────────────────────
 
-    private static HostEnvelope MakeResponse(string requestId, HostResult result)
-        => new(requestId, MessageKind.Response, "result", JsonSerializer.SerializeToElement(result));
-
     private static HostEnvelope MakeEvent(string type, object payload)
         => new(string.Empty, MessageKind.Event, type, JsonSerializer.SerializeToElement(payload));
-
-    private static string Truncate(string? text, int maxLength)
-    {
-        if (string.IsNullOrEmpty(text)) return string.Empty;
-        return text.Length <= maxLength ? text : text[..maxLength] + "…";
-    }
-
-    private static string? TryExtractRequestId(string rawJson)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(rawJson);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
-
-            if (doc.RootElement.TryGetProperty("RequestId", out var p)
-                && p.ValueKind == JsonValueKind.String) return p.GetString();
-            if (doc.RootElement.TryGetProperty("requestId", out var p2)
-                && p2.ValueKind == JsonValueKind.String) return p2.GetString();
-        }
-        catch { }
-        return null;
-    }
 
     internal record ModuleLoadResult(
         bool Ok, string? Error, IPluginModule? Module, string? ErrorCode = null);
