@@ -20,12 +20,12 @@
  *  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
  *              佛祖保佑       永无BUG
  */
-using KeyboardHookEventArgs = SharpHook.KeyboardHookEventArgs;
-using MouseHookEventArgs = SharpHook.MouseHookEventArgs;
-using MouseButton = SharpHook.Data.MouseButton;
+using KeyboardHookEventArgs = Shortpad.Platform.Input.GlobalKeyEvent;
+using MouseHookEventArgs = Shortpad.Platform.Input.GlobalMouseEvent;
+using MouseButton = Shortpad.Platform.Input.InputMouseButton;
 using Shortpad.Database.SettingRepositories;
 using Hardcodet.Wpf.TaskbarNotification;
-using KeyCode = SharpHook.Data.KeyCode;
+using KeyCode = Shortpad.Platform.Input.InputKey;
 using System.Runtime.InteropServices;
 using Shortpad.Windows.MainWindows;
 using Shortpad.Windows.ToolWindows;
@@ -50,7 +50,6 @@ using Shortpad.Helpers.UI;
 using System.Diagnostics;
 using Shortpad.Managers;
 using System.Windows;
-using SharpHook.Data;
 using Shortpad.Input;
 using Shortpad.Mcp;
 using Shortpad.Platform.Input;
@@ -588,7 +587,7 @@ namespace Shortpad
         {
             if (radial?.Key(e, true) == true) return;
             DateTime time = DateTime.Now;
-            KeyCode key = e.Data.KeyCode;
+            KeyCode key = e.Key;
             PostInput(() => Hook_KeyPressed(key, time));
         }
 
@@ -596,7 +595,7 @@ namespace Shortpad
         {
             if (radial?.Key(e, false) == true) return;
             DateTime time = DateTime.Now;
-            KeyCode key = e.Data.KeyCode;
+            KeyCode key = e.Key;
             PostInput(() => Hook_KeyReleased(key, time));
         }
 
@@ -606,58 +605,58 @@ namespace Shortpad
         private readonly HashSet<MouseButton> radialOwnedButtons = new();
 
         private static bool IsRadialSuppressible(MouseButton button) =>
-            button is MouseButton.Button2 or MouseButton.Button4 or MouseButton.Button5;
+            button is MouseButton.Right or MouseButton.X1 or MouseButton.X2;
 
         private bool OwnsPanelSideButton(MouseButton button)
         {
             if (AppStateManager.Pause || !CanProcessHook()) return false;
             var conditions = AppStateManager.OpenMainWindowConditions;
-            return conditions != null && (button == MouseButton.Button4 && conditions.OpenMainWindowByX1MouseClick ||
-                button == MouseButton.Button5 && conditions.OpenMainWindowByX2MouseClick);
+            return conditions != null && (button == MouseButton.X1 && conditions.OpenMainWindowByX1MouseClick ||
+                button == MouseButton.X2 && conditions.OpenMainWindowByX2MouseClick);
         }
 
         private void OrderedMousePressed(object? sender, MouseHookEventArgs e)
         {
             var route = radial?.MouseButton(e, true) ?? RadialMouseRoute.Pass;
-            if (route == RadialMouseRoute.Observed && IsRadialSuppressible(e.Data.Button))
+            if (route == RadialMouseRoute.Observed && IsRadialSuppressible(e.Button))
             {
-                radialOwnedButtons.Add(e.Data.Button);
-                e.SuppressEvent = true;
+                radialOwnedButtons.Add(e.Button);
+                e.Suppress = true;
             }
             if (route != RadialMouseRoute.Pass) return;
-            if (!e.IsEventSimulated &&
-                e.Data.Button is MouseButton.Button4 or MouseButton.Button5 && OwnsPanelSideButton(e.Data.Button))
+            if (!e.IsSimulated &&
+                e.Button is MouseButton.X1 or MouseButton.X2 && OwnsPanelSideButton(e.Button))
             {
-                panelOwnedButtons.Add(e.Data.Button);
-                e.SuppressEvent = true;
+                panelOwnedButtons.Add(e.Button);
+                e.Suppress = true;
             }
             DateTime time = DateTime.Now;
-            var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+            var mouse = new LegacyMouseInput(e.Button, e.X, e.Y);
             PostInput(() => Hook_MousePressed(mouse, time));
         }
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
         {
-            if (!e.IsEventSimulated && radialOwnedButtons.Remove(e.Data.Button))
+            if (!e.IsSimulated && radialOwnedButtons.Remove(e.Button))
             {
                 var ownedRoute = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;
-                e.SuppressEvent = true;
+                e.Suppress = true;
                 if (ownedRoute == RadialMouseRoute.Click)
-                    RadialDesktop.ReplayClick(e.Data.Button);
+                    RadialDesktop.ReplayClick(e.Button);
                 return;
             }
-            if (!e.IsEventSimulated && panelOwnedButtons.Remove(e.Data.Button))
+            if (!e.IsSimulated && panelOwnedButtons.Remove(e.Button))
             {
-                e.SuppressEvent = true;
+                e.Suppress = true;
                 DateTime panelTime = DateTime.Now;
-                var panelMouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+                var panelMouse = new LegacyMouseInput(e.Button, e.X, e.Y);
                 PostInput(() => Hook_MouseReleased(panelMouse, panelTime));
                 return;
             }
             var route = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;
             if (route != RadialMouseRoute.Pass) return;
             DateTime time = DateTime.Now;
-            var mouse = new LegacyMouseInput(e.Data.Button, e.Data.X, e.Data.Y);
+            var mouse = new LegacyMouseInput(e.Button, e.X, e.Y);
             PostInput(() => Hook_MouseReleased(mouse, time));
         }
 
@@ -694,10 +693,10 @@ namespace Shortpad
         /// </summary>
         private static TriggerMouseButton ToTriggerButton(MouseButton button) => button switch
         {
-            MouseButton.Button2 => TriggerMouseButton.Right,
-            MouseButton.Button3 => TriggerMouseButton.Middle,
-            MouseButton.Button4 => TriggerMouseButton.X1,
-            MouseButton.Button5 => TriggerMouseButton.X2,
+            MouseButton.Right => TriggerMouseButton.Right,
+            MouseButton.Middle => TriggerMouseButton.Middle,
+            MouseButton.X1 => TriggerMouseButton.X1,
+            MouseButton.X2 => TriggerMouseButton.X2,
             _ => TriggerMouseButton.Other
         };
 
@@ -804,7 +803,7 @@ namespace Shortpad
             lock (_downKeysGate)
             {
                 foreach (var key in _downKeys)
-                    if (key != KeyCode.VcLeftControl && key != KeyCode.VcRightControl) return true;
+                    if (key != KeyCode.LeftControl && key != KeyCode.RightControl) return true;
             }
             return false;
         }
@@ -818,7 +817,7 @@ namespace Shortpad
         /// <summary>
         /// 判断是否是 Ctrl 键
         /// </summary>
-        private bool IsCtrlKey(KeyCode keyCode) => keyCode == KeyCode.VcLeftControl || keyCode == KeyCode.VcRightControl;
+        private bool IsCtrlKey(KeyCode keyCode) => keyCode == KeyCode.LeftControl || keyCode == KeyCode.RightControl;
 
         /// <summary>
         /// 获取 Ctrl 键状态
@@ -826,7 +825,7 @@ namespace Shortpad
         public static bool GetCtrlKeyState()
         {
             lock (_downKeysGate)
-                return _downKeys.Contains(KeyCode.VcLeftControl) || _downKeys.Contains(KeyCode.VcRightControl);
+                return _downKeys.Contains(KeyCode.LeftControl) || _downKeys.Contains(KeyCode.RightControl);
         }
 
         #endregion

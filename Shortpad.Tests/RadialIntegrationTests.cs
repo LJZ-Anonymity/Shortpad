@@ -1,7 +1,7 @@
 using Shortpad.Contracts.Models;
 using Shortpad.Models.Settings;
 using Shortpad.Services.Radial;
-using SharpHook.Data;
+using Shortpad.Platform.Input;
 using Shortpad.Input;
 using Xunit;
 
@@ -27,7 +27,7 @@ public sealed class RadialIntegrationTests
         for (int vk = 0x7C; vk <= 0x87; vk++)
         {
             Assert.True(RadialInputHost.IsTrigger(vk));
-            Assert.Equal(Enum.Parse<KeyCode>("VcF" + (vk - 0x70 + 1)), RadialInputHost.ToHookKey(vk));
+            Assert.Equal(InputKey.Function(vk), RadialInputHost.ToInputKey(vk));
         }
         foreach (int vk in new[] { 0, 0x11, 0x70, 0x7B, 0x88, 0xA2 })
             Assert.False(RadialInputHost.IsTrigger(vk));

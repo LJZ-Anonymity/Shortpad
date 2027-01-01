@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Shortpad.Helpers.Platform;
 using Shortpad.Input;
-using SharpHook.Data;
+using MouseButton = Shortpad.Platform.Input.InputMouseButton;
 
 namespace Shortpad.Services.Radial;
 
@@ -31,9 +31,9 @@ internal static class RadialDesktop
     {
         var (down, up, data) = button switch
         {
-            MouseButton.Button2 => (0x0008u, 0x0010u, 0u),
-            MouseButton.Button4 => (0x0080u, 0x0100u, 1u),
-            MouseButton.Button5 => (0x0080u, 0x0100u, 2u),
+            MouseButton.Right => (0x0008u, 0x0010u, 0u),
+            MouseButton.X1 => (0x0080u, 0x0100u, 1u),
+            MouseButton.X2 => (0x0080u, 0x0100u, 2u),
             _ => (0u, 0u, 0u)
         };
         if (down == 0) return;

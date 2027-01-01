@@ -1,5 +1,5 @@
 using Shortpad.Models.Settings;
-using SharpHook.Data;
+using MouseButton = Shortpad.Platform.Input.InputMouseButton;
 
 namespace Shortpad.Services.Radial;
 
@@ -16,8 +16,8 @@ internal static class RadialTriggers
     };
     internal static int FromMouse(MouseButton button) => button switch
     {
-        MouseButton.Button3 => Middle, MouseButton.Button2 => Right,
-        MouseButton.Button4 => X1, MouseButton.Button5 => X2, _ => 0
+        MouseButton.Middle => Middle, MouseButton.Right => Right,
+        MouseButton.X1 => X1, MouseButton.X2 => X2, _ => 0
     };
 
     // 单击与 Ctrl+单击可以与轮盘拖动共存。长按与

@@ -1,3 +1,7 @@
+using Shortpad.Platform.Input;
+using KeyboardHookEventArgs = Shortpad.Platform.Input.GlobalKeyEvent;
+using MouseHookEventArgs = Shortpad.Platform.Input.GlobalMouseEvent;
+using KeyCode = Shortpad.Platform.Input.InputKey;
 using Shortpad.Helpers.Platform;
 using System.Windows.Threading;
 using Shortpad.Helpers.Common;
@@ -8,10 +12,8 @@ using System.Windows.Media;
 using Shortpad.UI.Media;
 using Shortpad.Managers;
 using Microsoft.Win32;
-using SharpHook.Data;
 using System.Windows;
 using Shortpad.Input;
-using SharpHook;
 
 namespace Shortpad.Services.Radial;
 
@@ -52,8 +54,8 @@ internal sealed class RadialInputHost : IDisposable
 
     internal static bool IsTrigger(int value) => RadialTriggers.IsSupported(value);
     private static bool Conflicts(int value) => RadialTriggers.Conflicts(value, AppStateManager.OpenMainWindowConditions);
-    internal static KeyCode ToHookKey(int virtualKey) =>
-        Enum.Parse<KeyCode>("VcF" + (virtualKey - 0x70 + 1));
+    internal static KeyCode ToInputKey(int virtualKey) =>
+        KeyCode.Function(virtualKey);
 
     // 立即失效；重载失败或被取代时，功能保持未启用状态。
     internal void Reload()
@@ -196,28 +198,28 @@ internal sealed class RadialInputHost : IDisposable
 
     internal bool Key(KeyboardHookEventArgs e, bool down)
     {
-        if (e.IsEventSimulated) return false;
+        if (e.IsSimulated) return false;
         lock (sync)
         {
-            var code = e.Data.KeyCode;
-            if (code == KeyCode.VcEscape && escapeOwned)
+            var code = e.Key;
+            if (code == KeyCode.Escape && escapeOwned)
             {
                 if (!down) escapeOwned = false;
                 return true;
             }
             if (disposed || session == null || config == null) return false;
-            bool trigger = RadialTriggers.IsFunction(config.TriggerKey) && code == ToHookKey(config.TriggerKey);
+            bool trigger = RadialTriggers.IsFunction(config.TriggerKey) && code == ToInputKey(config.TriggerKey);
             if (!trigger)
             {
                 if (down) ClearPending();
                 if (active && down && RadialDesktop.TryCursor(out var cursor))
                 {
                     CancelLocked(cursor);
-                    if (code == KeyCode.VcEscape) { escapeOwned = true; return true; }
+                    if (code == KeyCode.Escape) { escapeOwned = true; return true; }
                 }
                 return false;
             }
-            if ((e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0 && down)
+            if (e.Modifiers != InputModifiers.None && down)
                 return false;
             if (down)
             {
@@ -232,20 +234,20 @@ internal sealed class RadialInputHost : IDisposable
 
     internal RadialMouseRoute MouseButton(MouseHookEventArgs e, bool down)
     {
-        if (e.IsEventSimulated) return RadialMouseRoute.Pass;
+        if (e.IsSimulated) return RadialMouseRoute.Pass;
         lock (sync)
         {
             if (disposed || session == null || config == null) return RadialMouseRoute.Pass;
-            int button = RadialTriggers.FromMouse(e.Data.Button);
+            int button = RadialTriggers.FromMouse(e.Button);
             if (button == 0 || button != config.TriggerKey)
             {
                 if (down) ClearPending();
                 if (active && down && RadialDesktop.TryCursor(out var cursor)) CancelLocked(cursor);
                 return RadialMouseRoute.Pass;
             }
-            if (down && (e.RawEvent.Mask & (EventMask.Ctrl | EventMask.Alt | EventMask.Shift | EventMask.Meta)) != 0)
+            if (down && e.Modifiers != InputModifiers.None)
                 return RadialMouseRoute.Pass;
-            var point = new RadialPoint(e.Data.X, e.Data.Y);
+            var point = new RadialPoint(e.X, e.Y);
             if (down)
             {
                 if (active) return RadialMouseRoute.Observed;
@@ -338,12 +340,12 @@ internal sealed class RadialInputHost : IDisposable
 
     internal void Move(MouseHookEventArgs e)
     {
-        if (e.IsEventSimulated) return;
+        if (e.IsSimulated) return;
         lock (sync)
         {
             if (!active && pendingKey != 0 && session != null && config != null)
             {
-                var pendingPoint = new RadialPoint(e.Data.X, e.Data.Y);
+                var pendingPoint = new RadialPoint(e.X, e.Y);
                 if (Environment.TickCount64 - pendingTime >= config.Options.MaxAgeMs ||
                     pendingFrame.TopologyRevision != topology)
                 {
@@ -359,7 +361,7 @@ internal sealed class RadialInputHost : IDisposable
                     !Trigger(true, origin, expected.Scene)) return;
             }
             if (!active || session == null || config == null) return;
-            var point = new RadialPoint(e.Data.X, e.Data.Y);
+            var point = new RadialPoint(e.X, e.Y);
             var current = context with { Allowed = RadialDesktop.ForegroundIdentity() == context.WindowIdentity };
             var update = session.Route(new(InputEdge.Move, 0, point, Environment.TickCount64),
                 current, config.Revision, topology, Conflicts(config.TriggerKey)).Update;
