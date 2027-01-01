@@ -75,22 +75,10 @@ namespace Shortpad.Managers
                 switch (data.ActionType)
                 {
                     case ActionType.OpenFile:
-                        ActionLaunchException? launchFailure = null;
-                        foreach (var target in ActionLaunchPlan.ReadFileTargets(data.Location))
-                        {
-                            try { await RunLauncherAsync(ActionLaunchPlan.ForTarget(ActionLaunchPlan.Create(data, LaunchKind.OpenFile), target, literalFileTargets)); }
-                            catch (ActionLaunchException ex) { launchFailure ??= ex; }
-                        }
-                        if (launchFailure != null) throw launchFailure;
-                        break;
                     case ActionType.OpenWebsite:
-                        await RunLauncherAsync(ActionLaunchPlan.Create(data, LaunchKind.OpenWebsite));
-                        break;
                     case ActionType.OpenUwpApp:
-                        await RunLauncherAsync(ActionLaunchPlan.Create(data, LaunchKind.OpenUwpApp));
-                        break;
                     case ActionType.OpenUri:
-                        await RunLauncherAsync(ActionLaunchPlan.Create(data, LaunchKind.OpenUri));
+                        await RunLaunchActionAsync(data, literalFileTargets);
                         break;
                     case ActionType.LoadPlugin:
                         if (!await LoadPluginAsync(data, target: originalWindow, captureTarget: originalWindow is null))
@@ -271,19 +259,11 @@ namespace Shortpad.Managers
             switch (data.ActionType)
             {
                 case ActionType.OpenFile:
-                    foreach (var target in ActionLaunchPlan.ReadFileTargets(data.Location))
-                    {
-                        token.ThrowIfCancellationRequested();
-                        var result = await _launcher.LaunchAsync(ActionLaunchPlan.ForTarget(ActionLaunchPlan.Create(data, LaunchKind.OpenFile), target, literalFileTargets), token);
-                        if (!result.Success) return false;
-                    }
-                    return true;
                 case ActionType.OpenWebsite:
                 case ActionType.OpenUwpApp:
                 case ActionType.OpenUri:
-                    var kind = data.ActionType == ActionType.OpenWebsite ? LaunchKind.OpenWebsite :
-                        data.ActionType == ActionType.OpenUwpApp ? LaunchKind.OpenUwpApp : LaunchKind.OpenUri;
-                    return (await _launcher.LaunchAsync(ActionLaunchPlan.Create(data, kind), token)).Success;
+                    return (await new LaunchActionRunner(_launcher).RunAsync(data, literalFileTargets,
+                        continueOnFailure: false, token)).Success;
                 case ActionType.ExecuteCommand:
                     await CommandActionRunner.RunAsync(data, token);
                     return true;
@@ -303,20 +283,11 @@ namespace Shortpad.Managers
             }
         }
 
-        private async Task RunLauncherAsync(LaunchRequest req)
+        private async Task RunLaunchActionAsync(ButtonData data, bool literalFileTargets)
         {
-            var result = await _launcher.LaunchAsync(req);
-            if (!result.Success)
-            {
-                ActivityLog.ActionFailed(req.Kind switch
-                {
-                    LaunchKind.OpenFile => ActionType.OpenFile,
-                    LaunchKind.OpenWebsite => ActionType.OpenWebsite,
-                    LaunchKind.OpenUwpApp => ActionType.OpenUwpApp,
-                    _ => ActionType.OpenUri
-                }, "启动请求失败");
-                throw new ActionLaunchException($"打开失败：{result.ErrorMessage}");
-            }
+            var result = await new LaunchActionRunner(_launcher).RunAsync(data, literalFileTargets,
+                continueOnFailure: true, onFailure: _ => ActivityLog.ActionFailed(data.ActionType, "启动请求失败"));
+            if (!result.Success) throw new ActionLaunchException($"打开失败：{result.ErrorMessage}");
         }
 
         // 将 LoadPlugin 改为异步执行
