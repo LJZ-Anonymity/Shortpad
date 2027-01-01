@@ -46,7 +46,12 @@ namespace Shortpad.Managers.Platform
         // 而窗口每次打开都新建 AppManager，没有这层缓存就会反复付这个代价。
         private static readonly AsyncSnapshotCache<List<AppInfo>> IndexCache = new(() => new AppManager().LoadSnapshotAsync());
 
-        public AppManager() { }
+        private readonly AsyncSnapshotCache<List<AppInfo>> _indexCache;
+
+        public AppManager() : this(IndexCache) { }
+
+        internal AppManager(AsyncSnapshotCache<List<AppInfo>> indexCache) =>
+            _indexCache = indexCache;
 
         // 缓存清理
 
@@ -58,7 +63,7 @@ namespace Shortpad.Managers.Platform
             _addedKeys.Clear();
 
             // 清掉索引结果，下次加载重新枚举（“刷新”按钮依赖这一行为）
-            IndexCache.Invalidate();
+            _indexCache.Invalidate();
         }
 
         private static void CleanupIconCache(object state)
@@ -72,7 +77,7 @@ namespace Shortpad.Managers.Platform
 
         public async Task<List<AppInfo>> LoadAllApplicationsAsync()
         {
-            return new List<AppInfo>(await IndexCache.GetAsync());
+            return new List<AppInfo>(await _indexCache.GetAsync());
         }
 
         private async Task<List<AppInfo>> LoadSnapshotAsync()

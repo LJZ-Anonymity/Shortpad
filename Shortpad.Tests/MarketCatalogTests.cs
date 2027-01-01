@@ -24,6 +24,36 @@ public class MarketCatalogTests
             entry with { Release = release with { Url = "https://github.com/other/hello/releases/download/v1/Hello.dll" } }));
     }
 
+    [Fact]
+    public void GitHubCliSearchRequiresAbsolutePathAndSupportsCustomInstall()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "Shortpad-gh-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string custom = Path.Combine(root, "Custom");
+            Directory.CreateDirectory(custom);
+            string gh = Path.Combine(custom, "gh.exe");
+            File.WriteAllText(gh, "fixture only");
+            Assert.Null(MarketProvenanceVerifier.FindGitHubCli(root, ".;relative"));
+            Assert.Equal(gh, MarketProvenanceVerifier.FindGitHubCli(root, ".;" + custom));
+            string standard = Path.Combine(root, "GitHub CLI");
+            Directory.CreateDirectory(standard);
+            string standardGh = Path.Combine(standard, "gh.exe");
+            File.WriteAllText(standardGh, "fixture only");
+            Assert.Equal(standardGh, MarketProvenanceVerifier.FindGitHubCli(root, custom));
+        }
+        finally
+        {
+            foreach (string directory in Directory.GetDirectories(root))
+            {
+                foreach (string file in Directory.GetFiles(directory)) File.Delete(file);
+                Directory.Delete(directory);
+            }
+            Directory.Delete(root);
+        }
+    }
+
     [Theory]
     [InlineData("1.1.0", "1.0.9", 1)]
     [InlineData("1.0.0", "1.0.0-rc.1", 1)]

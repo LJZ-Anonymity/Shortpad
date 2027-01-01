@@ -32,11 +32,31 @@ internal static partial class MarketProvenanceVerifier
             "--source-ref", "refs/tags/" + parts[5], "--deny-self-hosted-runners"];
     }
 
+    internal static string? FindGitHubCli(string programFiles, string? searchPath)
+    {
+        var directories = (searchPath ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(path => path.Trim().Trim('"'));
+        if (Path.IsPathFullyQualified(programFiles))
+            directories = directories.Prepend(Path.Combine(programFiles, "GitHub CLI"));
+        foreach (string directory in directories)
+        {
+            // 仅搜索绝对路径，不让当前目录中的同名文件成为验证工具。
+            if (!Path.IsPathFullyQualified(directory)) continue;
+            try
+            {
+                string executable = Path.Combine(Path.GetFullPath(directory), "gh.exe");
+                if (File.Exists(executable)) return executable;
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException) { }
+        }
+        return null;
+    }
+
     internal static async Task VerifyAsync(string file, MarketEntry entry, CancellationToken token)
     {
-        string gh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            "GitHub CLI", "gh.exe");
-        if (!File.Exists(gh))
+        string? gh = FindGitHubCli(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetEnvironmentVariable("PATH"));
+        if (gh is null)
             throw new InvalidOperationException("需要安装 GitHub CLI（gh）才能验证插件发布证明。");
         var start = new ProcessStartInfo(gh)
         {

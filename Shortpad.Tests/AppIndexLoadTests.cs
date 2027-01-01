@@ -16,24 +16,13 @@ namespace Shortpad.Tests;
 public sealed class AppIndexLoadTests(ITestOutputHelper output)
 {
     [Fact]
-    public void LoadAllApplications_ReportsDurationAndCount()
+    public async Task LoadAllApplications_HasNoDuplicateEntries()
     {
         var manager = new AppManager();
         var sw = Stopwatch.StartNew();
-        var apps = manager.LoadAllApplicationsAsync().GetAwaiter().GetResult();
+        var apps = await manager.LoadAllApplicationsAsync();
         sw.Stop();
-
         output.WriteLine($"elapsed={sw.Elapsed.TotalMilliseconds:F0}ms apps={apps.Count}");
-
-        // 只记录数据，不对绝对耗时设断言：机器与已装应用数量差异很大
-        Assert.NotNull(apps);
-    }
-
-    [Fact]
-    public void LoadAllApplications_HasNoDuplicateEntries()
-    {
-        var manager = new AppManager();
-        var apps = manager.LoadAllApplicationsAsync().GetAwaiter().GetResult();
 
         // 注册表与 UWP 两条来源可能命中同一应用，去重靠 _addedKeys 保证
         var duplicates = apps
@@ -104,8 +93,8 @@ public sealed class AppIndexLoadTests(ITestOutputHelper output)
             for (int i = 0; i < 10; i++) await tools.Search("# " + query);
             watch.Stop();
             double warmMs = watch.Elapsed.TotalMilliseconds / 10;
-            var listed = Assert.Single(McpWindowsTargets.List(McpExternalKind.Application, default)
-                .Where(item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase)));
+            var listed = Assert.Single(McpWindowsTargets.List(McpExternalKind.Application, default),
+                item => string.Equals(item.Name, query, StringComparison.OrdinalIgnoreCase));
             watch.Restart();
             var verified = McpWindowsTargets.Read(McpExternalKind.Application, listed.Key);
             watch.Stop();
