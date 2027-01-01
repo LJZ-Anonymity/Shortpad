@@ -218,22 +218,34 @@ internal static class Program
                 return new ModuleLoadResult(false, pathError, null, LocalErrorPathOutsideRoot);
             }
 
-            VerifiedPluginLoadContext? verifiedContext = verifiedHash is null ? null : new();
-            var image = verifiedContext is null ? null :
-                VerifiedPluginImage.Read(fullPath, verifiedHash!, verifiedContext.CanResolve);
-            if (image is not null && (image.PluginId is null || !string.Equals(image.PluginId, verifiedId, StringComparison.Ordinal)))
-                return new ModuleLoadResult(false, "插件元数据身份与授权不匹配。", null, LocalErrorLoadFailed);
-            var alc = (AssemblyLoadContext?)verifiedContext ?? CreateLoadContext(fullPath);
+            if (verifiedHash is not null)
+            {
+                var verifiedContext = new VerifiedPluginLoadContext();
+                try
+                {
+                    var verifiedModule = VerifiedPluginLoader.Load(fullPath, pluginRoot, verifiedHash, verifiedId!, verifiedContext);
+                    HostLog.Write($"已验证插件加载成功：{verifiedModule.Id}");
+                    return new ModuleLoadResult(true, null, verifiedModule);
+                }
+                catch (VerifiedPluginLoadException ex)
+                {
+                    verifiedContext.Unload();
+                    HostLog.Write($"[加载失败] {ex}");
+                    return new ModuleLoadResult(false, ex.Message, null, ex.Code);
+                }
+                catch
+                {
+                    verifiedContext.Unload();
+                    throw;
+                }
+            }
+
+            var alc = CreateLoadContext(fullPath);
 
             Assembly asm;
             try
             {
-                if (image is null) asm = alc.LoadFromAssemblyPath(fullPath);
-                else
-                {
-                    using var stream = image.OpenRead();
-                    asm = alc.LoadFromStream(stream);
-                }
+                asm = alc.LoadFromAssemblyPath(fullPath);
             }
             catch (ReflectionTypeLoadException rtle)
             {

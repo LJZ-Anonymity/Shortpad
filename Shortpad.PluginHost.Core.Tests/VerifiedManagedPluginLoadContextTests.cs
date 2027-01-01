@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.Loader;
 using Shortpad.Contracts.Plugins;
 using Xunit;
 
@@ -24,8 +23,7 @@ public class VerifiedManagedPluginLoadContextTests
             var identity = contract.GetName();
             Assert.True(context.CanResolve(identity));
             var resolved = context.Resolve(identity)!;
-            Assert.Same(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolved));
-            Assert.Equal(contract.Location, resolved.Location);
+            Assert.Same(contract, resolved);
             identity.Version = new Version(99, 0, 0, 0);
             Assert.False(context.CanResolve(identity));
             Assert.Throws<FileLoadException>(() => context.Resolve(identity));

@@ -34,6 +34,8 @@ public class VerifiedManagedPluginLoadContext : AssemblyLoadContext
     {
         if (!CanResolve(name)) throw new FileLoadException("插件依赖未受信任。", name.FullName);
         var entry = trusted[name.Name!];
+        var contract = typeof(IPluginModule).Assembly;
+        if (string.Equals(entry.Path, contract.Location, PathComparison)) return contract;
         var assembly = Default.LoadFromAssemblyPath(entry.Path);
         if (!string.Equals(assembly.Location, entry.Path, PathComparison))
             throw new FileLoadException("插件依赖解析路径不匹配。", name.FullName);

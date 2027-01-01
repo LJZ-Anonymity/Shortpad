@@ -193,3 +193,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - `PluginCommandDispatcher` 负责握手、元数据、设置、菜单、动作和停止命令。平台宿主负责调度线程、通信与加载，不允许并发调用生命周期。
 
 - `PluginCommandSession` 管理请求串行、动作取消、忙碌响应和输出队列。平台宿主提供已验证连接、调度及停止回调，断线时等待在途动作结束后清理。
+
+- `VerifiedPluginLoader` 校验路径边界、内容指纹、元数据身份、运行时身份和宿主版本。Windows 已验证加载使用此入口，普通插件加载保持原逻辑。
