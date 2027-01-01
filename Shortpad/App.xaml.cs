@@ -608,6 +608,9 @@ namespace Shortpad
         private static bool IsRadialSuppressible(MouseButton button) =>
             button is MouseButton.Right or MouseButton.X1 or MouseButton.X2;
 
+        private bool CanOwnMouseButton(MouseButton button) =>
+            !IsRadialSuppressible(button) || hook?.Capabilities.CanSuppressEvents == true;
+
         private bool OwnsPanelSideButton(MouseButton button)
         {
             if (AppStateManager.Pause || !CanProcessHook()) return false;
@@ -618,6 +621,7 @@ namespace Shortpad
 
         private void OrderedMousePressed(object? sender, MouseHookEventArgs e)
         {
+            if (!CanOwnMouseButton(e.Button)) return;
             var route = radial?.MouseButton(e, true) ?? RadialMouseRoute.Pass;
             if (route == RadialMouseRoute.Observed && IsRadialSuppressible(e.Button))
             {
@@ -638,6 +642,7 @@ namespace Shortpad
 
         private void OrderedMouseReleased(object? sender, MouseHookEventArgs e)
         {
+            if (!CanOwnMouseButton(e.Button)) return;
             if (!e.IsSimulated && radialOwnedButtons.Remove(e.Button))
             {
                 var ownedRoute = radial?.MouseButton(e, false) ?? RadialMouseRoute.Pass;

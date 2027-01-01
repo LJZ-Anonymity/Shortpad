@@ -1,5 +1,6 @@
 using SharpHook;
 using SharpHook.Data;
+using SharpHook.Providers;
 using Shortpad.Platform.Input;
 
 namespace Shortpad.Input.SharpHook;
@@ -41,7 +42,7 @@ public sealed class SharpHookInputSession : IGlobalInputSession
     {
         var input = new GlobalKeyEvent(SharpHookInputMap.Key(e.Data.KeyCode), SharpHookInputMap.Modifiers(e.RawEvent.Mask), e.IsEventSimulated);
         handler(this, input);
-        if (input.Suppress) e.SuppressEvent = true;
+        if (input.Suppress && Capabilities.CanSuppressEvents) e.SuppressEvent = true;
     }
 
     private void DispatchMouse(MouseHookEventArgs e, EventHandler<GlobalMouseEvent> handler)
@@ -49,10 +50,11 @@ public sealed class SharpHookInputSession : IGlobalInputSession
         var input = new GlobalMouseEvent(SharpHookInputMap.Button(e.Data.Button), e.Data.X, e.Data.Y,
             SharpHookInputMap.Modifiers(e.RawEvent.Mask), e.IsEventSimulated);
         handler(this, input);
-        if (input.Suppress) e.SuppressEvent = true;
+        if (input.Suppress && Capabilities.CanSuppressEvents) e.SuppressEvent = true;
     }
 
     public Task Completion { get; private set; } = Task.CompletedTask;
+    public InputCapabilities Capabilities { get; private set; }
 
     public async Task StartAsync()
     {
@@ -62,6 +64,7 @@ public sealed class SharpHookInputSession : IGlobalInputSession
         hook.HookEnabled += OnEnabled;
         try
         {
+            Capabilities = SharpHookCapabilities.FromFeatures(UioHookProvider.Instance.GetOptionalFeatureSupport());
             Completion = hook.RunAsync();
             await HookStartup.WaitAsync(enabled.Task, Completion, TimeSpan.FromSeconds(5));
         }

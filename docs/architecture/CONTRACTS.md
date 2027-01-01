@@ -212,3 +212,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 Unix 文本剪贴板实现 `ITextClipboard`。Linux 按桌面环境选择 `wl-copy`、`xclip` 或 `xsel`，macOS 使用 `pbcopy`。文本通过标准输入传递，工具缺失、失败或超时会报告错误。Windows 仍使用 WPF 剪贴板。
 
 文件导入的长度、UTF-8 路径和确认消息由 `FileImportProtocol` 共享。Unix 管道使用当前用户限定的端点，并在双向连接后核对内核提供的用户身份。Unix 端点按用户隔离，尚未区分同一用户的多个图形会话；WPF 仍使用 Windows 会话隔离实现。
+
+全局输入会话启动时读取 SharpHook 的实际能力，通过 `InputCapabilities` 暴露事件抑制及绝对坐标支持。宿主必须在依赖抑制的手势启用前检查能力。Linux 的 SharpHook 不支持抑制事件，不能把它当作 Windows 的鼠标按键拦截；macOS 还需要系统授予辅助功能权限。能力查询不会启动钩子。
