@@ -53,7 +53,7 @@ using System.Windows;
 using SharpHook.Data;
 using Shortpad.Input;
 using Shortpad.Mcp;
-using SharpHook;
+using Shortpad.Platform.Input;
 using System.IO;
 
 namespace Shortpad
@@ -78,7 +78,7 @@ namespace Shortpad
         private RadialInputHost? radial;
         internal void ReloadRadial() => radial?.Reload();
         private string _previewPausedPath; // 预览暂停图标路径
-        private SimpleGlobalHook? hook; // 全局钩子
+        private IGlobalInputSession? hook; // 全局钩子
         private OrderedInputQueue? inputQueue;
         // 暂停/恢复与初始启动互斥，防止重复安装或释放全局钩子时产生竞争。
         private bool hookTransition;
@@ -551,45 +551,22 @@ namespace Shortpad
             radial ??= new RadialInputHost(Dispatcher, () => !IsBannedFromShortpad() && !TestButtonHoverState.IsHovered);
             radial.Reload();
             inputQueue = new OrderedInputQueue(ex => AppLog.Error("处理输入事件失败", ex));
-            var current = new SimpleGlobalHook();
+            var current = GlobalInputSessions.Create(OrderedKeyPressed, OrderedKeyReleased,
+                OrderedMouseMoved, OrderedMousePressed, OrderedMouseReleased);
             hook = current;
-            // 轮盘同步处理抑制，旧处理器按到达顺序在后台执行。
-            hook.KeyPressed += OrderedKeyPressed;
-            hook.KeyReleased += OrderedKeyReleased;
-            hook.MouseMoved += OrderedMouseMoved;
-            hook.MouseDragged += OrderedMouseMoved;
-            hook.MousePressed += OrderedMousePressed;
-            hook.MouseReleased += OrderedMouseReleased;
-            var enabled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void OnEnabled(object? sender, HookEventArgs args) => enabled.TrySetResult();
-            current.HookEnabled += OnEnabled;
             try
             {
-                var lifetime = current.RunAsync();
-                var first = await Task.WhenAny(enabled.Task, lifetime, Task.Delay(TimeSpan.FromSeconds(5)));
-                if (first == lifetime)
-                {
-                    await lifetime;
-                    throw new InvalidOperationException("全局输入在启动完成前停止。");
-                }
-                if (first != enabled.Task) throw new TimeoutException("全局输入启动超时。");
-                await enabled.Task;
-                if (lifetime.IsCompleted)
-                {
-                    await lifetime;
-                    throw new InvalidOperationException("全局输入启动后立即停止。");
-                }
-                _ = ObserveHookAsync(current, lifetime);
+                await current.StartAsync();
+                _ = ObserveHookAsync(current, current.Completion);
             }
             catch
             {
                 if (ReferenceEquals(hook, current)) DisposeHook();
                 throw;
             }
-            finally { current.HookEnabled -= OnEnabled; }
         }
 
-        private async Task ObserveHookAsync(SimpleGlobalHook current, Task lifetime)
+        private async Task ObserveHookAsync(IGlobalInputSession current, Task lifetime)
         {
             Exception? failure = null;
             try { await lifetime; }
@@ -1491,12 +1468,6 @@ namespace Shortpad
             inputQueue = null;
             if (hook != null)
             {
-                hook.MouseMoved -= OrderedMouseMoved;
-                hook.MouseDragged -= OrderedMouseMoved;
-                hook.MousePressed -= OrderedMousePressed;
-                hook.MouseReleased -= OrderedMouseReleased;
-                hook.KeyReleased -= OrderedKeyReleased;
-                hook.KeyPressed -= OrderedKeyPressed;
                 hook.Dispose(); // 释放钩子
                 hook = null; // 清空钩子
                 lock (_downKeysGate) _downKeys.Clear();

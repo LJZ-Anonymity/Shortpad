@@ -139,6 +139,7 @@
 		<ProjectReference Include="..\Shortpad.MCP\Shortpad.MCP.csproj" />
 		<ProjectReference Include="..\Shortpad.Search\Shortpad.Search.csproj" />
 		<ProjectReference Include="..\Shortpad.Input\Shortpad.Input.csproj" />
+		<ProjectReference Include="..\Shortpad.Input.SharpHook\Shortpad.Input.SharpHook.csproj" />
 		<ProjectReference Include="..\Shortpad.Platform\Shortpad.Platform.csproj" />
 		<ProjectReference Include="..\Shortpad.Data\Shortpad.Data.csproj" />
 		<ProjectReference Include="..\Shortpad.Platform.Windows\Shortpad.Platform.Windows.csproj" />
