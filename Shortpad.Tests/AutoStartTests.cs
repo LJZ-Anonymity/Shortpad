@@ -1,4 +1,5 @@
 using Shortpad.Helpers.Platform;
+using Shortpad.Platform.Startup;
 using Shortpad.Services.Files;
 using Xunit;
 

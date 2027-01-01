@@ -1,4 +1,5 @@
-using Microsoft.Win32;
+using Shortpad.Platform.Startup;
+using Shortpad.Platform.Windows;
 using System.IO;
 using System.Text.RegularExpressions;
 
@@ -6,46 +7,9 @@ namespace Shortpad.Helpers.Platform;
 
 internal enum AutoStartKind { Missing, Current, Stale, Conflict, Unreadable }
 internal sealed record AutoStartStatus(AutoStartKind Kind, bool? WindowsDisabled, string? Message = null);
-internal interface IAutoStartStore
-{
-    (string? Command, bool? WindowsDisabled) Read();
-    void Write(string? command);
-}
-
 public static class AutoStartHelper
 {
-    private const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ApprovalPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    private const string ValueName = "Shortpad";
-
     internal static string GetExecutablePath() => Environment.ProcessPath ?? "";
-
-    private sealed class RegistryStore : IAutoStartStore
-    {
-        public (string?, bool?) Read()
-        {
-            using var run = Registry.CurrentUser.OpenSubKey(RunPath);
-            object? value = run?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            if (value != null && value is not string) throw new IOException("启动项格式无法识别。");
-            using var approval = Registry.CurrentUser.OpenSubKey(ApprovalPath);
-            object? state = approval?.GetValue(ValueName);
-            bool? disabled = state is byte[] { Length: > 0 } bytes ? bytes[0] switch
-            {
-                2 or 6 => false,
-                3 or 7 => true,
-                _ => null
-            } : null;
-            return ((string?)value, disabled);
-        }
-
-        public void Write(string? command)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunPath, writable: true)
-                ?? throw new IOException("无法打开当前用户启动项。");
-            if (command == null) key.DeleteValue(ValueName, false);
-            else key.SetValue(ValueName, command, RegistryValueKind.String);
-        }
-    }
 
     internal static string BuildStartupCommand(string executable)
     {
@@ -59,7 +23,7 @@ public static class AutoStartHelper
     {
         try
         {
-            var (command, disabled) = (store ?? new RegistryStore()).Read();
+            var (command, disabled) = (store ?? new WindowsAutoStartStore()).Read();
             if (command == null) return new(AutoStartKind.Missing, disabled);
             var match = Regex.Match(command.Trim(), """^(?:"([^"]+)"|(\S+))\s+-autorun$""",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -82,7 +46,7 @@ public static class AutoStartHelper
     internal static bool TrySet(bool enabled, string executable, out string? error, out Action? rollback,
         IAutoStartStore? store = null, Func<string, bool>? exists = null)
     {
-        store ??= new RegistryStore();
+        store ??= new WindowsAutoStartStore();
         error = null;
         rollback = null;
         try
