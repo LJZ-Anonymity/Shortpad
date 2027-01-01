@@ -187,7 +187,7 @@ internal static class McpWindowsTargets
         // 启动期间保持可执行文件句柄打开，且不共享写入/删除权限。
         using var pin = app.IsUwp ? null : new FileStream(app.Location, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (AppTarget(app)?.Identity != target.Identity || !Authorized(target, true)) return false;
-        var result = await new ProcessActionLauncher().LaunchAsync(new LaunchRequest
+        var result = await ActionLaunchers.Current.LaunchAsync(new LaunchRequest
         { Kind = app.IsUwp ? LaunchKind.OpenUwpApp : LaunchKind.OpenFile, Location = app.Location }, token);
         return result.Success;
     }

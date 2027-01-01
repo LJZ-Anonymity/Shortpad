@@ -577,7 +577,7 @@ namespace Shortpad.Windows.MainWindows
             if (btn.Tag is ApplicationSearchTarget app)
             {
                 if (_launchApplication != null) { await _launchApplication(app); return; }
-                var result = await new ProcessActionLauncher().LaunchAsync(new LaunchRequest
+                var result = await ActionLaunchers.Current.LaunchAsync(new LaunchRequest
                 {
                     Kind = app.IsUwp ? LaunchKind.OpenUwpApp : LaunchKind.OpenFile,
                     Location = app.Location

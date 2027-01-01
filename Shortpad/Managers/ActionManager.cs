@@ -28,7 +28,7 @@ namespace Shortpad.Managers
         // 将 ModuleLoader 设为全局共享单例，确保 _hosts 字典不会丢失，防止重复启动宿主进程
         public static ModuleLoader SharedModuleLoader { get; } = new ModuleLoader();
 
-        public ActionManager() : this(new ProcessActionLauncher(), SharedModuleLoader)
+        public ActionManager() : this(ActionLaunchers.Current, SharedModuleLoader)
         {
         }
 

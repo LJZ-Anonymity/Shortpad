@@ -1,12 +1,11 @@
 using System.Runtime.InteropServices;
 using Shortpad.Contracts.Launching;
-using Shortpad.Helpers.Platform;
 using File = System.IO.File;
 using System.Diagnostics;
 using Microsoft.Win32;
 using System.IO;
 
-namespace Shortpad.Managers.Platform
+namespace Shortpad.Platform.Windows.Launching
 {
     /// <summary>
     /// 执行“启动程序/打开文件/打开网址”动作的统一入口。
@@ -14,10 +13,33 @@ namespace Shortpad.Managers.Platform
     /// </summary>
     public sealed class ProcessActionLauncher : IActionLauncher
     {
+        private readonly string _tempDataFolder;
+
+        public ProcessActionLauncher(string tempDataFolder)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(tempDataFolder);
+            _tempDataFolder = tempDataFolder;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern nint FindWindow(string? className, string windowName);
+        [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+        [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int command);
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+
+        private static bool TryActivateExistingWindow(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return false;
+            nint window = FindWindow(null, title);
+            if (window == 0) return false;
+            if (IsIconic(window)) ShowWindowAsync(window, 9);
+            return SetForegroundWindow(window);
+        }
+
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr ShellExecute(
             IntPtr hwnd, string lpOperation, string lpFile,
-            string lpParameters, string lpDirectory, int nShowCmd);
+            string? lpParameters, string? lpDirectory, int nShowCmd);
 
         /// <summary>在工作线程中按启动类型分派，异常统一转换为失败结果。</summary>
         public Task<LaunchResult> LaunchAsync(LaunchRequest request, CancellationToken ct = default)
@@ -44,7 +66,7 @@ namespace Shortpad.Managers.Platform
 
         private LaunchResult OpenFile(LaunchRequest req)
         {
-            AppPathHelper.EnsureDirectoryExists(AppPathHelper.TempDataFolder);
+            Directory.CreateDirectory(_tempDataFolder);
             string actualFileName = req.Location;
             if (!req.LiteralLocation) ParseCommandLine(req.Location, out actualFileName, out _);
 
@@ -52,7 +74,7 @@ namespace Shortpad.Managers.Platform
             if (req.TryActivateExistingWindow)
             {
                 string windowTitle = Path.GetFileNameWithoutExtension(actualFileName);
-                if (WindowHelper.TryToOpenExitingWindow(windowTitle)) return LaunchResult.Ok();
+                if (TryActivateExistingWindow(windowTitle)) return LaunchResult.Ok();
             }
 
             string ext = Path.GetExtension(actualFileName);
@@ -61,8 +83,8 @@ namespace Shortpad.Managers.Platform
                 return ProcessShortcutFile(req);
             }
 
-            string dir = Path.GetDirectoryName(actualFileName);
-            RunShellCommand(req.Location, req, dir ?? AppPathHelper.TempDataFolder);
+            string? dir = Path.GetDirectoryName(actualFileName);
+            RunShellCommand(req.Location, req, dir ?? _tempDataFolder);
             return LaunchResult.Ok();
         }
 
@@ -95,7 +117,7 @@ namespace Shortpad.Managers.Platform
 
         private LaunchResult OpenUri(LaunchRequest req)
         {
-            string command = req.Location?.Trim().Trim('"');
+            string? command = req.Location?.Trim().Trim('"');
             if (!string.IsNullOrWhiteSpace(command))
             {
                 RunShellCommand(command, req);
