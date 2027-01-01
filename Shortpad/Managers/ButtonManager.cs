@@ -851,7 +851,7 @@ namespace Shortpad.Managers
         /// 处理地址文本内容（去掉首尾引号与空格）
         /// </summary>
         public static string ProcessLocation(string location)
-            => Shortpad.Services.Actions.ActionLocationText.Unwrap(location);
+            => Shortpad.Actions.ActionLocationText.Unwrap(location);
 
         /// <summary>
         /// 通过拖拽删除动作

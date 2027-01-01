@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using Shortpad.Contracts.Models;
 using Shortpad.Database.Core;
 using Shortpad.UI.Media;
-using Shortpad.Services.Actions;
+using Shortpad.Actions;
 using Shortpad.Views.Actions.Editors;
 using Shortpad.Windows.AddWindows;
 using Xunit;

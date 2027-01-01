@@ -4,6 +4,7 @@ using Shortpad.Windows.ToolWindows;
 using Shortpad.Managers.Platform;
 using Shortpad.Contracts.Models;
 using Shortpad.Services.Actions;
+using Shortpad.Actions;
 using Shortpad.Contracts.Plugins;
 using Shortpad.Platform.Interaction;
 using System.Threading.Tasks;

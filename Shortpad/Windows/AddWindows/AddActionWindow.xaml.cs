@@ -256,7 +256,7 @@ namespace Shortpad.Windows.AddWindows
             if (ActionInfoGrid.Children.Count == 0) return;
             if (ActionInfoGrid.Children[0] is not IActionEditor editor) return;
             if (editor is Shortpad.Views.Actions.Editors.LoadPluginEditor pluginEditor && !pluginEditor.IsArgumentValid()) return;
-            if (!Shortpad.Services.Actions.ActionEditorValidation.IsReady(editor.GetActionType(), editor.GetLocation()))
+            if (!Shortpad.Actions.ActionEditorValidation.IsReady(editor.GetActionType(), editor.GetLocation()))
                 return;
 
             if (inlineMode)
@@ -313,7 +313,7 @@ namespace Shortpad.Windows.AddWindows
         private void SaveAction(object sender, RoutedEventArgs e) => Save();
 
         internal void UpdateSaveAvailability(ActionType type, string? location) =>
-            SaveButton.IsEnabled = Shortpad.Services.Actions.ActionEditorValidation.IsReady(type, location);
+            SaveButton.IsEnabled = Shortpad.Actions.ActionEditorValidation.IsReady(type, location);
 
         internal void FitPreviewTitle() => buttonManager.AutoEllipsisTextBlock(ButtonTitle, 70);
 

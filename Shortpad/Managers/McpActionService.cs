@@ -3,6 +3,7 @@ using Shortpad.Contracts.Mcp;
 using Shortpad.Database.Core;
 using Shortpad.Services.Mcp;
 using Shortpad.Services.Actions;
+using Shortpad.Actions;
 using Shortpad.Search;
 using Shortpad.Mcp;
 using Shortpad.Plugins;

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using Shortpad.Services.Actions;
+using Shortpad.Actions;
 
 namespace Shortpad.Windows.ToolWindows;
 

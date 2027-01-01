@@ -176,7 +176,7 @@ namespace Shortpad.Views.Actions.Editors
         /// </summary>
         private void SetOtherOptions(ButtonData buttonData)
         {
-            BrowserComboBox.SelectedIndex = Shortpad.Services.Actions.ActionEditorValidation.ReadSelectionIndex(buttonData.Data1, BrowserComboBox.Items.Count); // 设置浏览器下拉框
+            BrowserComboBox.SelectedIndex = Shortpad.Actions.ActionEditorValidation.ReadSelectionIndex(buttonData.Data1, BrowserComboBox.Items.Count); // 设置浏览器下拉框
             _addWindow.DescriptionTextBox.Text = buttonData.Description; // 设置描述
             _addWindow.UpdateTooltip(); // 更新提示
         }
