@@ -4,11 +4,11 @@ namespace Shortpad.Platform.Unix;
 
 public sealed class MacWindowSearch : IOpenWindowSearch
 {
-    private readonly Func<IReadOnlyList<MacWindowInfo>> snapshot;
+    private readonly Func<CancellationToken, IReadOnlyList<MacWindowInfo>> snapshot;
     private readonly Func<uint, (string Name, long Start)?> identify;
     private readonly Func<uint, string, bool> activate;
 
-    internal MacWindowSearch(Func<IReadOnlyList<MacWindowInfo>> snapshot,
+    internal MacWindowSearch(Func<CancellationToken, IReadOnlyList<MacWindowInfo>> snapshot,
         Func<uint, (string Name, long Start)?> identify, Func<uint, string, bool> activate)
     {
         this.snapshot = snapshot;
@@ -25,7 +25,7 @@ public sealed class MacWindowSearch : IOpenWindowSearch
         var result = new List<OpenWindowTarget>();
         var seen = new HashSet<uint>();
         var processes = new Dictionary<uint, (string Name, long Start)?>();
-        foreach (var window in snapshot())
+        foreach (var window in snapshot(token))
         {
             if (token.IsCancellationRequested) return [];
             if (window.Id == 0 || window.ProcessId == 0 || window.ProcessId == Environment.ProcessId ||

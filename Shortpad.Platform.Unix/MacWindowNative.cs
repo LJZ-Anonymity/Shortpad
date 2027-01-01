@@ -64,7 +64,7 @@ internal static class MacWindowNative
         return matches.Length == 1 ? matches[0].Title : null;
     }
 
-    private static IReadOnlyList<(WindowRect Bounds, string Title)> ReadAccessibilityWindows(uint pid)
+    private static IReadOnlyList<(WindowRect Bounds, string Title)> ReadAccessibilityWindows(uint pid, CancellationToken token)
     {
         nint app = AXUIElementCreateApplication((int)pid);
         nint windowsKey = Key("AXWindows"), titleKey = Key("AXTitle"), positionKey = Key("AXPosition"),
@@ -77,6 +77,7 @@ internal static class MacWindowNative
             var result = new List<(WindowRect, string)>();
             for (nint i = 0; i < CFArrayGetCount(windows); i++)
             {
+                if (token.IsCancellationRequested) return [];
                 nint window = CFArrayGetValueAtIndex(windows, i), title = 0, position = 0, size = 0;
                 try
                 {
@@ -111,9 +112,11 @@ internal static class MacWindowNative
         {
             if (system == 0 || appKey == 0 || windowKey == 0 || titleKey == 0 ||
                 AXUIElementCopyAttributeValue(system, appKey, out app) != 0 || app == 0 ||
-                AXUIElementGetPid(app, out int pid) != 0 || pid <= 0 ||
-                AXUIElementCopyAttributeValue(app, windowKey, out window) != 0 || window == 0 ||
-                AXUIElementCopyAttributeValue(window, titleKey, out title) != 0 ||
+                AXUIElementGetPid(app, out int pid) != 0 || pid <= 0) return null;
+            AXUIElementSetMessagingTimeout(app, 0.5f);
+            if (AXUIElementCopyAttributeValue(app, windowKey, out window) != 0 || window == 0) return null;
+            AXUIElementSetMessagingTimeout(window, 0.5f);
+            if (AXUIElementCopyAttributeValue(window, titleKey, out title) != 0 ||
                 String(title) is not { Length: > 0 } name) return null;
             return ((uint)pid, name);
         }
@@ -124,9 +127,9 @@ internal static class MacWindowNative
         }
     }
 
-    internal static IReadOnlyList<MacWindowInfo> ReadWindows()
+    internal static IReadOnlyList<MacWindowInfo> ReadWindows(CancellationToken token)
     {
-        if (!IsTrusted()) return [];
+        if (token.IsCancellationRequested || !IsTrusted()) return [];
         nint array = CGWindowListCopyWindowInfo(1 | 16, 0);
         if (array == 0) return [];
         try
@@ -138,6 +141,7 @@ internal static class MacWindowNative
             var accessibility = new Dictionary<uint, IReadOnlyList<(WindowRect Bounds, string Title)>>();
             for (nint i = 0; i < CFArrayGetCount(array); i++)
             {
+                if (token.IsCancellationRequested) return [];
                 nint row = CFArrayGetValueAtIndex(array, i);
                 long id = Number(CFDictionaryGetValue(row, idKey)), pid = Number(CFDictionaryGetValue(row, pidKey));
                 if (id is <= 0 or > uint.MaxValue || pid is <= 0 or > int.MaxValue ||
@@ -148,7 +152,7 @@ internal static class MacWindowNative
                     nint bounds = CFDictionaryGetValue(row, boundsKey);
                     if (bounds == 0 || !CGRectMakeWithDictionaryRepresentation(bounds, out var rect)) continue;
                     if (!accessibility.TryGetValue((uint)pid, out var windows))
-                        accessibility[(uint)pid] = windows = ReadAccessibilityWindows((uint)pid);
+                        accessibility[(uint)pid] = windows = ReadAccessibilityWindows((uint)pid, token);
                     title = MatchTitle(rect, windows);
                 }
                 if (!string.IsNullOrWhiteSpace(title)) result.Add(new((uint)id, (uint)pid, title));
@@ -167,10 +171,12 @@ internal static class MacWindowNative
         try
         {
             if (app == 0 || windowsKey == 0 || titleKey == 0 || raise == 0 || front == 0 ||
+                AXUIElementSetMessagingTimeout(app, 0.5f) != 0 ||
                 AXUIElementCopyAttributeValue(app, windowsKey, out windows) != 0 || windows == 0) return false;
             for (nint i = 0; i < CFArrayGetCount(windows); i++)
             {
                 nint window = CFArrayGetValueAtIndex(windows, i);
+                AXUIElementSetMessagingTimeout(window, 0.5f);
                 if (AXUIElementCopyAttributeValue(window, titleKey, out nint value) != 0) continue;
                 try
                 {
@@ -180,8 +186,11 @@ internal static class MacWindowNative
                 }
                 finally { if (value != 0) CFRelease(value); }
             }
-            if (match == 0 || AXUIElementPerformAction(match, raise) != 0) return false;
-            return AXUIElementSetAttributeValue(app, front, Export(CF, "kCFBooleanTrue")) == 0;
+            if (match == 0) return false;
+            AXUIElementSetMessagingTimeout(match, 0.5f);
+            if (AXUIElementPerformAction(match, raise) != 0 ||
+                AXUIElementSetAttributeValue(app, front, Export(CF, "kCFBooleanTrue")) != 0) return false;
+            return ReadFocusedWindow() == (pid, title);
         }
         finally
         {

@@ -25,7 +25,7 @@ public sealed class MacWindowSearchTests
     {
         MacWindowInfo[] rows = [new(1, 123, "标题"), new(1, 123, "重复"),
             new(2, 456, "未知"), new(3, 123, ""), new(0, 123, "无编号")];
-        var search = new MacWindowSearch(() => rows, pid => pid == 123 ? ("app", 10) : null, (_, _) => true);
+        var search = new MacWindowSearch(_ => rows, pid => pid == 123 ? ("app", 10) : null, (_, _) => true);
         var target = Assert.Single(search.Snapshot(default));
         Assert.Equal((nint)1, target.Handle);
         Assert.Equal(10, target.ProcessStartUtcTicks);
@@ -39,7 +39,7 @@ public sealed class MacWindowSearchTests
         MacWindowInfo[] rows = [new(42, 123, "窗口")];
         long start = 10;
         var activated = new List<(uint, string)>();
-        var search = new MacWindowSearch(() => rows, _ => ("app", start),
+        var search = new MacWindowSearch(_ => rows, _ => ("app", start),
             (pid, title) => { activated.Add((pid, title)); return true; });
         var target = Assert.Single(search.Snapshot(default));
         Assert.True(search.Activate(target));
@@ -59,5 +59,18 @@ public sealed class MacWindowSearchTests
     public void NativeFactoryDoesNotLoadMacFrameworksOnOtherSystems()
     {
         if (!OperatingSystem.IsMacOS()) Assert.Null(MacWindowSearch.TryCreate());
+    }
+
+    [Fact]
+    public void CancellationReachesNativeSnapshotAndDiscardsPartialResults()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var search = new MacWindowSearch(token =>
+        {
+            Assert.Equal(cancellation.Token, token);
+            cancellation.Cancel();
+            return [new(1, 123, "窗口")];
+        }, _ => ("app", 10), (_, _) => true);
+        Assert.Empty(search.Snapshot(cancellation.Token));
     }
 }
