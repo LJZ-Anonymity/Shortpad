@@ -153,11 +153,12 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - 插件宿主通过 Windows 命名管道通信；`Shortpad.Mcp` 的 HTTP/MCP 层本身可移植，但动作执行由主程序提供，仍依赖上述 Windows 能力。
 - 数据层（SQLite 表结构、WAL 快照与迁移台账）以及协议 JSON/契约类型是跨平台可复用的部分；跨平台实现需要替换全局输入、窗口识别、托盘、UWP 启动与命名管道的平台适配层，不能假设这些接口在 macOS/Linux 上同名可用。
 
-## 可移植组件（2026-12-25）
+## 可移植组件
 
 - Shortpad.Search 提供搜索匹配和限量排序。Windows 动作与应用提供者留在主程序。
 - Shortpad.Input 包含纯输入判定、轮盘状态机与路由。现有 SharpHook 继续运行。
 - Shortpad.Platform 包含启动契约和只读窗口上下文快照。Shortpad.Contracts 为原启动类型提供类型转发。Windows 进程启动与 WPF 仍由主程序实现。
+- Shortpad.Contracts 和 Shortpad.MCP 使用 `net10.0`，契约与 HTTP 服务不再要求 WPF。插件本机调用白名单仍针对 Windows；目标框架可移植不代表插件已支持其他系统。
 
 ## 插件命名迁移
 
