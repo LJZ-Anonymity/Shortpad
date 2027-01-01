@@ -1,0 +1,29 @@
+name: Portable tests
+
+on:
+  pull_request:
+  push:
+    branches: [main, Quicker]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test actions
+        run: dotnet test Shortpad.Actions.Tests/Shortpad.Actions.Tests.csproj -m:1 --configuration Release
+      - name: Test search
+        run: dotnet test Shortpad.Search.Tests/Shortpad.Search.Tests.csproj -m:1 --configuration Release
+      - name: Test data
+        run: dotnet test Shortpad.Data.Tests/Shortpad.Data.Tests.csproj -m:1 --configuration Release

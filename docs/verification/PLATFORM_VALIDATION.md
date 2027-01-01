@@ -8,3 +8,9 @@
 - 本机 VSTest 启动时访问父进程被拒绝，改用官方 xUnit 2.9.3 控制台运行同一测试程序集。图标测试需将控制台运行器放到隔离程序输出目录，确保 `AppContext.BaseDirectory` 指向被测产物。没有修改项目测试依赖。
 
 上述测试覆盖模拟边界及 Windows 上的图标提取。尚未验证真实全局钩子、输入注入、跨屏焦点、用户注册表变更或实际外部动作。Linux 和 macOS 的构建与运行也尚未验收。
+
+## 可移植测试入口
+
+- 纯搜索测试位于 `Shortpad.Search.Tests`，Windows 搜索提供者集成测试仍留在 `Shortpad.Tests`。
+- `portable-tests.yml` 在 Windows、Linux 和 macOS 分别串行运行动作、搜索及数据测试。工作流提交后需查看各平台的实际结果。
+- 本机搜索测试 24 项、Windows 搜索提供者测试 2 项通过；Windows 测试项目隔离 Debug 构建成功。标准 VSTest 在本机仍被拒绝访问父进程，定向验证使用 xUnit 控制台。
