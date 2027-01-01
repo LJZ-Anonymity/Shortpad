@@ -45,13 +45,16 @@ namespace Shortpad.Contracts.Constants
             if (string.IsNullOrWhiteSpace(pluginDataRoot))
                 throw new ArgumentException("插件数据根目录不能为空", nameof(pluginDataRoot));
 
-            string validId = ValidatePluginId(pluginId);
-            string rootFull = Path.GetFullPath(pluginDataRoot)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string targetFull = Path.GetFullPath(Path.Combine(rootFull, validId));
+            if (!Path.IsPathFullyQualified(pluginDataRoot))
+                throw new ArgumentException("插件数据根目录必须为绝对路径", nameof(pluginDataRoot));
 
-            if (!targetFull.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(targetFull, rootFull, StringComparison.OrdinalIgnoreCase))
+            string validId = ValidatePluginId(pluginId);
+            string rootFull = Path.GetFullPath(pluginDataRoot);
+            string targetFull = Path.GetFullPath(Path.Combine(rootFull, validId));
+            string relative = Path.GetRelativePath(rootFull, targetFull);
+
+            if (relative == "." || Path.IsPathRooted(relative) || relative == ".." ||
+                relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException($"插件数据目录越界: {targetFull}");
             }
