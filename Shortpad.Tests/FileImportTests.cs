@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using Shortpad.Platform.Windows;
+using System.IO;
 using Shortpad.Platform.Files;
 using Shortpad.Services.Files;
 using Shortpad.Database.Core;

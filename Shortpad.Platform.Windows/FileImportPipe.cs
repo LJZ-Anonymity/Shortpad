@@ -10,9 +10,9 @@ using System.Buffers.Binary;
 using Microsoft.Win32.SafeHandles;
 using Shortpad.Platform.Files;
 
-namespace Shortpad.Services.Files;
+namespace Shortpad.Platform.Windows;
 
-internal sealed class FileImportPipe : IDisposable
+public sealed class FileImportPipe : IFileImportListener
 {
     private const int MaxBytes = FileImportPath.MaxCharacters * 4;
     private static readonly UTF8Encoding Encoding = new(false, true);
@@ -64,7 +64,7 @@ internal sealed class FileImportPipe : IDisposable
         using var identity = WindowsIdentity.GetCurrent();
         using var process = Process.GetCurrentProcess();
         string key = identity.User?.Value ?? throw new InvalidOperationException("无法识别用户。");
-        string hash = Convert.ToHexString(SHA256.HashData(Encoding.GetBytes(key + "|" + typeof(FileImportPipe).Assembly.GetName().Version)))[..24];
+        string hash = Convert.ToHexString(SHA256.HashData(Encoding.GetBytes(key + "|" + (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version ?? throw new InvalidOperationException()))))[..24];
         return $"Shortpad.FileImport.{process.SessionId}.{hash}";
     }
 
@@ -78,7 +78,7 @@ internal sealed class FileImportPipe : IDisposable
             ProcessIdToSessionId((uint)Environment.ProcessId, out uint ourSession) && peerSession == ourSession;
     }
 
-    internal FileImportPipe(Func<string, bool> accept, string? testPipeName = null, Action<string>? diagnostic = null)
+    public FileImportPipe(Func<string, bool> accept, string? testPipeName = null, Action<string>? diagnostic = null)
     {
         this.diagnostic = diagnostic;
         this.accept = accept;
@@ -128,7 +128,7 @@ internal sealed class FileImportPipe : IDisposable
         }
     }
 
-    internal static async Task<bool> ForwardAsync(string path, CancellationToken cancellationToken = default, string? testPipeName = null, Action<string>? diagnostic = null)
+    public static async Task<bool> ForwardAsync(string path, CancellationToken cancellationToken = default, string? testPipeName = null, Action<string>? diagnostic = null)
     {
         if (!FileImportPath.TryNormalize(path, out string normalized)) return false;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

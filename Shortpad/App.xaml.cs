@@ -110,7 +110,7 @@ namespace Shortpad
 
         #endregion
 
-        private FileImportPipe? _fileImportPipe;
+        private IFileImportListener? _fileImportPipe;
         private int _fileImportOpen;
 
         private bool QueueFileImport(string path)
@@ -186,7 +186,7 @@ namespace Shortpad
                 _ = InitializeMCPAsync(); // 初始化 MCP 服务
                 this.MainWindow = null; // 设置主窗口为null，避免应用程序在没有窗口时退出
 
-                _fileImportPipe = new FileImportPipe(QueueFileImport);
+                _fileImportPipe = FileImportChannels.CreateListener(QueueFileImport);
                 _fileImportPipe.Start();
                 if (importPath != null) QueueFileImport(importPath);
                 _ = UpdateService.Current.CheckAsync(automaticCheck: true);
@@ -306,7 +306,7 @@ namespace Shortpad
 
             if (importPath != null)
             {
-                bool forwarded = Task.Run(() => FileImportPipe.ForwardAsync(importPath)).GetAwaiter().GetResult();
+                bool forwarded = Task.Run(() => FileImportChannels.ForwardAsync(importPath)).GetAwaiter().GetResult();
                 if (!forwarded)
                     MessageBox.Show("无法转发文件。请确认 Shortpad 已更新并运行、文件存在，且没有其他导入窗口。", "Shortpad");
                 Environment.Exit(forwarded ? 0 : 1);
