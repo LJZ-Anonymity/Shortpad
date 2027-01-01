@@ -214,3 +214,5 @@ Unix 文本剪贴板实现 `ITextClipboard`。Linux 按桌面环境选择 `wl-co
 文件导入的长度、UTF-8 路径和确认消息由 `FileImportProtocol` 共享。Unix 管道使用当前用户限定的端点，并在双向连接后核对内核提供的用户身份。Unix 端点按用户隔离，尚未区分同一用户的多个图形会话；WPF 仍使用 Windows 会话隔离实现。
 
 全局输入会话启动时读取 SharpHook 的实际能力，通过 `InputCapabilities` 暴露事件抑制及绝对坐标支持。宿主必须在依赖抑制的手势启用前检查能力。Linux 的 SharpHook 不支持抑制事件，不能把它当作 Windows 的鼠标按键拦截；macOS 还需要系统授予辅助功能权限。能力查询不会启动钩子。
+
+组合动作的子步骤由 `ActionStepDispatcher` 分发。启动目标复用共享启动器，命令、文本、插件和页面由宿主注入适配。组合递归与 MCP 权限复查仍由对应的序列执行器负责。

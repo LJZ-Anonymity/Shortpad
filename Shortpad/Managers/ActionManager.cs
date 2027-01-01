@@ -254,33 +254,23 @@ namespace Shortpad.Managers
         private async Task<bool> ExecuteSequenceChildCoreAsync(SequenceAction child, CancellationToken token,
             WindowIdentity? originalWindow, TextInputTarget? pasteTarget, bool literalFileTargets)
         {
-            token.ThrowIfCancellationRequested();
-            var data = child.Data;
-            switch (data.ActionType)
-            {
-                case ActionType.OpenFile:
-                case ActionType.OpenWebsite:
-                case ActionType.OpenUwpApp:
-                case ActionType.OpenUri:
-                    return (await new LaunchActionRunner(_launcher).RunAsync(data, literalFileTargets,
-                        continueOnFailure: false, token)).Success;
-                case ActionType.ExecuteCommand:
-                    await CommandActionRunner.RunAsync(data, token);
-                    return true;
-                case ActionType.TextSnippet:
-                    return await TextSnippetAction.RunAsync(data, originalWindow, pasteTarget);
-                case ActionType.LoadPlugin:
-                    return File.Exists(data.Location) && await LoadPluginAsync(data, token, originalWindow, captureTarget: false);
-                case ActionType.OpenActionPage:
-                    if (Application.Current?.Dispatcher is not { } dispatcher) return false;
-                    return await dispatcher.InvokeAsync(() =>
+            var dispatcher = new ActionStepDispatcher(_launcher,
+                async (data, ct) => { await CommandActionRunner.RunAsync(data, ct); return true; },
+                (data, _) => TextSnippetAction.RunAsync(data, originalWindow, pasteTarget),
+                (data, ct) => File.Exists(data.Location)
+                    ? LoadPluginAsync(data, ct, originalWindow, captureTarget: false) : Task.FromResult(false),
+                async (data, ct) =>
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (Application.Current?.Dispatcher is not { } ui) return false;
+                    return await ui.InvokeAsync(() =>
                     {
                         if (AppStateManager.MainWindowInstance == null || !int.TryParse(data.Data2, out _)) return false;
                         OpenActionPage(data);
                         return true;
                     }).Task;
-                default: return false;
-            }
+                });
+            return await dispatcher.DispatchAsync(child.Data, literalFileTargets, token);
         }
 
         private async Task RunLaunchActionAsync(ButtonData data, bool literalFileTargets)
