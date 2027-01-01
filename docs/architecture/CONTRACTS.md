@@ -207,3 +207,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 `PluginHostPipeConnector` 统一客户端连接超时、退出检测和失败释放。调用方必须提供对端身份校验；Windows 实际加载路径继续校验管道服务端 PID。Unix 适配通过内核提供的 PID 和用户 ID 复核对端。桌面程序尚未选择便携宿主，Unix 实机验证由平台测试完成。
 
 `PluginHostLaunch` 统一保留参数边界的启动信息，并拒绝不完整的指纹授权参数。便携管道名由系统随机数生成，供 Unix 使用。
+
+Unix 文本剪贴板实现 `ITextClipboard`。Linux 按桌面环境选择 `wl-copy`、`xclip` 或 `xsel`，macOS 使用 `pbcopy`。文本通过标准输入传递，工具缺失、失败或超时会报告错误。Windows 仍使用 WPF 剪贴板。
