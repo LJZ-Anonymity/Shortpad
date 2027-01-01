@@ -773,21 +773,8 @@ namespace Shortpad.Plugins
             string pluginRoot,
             string pluginDataRoot, string? hash = null, string? id = null)
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = hostPath,
-                ArgumentList = { modulePath, pipeName, pluginRoot, pluginDataRoot },
-                UseShellExecute = false,
-                CreateNoWindow = false,
-                WorkingDirectory = Path.GetDirectoryName(hostPath) ?? AppContext.BaseDirectory
-            };
-
-            if (hash is not null && id is not null)
-            {
-                psi.ArgumentList.Add("--verified-sha256");
-                psi.ArgumentList.Add(hash);
-                psi.ArgumentList.Add(id);
-            }
+            var psi = Shortpad.Platform.Plugins.PluginHostLaunch.CreateStartInfo(
+                hostPath, modulePath, pipeName, pluginRoot, pluginDataRoot, hash, id);
 
             var process = Process.Start(psi)
                           ?? throw new InvalidOperationException("无法启动插件宿主进程");

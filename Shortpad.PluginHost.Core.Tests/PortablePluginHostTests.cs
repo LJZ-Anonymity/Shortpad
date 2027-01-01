@@ -35,8 +35,7 @@ public sealed class PortablePluginHostTests
     {
         string module = typeof(InertPlugin).Assembly.Location;
         string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(module)));
-        string pipe = "sp-" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(16))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        string pipe = Shortpad.Platform.Plugins.PluginHostLaunch.CreatePortablePipeName();
         string data = Path.Combine(Path.GetTempPath(), "sp-data-" + Guid.NewGuid().ToString("N"));
         using var process = StartHost(module, pipe, data, hash);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
