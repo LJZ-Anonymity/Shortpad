@@ -1,3 +1,4 @@
+using Shortpad.PluginHost.Core;
 using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
 using Shortpad.Contracts.Plugins;
@@ -392,10 +393,10 @@ internal static class Program
             }
         }
 
-        ActionControl? activeAction = null;
+        PluginActionControl? activeAction = null;
         Task? activeActionTask = null;
 
-        async Task<HostResult> DispatchAsync(HostEnvelope request, ActionControl? control = null)
+        async Task<HostResult> DispatchAsync(HostEnvelope request, PluginActionControl? control = null)
         {
             try
             {
@@ -411,7 +412,7 @@ internal static class Program
             }
         }
 
-        async Task DispatchActionAsync(HostEnvelope request, ActionControl control)
+        async Task DispatchActionAsync(HostEnvelope request, PluginActionControl control)
         {
             HostResult result;
             try { result = await DispatchAsync(request, control).ConfigureAwait(false); }
@@ -419,7 +420,7 @@ internal static class Program
             outbox.Writer.TryWrite(MakeResponse(request.RequestId, result));
         }
 
-        async Task SendCancelResponseAsync(HostEnvelope request, ActionControl control)
+        async Task SendCancelResponseAsync(HostEnvelope request, PluginActionControl control)
         {
             bool accepted = await control.RequestCancelAsync().ConfigureAwait(false);
             outbox.Writer.TryWrite(MakeResponse(request.RequestId, accepted
@@ -507,7 +508,7 @@ internal static class Program
                 }
                 if (envelope.Type == "plugin-action")
                 {
-                    activeAction = new ActionControl(envelope.RequestId);
+                    activeAction = new PluginActionControl(envelope.RequestId, HostLog.Write);
                     activeActionTask = DispatchActionAsync(envelope, activeAction);
                     continue;
                 }
@@ -545,50 +546,8 @@ internal static class Program
 
     // ── 命令执行 ──────────────────────────────────────────────────
 
-    private sealed class ActionControl(string requestId)
-    {
-        private readonly object gate = new();
-        private readonly CancellationTokenSource cancellation = new();
-        private readonly TaskCompletionSource<bool> capability = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private bool completing, completed, requested;
-        private Task? cancelCallbacks;
-        internal string RequestId { get; } = requestId;
-        internal bool IsCompleted { get { lock (gate) return completed; } }
-        internal CancellationToken Token => cancellation.Token;
-        internal void SetCancelable(bool supported) => capability.TrySetResult(supported);
-        internal async Task CompleteAsync()
-        {
-            Task? callbacks;
-            lock (gate)
-            {
-                completing = true;
-                capability.TrySetResult(false);
-                callbacks = cancelCallbacks;
-            }
-            try
-            {
-                if (callbacks is not null) await callbacks.ConfigureAwait(false);
-            }
-            catch (Exception ex) { HostLog.Write($"取消回调失败：{ex.GetType().Name}"); }
-            finally { cancellation.Dispose(); lock (gate) completed = true; }
-        }
-        internal async Task<bool> RequestCancelAsync()
-        {
-            if (!await capability.Task.ConfigureAwait(false)) return false;
-            lock (gate)
-            {
-                if (completing || completed || requested) return false;
-                requested = true;
-                // CancelAsync sets the token but runs arbitrary plugin callbacks asynchronously.
-                // An ACK is acknowledgement of the request, never confirmation of final outcome.
-                cancelCallbacks = cancellation.CancelAsync();
-                return true;
-            }
-        }
-    }
-
     private static async Task<HostResult> ExecuteCommandAsync(
-        IPluginModule ext, IPluginHostContext context, PluginLifecycle lifecycle, HostEnvelope envelope, ActionControl? control = null)
+        IPluginModule ext, IPluginHostContext context, PluginLifecycle lifecycle, HostEnvelope envelope, PluginActionControl? control = null)
     {
         try
         {
@@ -660,41 +619,7 @@ internal static class Program
         }
     }
 
-    // All lifecycle calls run on the host dispatcher. Initialization must never
-    // invoke the default action, which can have visible or destructive effects.
-    private sealed class PluginLifecycle(IPluginModule module, IPluginHostContext context)
-    {
-        private bool initialized;
-        private bool needsCleanup;
-
-        public async Task EnsureInitializedAsync()
-        {
-            if (initialized) return;
-            if (module is IPluginInitialization initialization)
-            {
-                needsCleanup = true;
-                try { await initialization.InitializeAsync(context); }
-                catch
-                {
-                    try { await StopAsync(); } catch { }
-                    throw;
-                }
-            }
-            initialized = true;
-        }
-
-        public void MarkUsed() => needsCleanup = true;
-
-        public async Task StopAsync(bool force = false)
-        {
-            if (!needsCleanup && !force) return;
-            needsCleanup = false;
-            initialized = false;
-            await module.DeactivateAsync();
-        }
-    }
-
-    private static async Task<HostResult> InvokePluginActionAsync(IPluginModule ext, JsonElement? payload, ActionControl? control)
+    private static async Task<HostResult> InvokePluginActionAsync(IPluginModule ext, JsonElement? payload, PluginActionControl? control)
     {
         if (ext is not IPluginActions actions || payload is null)
             return new(false, "插件不支持此动作。");

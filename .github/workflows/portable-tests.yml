@@ -31,3 +31,5 @@ jobs:
         run: dotnet test Shortpad.Data.Tests/Shortpad.Data.Tests.csproj -m:1 --configuration Release
       - name: Test Unix launch planning
         run: dotnet test Shortpad.Platform.Unix.Tests/Shortpad.Platform.Unix.Tests.csproj -m:1 --configuration Release
+      - name: 测试插件宿主核心
+        run: dotnet test Shortpad.PluginHost.Core.Tests/Shortpad.PluginHost.Core.Tests.csproj -m:1 --configuration Release

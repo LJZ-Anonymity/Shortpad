@@ -183,3 +183,5 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 协议 5 使用 `Shortpad.Contracts.Plugins.IPluginModule` 和 `IPluginHostContext`，宿主产物为 `Shortpad.PluginHost.exe`。旧二进制需要按新契约重新编译。数据库中的 `LoadExtension` 仍按 `LoadPlugin` 读取，动作枚举数值和插件 Id 保持稳定。
 
 插件 DLL 放在程序目录的 `Plugins` 下，数据保存在应用数据目录的 `PluginData/<Id>`，备份归档使用相同名称。调试环境可使用 `SHORTPAD_PLUGIN_ROOT`。插件管理中的禁用状态保存在 `PluginSettings/disabled.json`，禁用优先于面板和 MCP 加载。旧数据目录不自动迁移。
+
+- `Shortpad.PluginHost.Core` 管理插件初始化、清理和动作取消确认，不依赖 WPF。宿主负责在其调度线程串行调用生命周期方法；插件初始化不会执行默认动作。Windows 宿主继续负责管道和 UI 调度。

@@ -11,6 +11,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+	  <ProjectReference Include="..\Shortpad.PluginHost.Core\Shortpad.PluginHost.Core.csproj" />
 	  <ProjectReference Include="..\Shortpad.Contracts\Shortpad.Contracts.csproj" />
 	  <ProjectReference Include="..\Shortpad.Platform.Windows\Shortpad.Platform.Windows.csproj" />
 	  <ProjectReference Include="..\Shortpad.UI\Shortpad.UI.csproj" />
