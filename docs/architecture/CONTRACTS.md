@@ -167,6 +167,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - `IWindowInteraction` 定义窗口身份、输入目标及粘贴边界。Windows 实现在 `Shortpad.Platform.Windows`，主程序通过 `WindowInteractions` 选择实现。其他平台需提供自己的身份验证、焦点和输入适配；不支持的操作应返回失败。
 - `IOpenWindowSearch` 提供窗口发现、身份复核和激活边界。搜索与 MCP 通过 `OpenWindowSearches` 使用 Windows 实现；其他平台需实现本机窗口身份与激活，不应复用 Windows 句柄。
 - `IExecutableApplicationSource` 将注册应用与开始菜单快捷方式发现交给平台适配器。Windows 保留无参数可执行快捷方式筛选。
+- Unix 实现从 XDG 应用目录读取桌面项，遵守用户覆盖和桌面可见性；仅收录可解析且无需额外参数的可执行目标。macOS 扫描应用目录中的 `.app`，不进入应用包。当前 Windows 主程序仍选择 Windows 来源。
 - `IStoreApplicationSource` 提供商店应用元数据与按需打开的图标流。Windows 使用 WinRT，主程序负责 WPF 图像解码与缓存。
 - 轮盘的 Win32 光标、DPI、窗口样式与单击重放由 Windows 桌面适配层提供，轮盘保留手势及坐标逻辑。
 - Windows 图标提取通过安全句柄管理 Shell 图标生命周期，WPF 层负责转换并冻结图像。
