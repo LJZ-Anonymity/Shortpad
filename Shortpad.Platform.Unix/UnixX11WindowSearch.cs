@@ -88,7 +88,7 @@ public sealed class UnixX11WindowSearch : IOpenWindowSearch
             System.ComponentModel.Win32Exception or OverflowException) { return null; }
     }
 
-    private static string? Run(string executable, string[] arguments, CancellationToken token)
+    internal static string? Run(string executable, string[] arguments, CancellationToken token)
     {
         try { return RunAsync(executable, arguments, token).GetAwaiter().GetResult(); }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or

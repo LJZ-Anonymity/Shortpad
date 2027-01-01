@@ -168,6 +168,7 @@ ExecuteCommand 仅供本机面板使用，MCP 不允许搜索或执行。Locatio
 - `IWindowInteraction` 定义窗口身份、输入目标及粘贴边界。Windows 实现在 `Shortpad.Platform.Windows`，主程序通过 `WindowInteractions` 选择实现。其他平台需提供自己的身份验证、焦点和输入适配；不支持的操作应返回失败。
 - `IOpenWindowSearch` 提供窗口发现、身份复核和激活边界。搜索与 MCP 通过 `OpenWindowSearches` 使用 Windows 实现；其他平台需实现本机窗口身份与激活，不应复用 Windows 句柄。
 - Linux 的 `UnixX11WindowSearch` 支持本机 X11 EWMH 会话，依赖系统安装的 `/usr/bin/wmctrl`。激活前重新核对窗口句柄、标题、进程及进程启动时间。Wayland、远程 X11 和 macOS 不使用此适配；需要各自的原生能力实现。当前 WPF 主程序仍使用 Windows 实现。
+- `UnixX11WindowInteraction` 结合 `xprop` 和窗口查询捕获活动窗口，捕获前后核对活动句柄。无法确认控件身份时拒绝粘贴。此适配不安装输入钩子。
 - `IExecutableApplicationSource` 将注册应用与开始菜单快捷方式发现交给平台适配器。Windows 保留无参数可执行快捷方式筛选。
 - Unix 实现从 XDG 应用目录读取桌面项，遵守用户覆盖和桌面可见性。桌面项保留原文件路径，通过 `gio launch` 交给系统处理参数、终端和 D-Bus 启动。调用方使用 `ExecutableApplication.CreateLaunchRequest` 保留启动类型。macOS 扫描应用目录中的 `.app`，不进入应用包。当前 Windows 主程序仍选择 Windows 来源。
 - `IStoreApplicationSource` 提供商店应用元数据与按需打开的图标流。Windows 使用 WinRT，主程序负责 WPF 图像解码与缓存。
