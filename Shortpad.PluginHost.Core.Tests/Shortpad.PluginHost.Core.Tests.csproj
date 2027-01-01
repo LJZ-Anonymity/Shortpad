@@ -11,6 +11,18 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <ProjectReference Include="../Shortpad.PluginHost.Core/Shortpad.PluginHost.Core.csproj" />
+    <ProjectReference Include="../Shortpad.PluginHost.Portable/Shortpad.PluginHost.Portable.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Shortpad.Tests.PluginFixture/Shortpad.Tests.PluginFixture.csproj" />
   </ItemGroup>
+  <Target Name="CopyPortableHostForTests" AfterTargets="Build">
+    <MSBuild Projects="../Shortpad.PluginHost.Portable/Shortpad.PluginHost.Portable.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_PortableHostTarget" />
+    </MSBuild>
+    <ItemGroup>
+      <_PortableHostFiles Include="@(_PortableHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.Portable.dll');@(_PortableHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.Portable.deps.json');@(_PortableHostTarget->'%(RootDir)%(Directory)Shortpad.PluginHost.Portable.runtimeconfig.json')" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_PortableHostFiles.Identity)')" Text="缺少便携宿主文件：%(_PortableHostFiles.Identity)" />
+    <Copy SourceFiles="@(_PortableHostFiles)" DestinationFolder="$(OutDir)" />
+  </Target>
 </Project>

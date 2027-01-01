@@ -5,10 +5,8 @@ using Shortpad.Contracts.Plugins;
 using Shortpad.Contracts.Constants;
 using Shortpad.Contracts.Hosting;
 using Shortpad.Contracts.Models;
-using System.Threading.Channels;
 using System.Runtime.Loader;
 using System.Reflection;
-using System.Text.Json;
 using System.IO.Pipes;
 using System.Windows;
 using System.IO;
@@ -348,8 +346,6 @@ internal static class Program
         string pipeName,
         ConcurrentQueue<ToastEvent> pendingToasts)
     {
-        var lifecycle = new PluginLifecycle(ext, context);
-        var dispatcher = new PluginCommandDispatcher(ext, context, lifecycle, HostLog.Write);
         using var server = Shortpad.Platform.Windows.WindowsPluginPipe.CreateServer(pipeName);
 
         using (var cts = new CancellationTokenSource(ConnectionWaitTimeout))
@@ -366,46 +362,9 @@ internal static class Program
         }
         HostLog.Write("命名管道已连接。");
 
-        var connection = new HostEnvelopeConnection(server);
-        try
-        {
-            await PluginCommandSession.RunAsync(
-                connection,
-                async (request, control) =>
-                {
-                    var innerTask = await app.Dispatcher.InvokeAsync(() =>
-                        dispatcher.ExecuteAsync(request, control)).Task.ConfigureAwait(false);
-                    return await innerTask.ConfigureAwait(false);
-                },
-                writer =>
-                {
-                    if (context is PluginHostContext ctx)
-                    {
-                        ctx.AttachOutbox(writer);
-                        while (pendingToasts.TryDequeue(out var cached)) ctx.EnqueueOrSendToast(cached);
-                    }
-                    else
-                    {
-                        while (pendingToasts.TryDequeue(out var cached))
-                            writer.TryWrite(MakeEvent("toast", cached));
-                    }
-                },
-                async () =>
-                {
-                    try
-                    {
-                        await app.Dispatcher.InvokeAsync(() => lifecycle.StopAsync())
-                            .Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        if (context is PluginHostContext ctx) ctx.DetachOutbox();
-                    }
-                },
-                HostLog.Write).ConfigureAwait(false);
-
-        }
-        finally { try { connection.Dispose(); } catch { } }
+        await PluginHostRuntime.RunAsync(server, ext, (PluginHostContext)context,
+            async work => await app.Dispatcher.InvokeAsync(work).Task.Unwrap().ConfigureAwait(false),
+            HostLog.Write).ConfigureAwait(false);
 
         return 0;
     }
@@ -503,61 +462,8 @@ internal static class Program
 
     // ── 信封辅助 ─────────────────────────────────────────────────
 
-    private static HostEnvelope MakeEvent(string type, object payload)
-        => new(string.Empty, MessageKind.Event, type, JsonSerializer.SerializeToElement(payload));
-
     internal record ModuleLoadResult(
         bool Ok, string? Error, IPluginModule? Module, string? ErrorCode = null);
-}
-
-// ── context 实现（宿主侧内部） ────────────────────────────────────
-
-internal sealed class PluginHostContext(
-    string pluginId, string dataDir,
-    ConcurrentQueue<ToastEvent> pending) : IPluginHostContext
-{
-    private readonly Lock _outboxLock = new();
-    private ChannelWriter<HostEnvelope>? _outboxWriter;
-
-    public string PluginId { get; } = pluginId;
-    public string DataDirectory { get; } = dataDir;
-    public int HostApiVersion => HostProtocol.Version;
-
-    public void AttachOutbox(ChannelWriter<HostEnvelope> writer)
-    {
-        lock (_outboxLock)
-        {
-            _outboxWriter = writer;
-        }
-    }
-
-    public void DetachOutbox()
-    {
-        lock (_outboxLock)
-        {
-            _outboxWriter = null;
-        }
-    }
-
-    public void EnqueueOrSendToast(ToastEvent evt)
-    {
-        lock (_outboxLock)
-        {
-            if (_outboxWriter is null)
-            {
-                pending.Enqueue(evt);
-            }
-            else
-            {
-                _outboxWriter.TryWrite(new HostEnvelope(
-                    string.Empty, MessageKind.Event, "toast",
-                    JsonSerializer.SerializeToElement(evt)));
-            }
-        }
-    }
-
-    public void ShowToast(string message, ToastType type)
-        => EnqueueOrSendToast(new ToastEvent(message, type));
 }
 
 // ── 日志 ────────────────────────────────────────────────────────
