@@ -1,0 +1,48 @@
+using Shortpad.Platform.Unix;
+using Xunit;
+
+namespace Shortpad.Platform.Unix.Tests;
+
+public sealed class MacWindowSearchTests
+{
+    [Fact]
+    public void SnapshotFiltersUnidentifiedWindowsAndHonorsCancellation()
+    {
+        MacWindowInfo[] rows = [new(1, 123, "标题"), new(1, 123, "重复"),
+            new(2, 456, "未知"), new(3, 123, ""), new(0, 123, "无编号")];
+        var search = new MacWindowSearch(() => rows, pid => pid == 123 ? ("app", 10) : null, (_, _) => true);
+        var target = Assert.Single(search.Snapshot(default));
+        Assert.Equal((nint)1, target.Handle);
+        Assert.Equal(10, target.ProcessStartUtcTicks);
+        Assert.Null(search.Read(0));
+        Assert.Empty(search.Snapshot(new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void ActivationRejectsReusedChangedAndAmbiguousWindows()
+    {
+        MacWindowInfo[] rows = [new(42, 123, "窗口")];
+        long start = 10;
+        var activated = new List<(uint, string)>();
+        var search = new MacWindowSearch(() => rows, _ => ("app", start),
+            (pid, title) => { activated.Add((pid, title)); return true; });
+        var target = Assert.Single(search.Snapshot(default));
+        Assert.True(search.Activate(target));
+        start++;
+        Assert.False(search.Activate(target));
+        start--;
+        rows = [new(42, 123, "新标题")];
+        Assert.False(search.Activate(target));
+        rows = [new(42, 123, "窗口"), new(43, 123, "窗口")];
+        Assert.False(search.Activate(target));
+        rows = [];
+        Assert.False(search.Activate(target));
+        Assert.Single(activated);
+    }
+
+    [Fact]
+    public void NativeFactoryDoesNotLoadMacFrameworksOnOtherSystems()
+    {
+        if (!OperatingSystem.IsMacOS()) Assert.Null(MacWindowSearch.TryCreate());
+    }
+}
