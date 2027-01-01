@@ -52,6 +52,11 @@ public sealed class PortablePluginHostTests
                 throw new IOException($"插件宿主提前退出，退出码 {process.ExitCode}。{await process.StandardError.ReadToEndAsync()}");
             }
             await connecting;
+            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
+            {
+                Assert.Throws<IOException>(() => Shortpad.Platform.Unix.UnixPluginPipe.VerifyServerProcess(client, Environment.ProcessId));
+                Shortpad.Platform.Unix.UnixPluginPipe.VerifyServerProcess(client, process.Id);
+            }
             using var connection = new HostEnvelopeConnection(client);
             async Task<HostResult> Send(string type, object? payload = null)
             {

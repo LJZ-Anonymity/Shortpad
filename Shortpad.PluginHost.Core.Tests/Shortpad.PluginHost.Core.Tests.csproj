@@ -11,6 +11,7 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <ProjectReference Include="../Shortpad.PluginHost.Core/Shortpad.PluginHost.Core.csproj" />
+    <ProjectReference Include="../Shortpad.Platform.Unix/Shortpad.Platform.Unix.csproj" />
     <ProjectReference Include="../Shortpad.PluginHost.Portable/Shortpad.PluginHost.Portable.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Shortpad.Tests.PluginFixture/Shortpad.Tests.PluginFixture.csproj" />
   </ItemGroup>
